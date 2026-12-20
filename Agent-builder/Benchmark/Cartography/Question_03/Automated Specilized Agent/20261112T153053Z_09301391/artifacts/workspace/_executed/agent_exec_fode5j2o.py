@@ -1,0 +1,2 @@
+import geopandas as gpd, os
+b=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/park_property_area_nta.gpkg'); b=b[b.borocode.astype(str)=='3'].to_crs('EPSG:2263'); b['calc']=b.park_property_m2/(b.geometry.area*0.09290304); print((b.calc-b.park_property_fraction).abs().max(), b[['ntaname','park_property_fraction','calc']].head().to_string(index=False))

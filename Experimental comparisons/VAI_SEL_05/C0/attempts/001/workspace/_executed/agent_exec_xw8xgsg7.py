@@ -1,0 +1,10 @@
+import pandas as pd,os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')
+df=pd.read_csv(p)
+df['date']=pd.to_datetime(df.date_local)
+x=df[(df.state_fips==48)&(df.county_fips.isin([201,453]))&(df.date.dt.year==2024)].copy()
+print(x.shape, x.groupby('county_fips').agg(rows=('pm25_daily_mean','size'), sites=('site_num','nunique'), dates=('date','nunique'), valmin=('pm25_daily_mean','min'),valmax=('pm25_daily_mean','max')))
+print('\nsite info')
+print(x.groupby(['county_fips','site_num','latitude','longitude']).agg(rows=('date','size'), ndates=('date','nunique'),first=('date','min'),last=('date','max'),mean=('pm25_daily_mean','mean'),median=('pm25_daily_mean','median'),std=('pm25_daily_mean','std'), pocs=('poc','nunique'),dur=('sample_duration','nunique')).to_string())
+print('\nPOC by site')
+print(x.groupby(['county_fips','site_num','poc']).agg(rows=('date','size'),dates=('date','nunique'),mean=('pm25_daily_mean','mean')).to_string())

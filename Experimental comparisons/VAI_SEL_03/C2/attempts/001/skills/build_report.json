@@ -1,0 +1,302 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_3i2qcncr/skills/python-gis-polygon-representative-locations_r001/SKILL.md",
+    "skill_sha256": "f554368a08c47c2bc2bc23ed8fad4d8ab91b66ddad58ed64b980af14e31bfe96",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "07dc89364b7c73c242d54d8dbb2465b3adea4e3f18323011d35a069f2bef4594",
+      "cases.json": "5ee05451eeaebfb9141d35f152f6912915bb55023c086218b40b9b2a59f6dc57",
+      "polygon_locations.py": "9487d58ebfc825d47d07f65207fe0560562768c31441ea2a31b0f80cf9e548d3"
+    },
+    "goal_sha256": "437f672a2e3f686b43aa48de54c2c757b1a43f664f5e331501faef98a8a8a649",
+    "rule_sha256": "370b9d4a2b30cd35069a00eca92527721dab401081a6714c61c994d96b722d5b",
+    "limitations": [
+      "Executable check suite is self-authored synthetic fixtures only; no independently supplied reference suite was available.",
+      "Helper was tested with GeoPandas 1.2.0 and Shapely 2.2.0 only; callers must verify behavior for their installed versions and datasets.",
+      "No project data, CRS metadata, target renderer, or weighted/label-placement algorithm was supplied; task-specific projection suitability, output interpretation, and visual quality remain to be assessed.",
+      "A passing structural/package check and synthetic helper test do not establish universal semantic correctness or superiority to an unassisted agent."
+    ],
+    "export_hashes": {
+      "SKILL.md": "f554368a08c47c2bc2bc23ed8fad4d8ab91b66ddad58ed64b980af14e31bfe96",
+      "cases.json": "5ee05451eeaebfb9141d35f152f6912915bb55023c086218b40b9b2a59f6dc57",
+      "polygon_locations.py": "9487d58ebfc825d47d07f65207fe0560562768c31441ea2a31b0f80cf9e548d3"
+    }
+  },
+  "goal": {
+    "title": "Python GIS polygon representative locations",
+    "purpose": "Equip a Python-based GIS agent to choose, compute, interpret, and validate representative locations for polygon features, matching the method to the intended meaning and downstream use.",
+    "intended_tasks": [
+      "Select an appropriate representative-location method for polygon features, including point-on-surface, centroid, weighted centers, and label-oriented alternatives where relevant.",
+      "Implement methods with common Python GIS tools and preserve feature identity and coordinate reference system semantics.",
+      "Check containment, geometry validity, multipart and hole behavior, weighting assumptions, numerical robustness, and output quality."
+    ],
+    "context": "Assume vector polygon data and a Python GIS stack, commonly GeoPandas/Shapely or equivalent. No specific input schema, library version, CRS, downstream task, or definition of 'representative' was supplied; give conditional guidance, do not presume one method fits all.",
+    "limits": [
+      "Do not conflate a guaranteed interior point with a geometric centroid or a visually optimal label anchor.",
+      "Do not imply a polygon's representative point is statistically representative, population-weighted, or a unique center unless supported by method and data.",
+      "Do not prescribe an unverified library-specific API signature; verify version-specific behavior.",
+      "Do not silently reproject or treat longitude/latitude coordinates as planar metric coordinates when measurement or geometric interpretation depends on CRS.",
+      "Do not guarantee points inside invalid/empty geometries or that a single point adequately represents disconnected multipart features.",
+      "Avoid expanding into general GIS workflow beyond decisions affecting polygon representative locations."
+    ],
+    "decisions": [
+      {
+        "id": "meaning_method",
+        "question": "What does representative mean for this task, and which method best serves it: centroid, guaranteed interior point, weighted center, or cartographic/label point?",
+        "why_it_matters": "Methods answer different questions; selecting by convenience can put points outside polygons or create misleading locations.",
+        "verification": "State the intended semantics and downstream use; inspect method guarantees and test examples involving concavity, holes, multipart geometry, and weighting."
+      },
+      {
+        "id": "crs_geometry",
+        "question": "Are CRS, geometry type, and geometry validity appropriate for the operation, and how should problematic inputs be handled?",
+        "why_it_matters": "Planar algorithms, units, invalid/empty geometries, and geographic coordinates can invalidate assumptions or produce errors.",
+        "verification": "Inspect CRS, geometry types, validity and emptiness; use an appropriate projected CRS for planar distance/area operations; document repairs or exclusions and recheck."
+      },
+      {
+        "id": "implementation",
+        "question": "How should the method be implemented in the selected Python GIS library without changing row identity, CRS, or missing-geometry meaning?",
+        "why_it_matters": "API differences, index alignment, multipart handling, and null outputs lead to silent data corruption or version-dependent failures.",
+        "verification": "Check installed library/API semantics, preserve index and CRS, compare result count and identity with input, and run targeted geometric tests."
+      },
+      {
+        "id": "result_validation",
+        "question": "What checks establish that outputs satisfy the chosen method and are useful for downstream use?",
+        "why_it_matters": "A returned point can be valid but unsuitable, outside the intended geometry, mislabeled, or scientifically over-interpreted.",
+        "verification": "Apply method-specific geometric predicates and edge-case tests; summarize failures, inspect representative cases visually when meaningful, and state limitations."
+      }
+    ]
+  },
+  "rules": {
+    "choose-centroid-by-semantics": {
+      "id": "choose-centroid-by-semantics",
+      "decision_id": "meaning_method",
+      "trigger": "The task asks for the planar geometric center/area-balanced center, and the input consists of valid polygonal geometry in a suitable projected CRS; containment is not required.",
+      "action": "Use GeoSeries.centroid or geometry.centroid. Explain that a polygon centroid is a center-of-mass result, not necessarily within the polygon; for MultiPolygon, component influence is area-weighted. If the actual requirement is an in-feature location, choose representative_point instead.",
+      "limits": "Centroid is not a population or attribute-weighted center, label-optimal anchor, or guaranteed interior point. Polygon holes/concavity may put it outside. Planar result depends on projection and geometry validity.",
+      "evidence": [
+        {
+          "source_id": "src_1eb761217379c45a",
+          "text_sha256": "cefe40192560639bc5abfa3c85275ed0ee8ca758d5598c7b64eb53db7090847b",
+          "quote": "Compute the geometric center (center-of-mass) of a geometry. For multipoints this is computed as the mean of the input coordinates. For multilinestrings the centroid is weighted by the length of each line segment. For multipolygons the centroid is weighted by the area of each polygon.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.centroid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Use a concave or donut polygon and assert centroid.within(polygon) is not presumed; calculate it and inspect. Confirm projected CRS and manually check simple symmetric polygons have expected center."
+    },
+    "interior-point-not-centroid": {
+      "id": "interior-point-not-centroid",
+      "decision_id": "meaning_method",
+      "trigger": "The requirement is one point that lies in the polygonal feature (for example, an in-feature anchor or safe point for joining/visualization), rather than the shape's center of mass.",
+      "action": "Use GeoSeries.representative_point() or Shapely geometry.representative_point(); for Shapely 2 functional API use shapely.point_on_surface(geometry), after checking installed version. Treat the result as a point-on-surface, not centroid or label-optimal point.",
+      "limits": "The guarantee applies to usable geometries and does not make a representative point statistically representative or equally central across features. Empty, missing, invalid and multipart geometries need explicit handling; a MultiPolygon returns one point, not one per island.",
+      "evidence": [
+        {
+          "source_id": "src_917f6009bfaf5c71",
+          "text_sha256": "8732036d70e94912b6d5c9b25854502e4e7d9368b0b875335205aa4560d95ddc",
+          "quote": "Returns a cheaply computed point that is guaranteed to be within the geometric object. Note This is not in general the same as the centroid.",
+          "url": "https://shapely.readthedocs.io/en/stable/manual.html?highlight=Polygon",
+          "title": "The Shapely User Manual \u2014 Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_000247d31ed6dbf9",
+          "text_sha256": "fbc5419eb8e0329c04940f7ac37eb58d5beb8e3c813505bfa410d6f3dbf32202",
+          "quote": "Return a point that intersects an input geometry.",
+          "url": "https://shapely.readthedocs.io/en/latest/reference/shapely.point_on_surface.html",
+          "title": "Shapely 2.1.1 documentation"
+        }
+      ],
+      "verification": "For each non-null, non-empty valid polygon, assert polygon.covers(point) (covers allows boundary points; use within if strictly interior is required). Test a concave polygon, a polygon with a hole, and a multipart feature; check for empty output."
+    },
+    "crs-before-planar-center": {
+      "id": "crs-before-planar-center",
+      "decision_id": "crs_geometry",
+      "trigger": "The output's location/center must be meaningful in physical space, or any area-, distance-, or optimization-based method is used; source CRS may be geographic, unknown, or distorted for the area of interest.",
+      "action": "Inspect and report the CRS. Select a suitable local projected CRS for local planar methods (area-preserving if area-weighted meaning matters); transform a copy for computation and transform result back only if needed. If CRS is missing, ask/derive it from trustworthy metadata rather than guess. For global/geodesic semantics, use a method designed for that domain instead of assuming a single planar projection is adequate.",
+      "limits": "A projected CRS still distorts; there is no universal best projection. Point-on-surface membership is topological and coordinate-invariant under a valid transformation, but centroids and metric measures are projection-dependent. Reprojection changes coordinates, not CRS metadata alone.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "All projections of locations on the Earth into a two-dimensional plane have distortions. See Which projection is best for more information. The projection that is best for your application may be different from the projection associated with the data you import.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Confirm CRS is present and correct, document projected CRS choice and units, compare computed points when reasonable under an alternate suitable projection, and verify round-tripped results are in the intended CRS. Never use set_crs as a substitute for coordinate transformation."
+    },
+    "preserve-input-records": {
+      "id": "preserve-input-records",
+      "decision_id": "implementation",
+      "trigger": "Creating a derived point layer from a polygon layer with one output per feature, including rows with missing or unusable geometries.",
+      "action": "Compute a point Series positionally from a validated polygon mask, retain the original index and stable feature key, keep input attributes, and create a separate point-geometry layer with the correct CRS. Preserve null output for unusable input unless the task explicitly defines repair. Confirm API behavior in installed GeoPandas/Shapely versions; use vectorized methods when practical.",
+      "limits": "Index preservation alone does not protect against changed row order, duplicate-key joins, or changed geometry semantics. The helper only supports Polygon/MultiPolygon valid input and does not repair/reproject. CRS and invalid-input policy are caller responsibilities.",
+      "evidence": [
+        {
+          "source_id": "src_000247d31ed6dbf9",
+          "text_sha256": "fbc5419eb8e0329c04940f7ac37eb58d5beb8e3c813505bfa410d6f3dbf32202",
+          "quote": "Geometry or geometries for which to compute a point on the surface.",
+          "url": "https://shapely.readthedocs.io/en/latest/reference/shapely.point_on_surface.html",
+          "title": "Shapely 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_1eb761217379c45a",
+          "text_sha256": "cefe40192560639bc5abfa3c85275ed0ee8ca758d5598c7b64eb53db7090847b",
+          "quote": "Geometry or geometries for which to compute the centroid.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.centroid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Compare row count, ordered stable IDs, index, attribute values, CRS, and output geometry types before/after construction. Test duplicated indices, null, empty, invalid, and non-polygon records. Re-run after library upgrades."
+    },
+    "validate-by-method": {
+      "id": "validate-by-method",
+      "decision_id": "result_validation",
+      "trigger": "A derived polygon location layer is computed and must be accepted, published, or used for spatial joins, visualization, or analysis.",
+      "action": "Apply checks that correspond to the promised semantics: for valid input polygon and point-on-surface result, require input.covers(point); if strict interior is mandatory require contains and handle failures deliberately. For centroids, validate geometric meaning on known/simple cases and do not require containment. In all cases check nonempty point outputs, counts, stable IDs, null cases, CRS, attributes, and visual sample.",
+      "limits": "A successful topological predicate does not prove a point is statistically representative, label-optimal, on the desired multipart component, or based on a scientifically suitable CRS. Exact coordinates may vary across methods/versions.",
+      "evidence": [
+        {
+          "source_id": "src_000247d31ed6dbf9",
+          "text_sha256": "fbc5419eb8e0329c04940f7ac37eb58d5beb8e3c813505bfa410d6f3dbf32202",
+          "quote": "Return a point that intersects an input geometry.",
+          "url": "https://shapely.readthedocs.io/en/latest/reference/shapely.point_on_surface.html",
+          "title": "Shapely 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_917f6009bfaf5c71",
+          "text_sha256": "8732036d70e94912b6d5c9b25854502e4e7d9368b0b875335205aa4560d95ddc",
+          "quote": "This is not in general the same as the centroid.",
+          "url": "https://shapely.readthedocs.io/en/stable/manual.html?highlight=Polygon",
+          "title": "The Shapely User Manual \u2014 Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_1eb761217379c45a",
+          "text_sha256": "cefe40192560639bc5abfa3c85275ed0ee8ca758d5598c7b64eb53db7090847b",
+          "quote": "For multipolygons the centroid is weighted by the area of each polygon.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.centroid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Run deterministic unit cases for a symmetric polygon, concave polygon, holed polygon, multipart polygon, empty/missing/invalid geometry, and non-polygon type; assert both positive guarantees and counterexamples. Inspect representative real features visually and log exclusion/repair counts."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "polygon-edge-diagnostics",
+          "reference": "Self-authored synthetic geometries: expected to check one point for concave polygon, holed polygon, and multipart polygon; null outputs for empty, missing, invalid, and non-polygon inputs; containment for every usable geometry; and index/attribute/CRS preservation. Shapely/GeoPandas output semantics observed in the build environment; not an independently supplied reference.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": 7,
+            "keys": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f",
+              "g"
+            ],
+            "indices": [
+              5,
+              5,
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "usable_types": [
+              "Point",
+              "Point",
+              "Point",
+              null,
+              null,
+              null,
+              null
+            ],
+            "interior_valid": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true
+            ],
+            "concave_centroid_inside": false,
+            "donut_centroid_in_hole": true,
+            "crs": 3857,
+            "attributes_preserved": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": 7,
+            "keys": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f",
+              "g"
+            ],
+            "indices": [
+              5,
+              5,
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "usable_types": [
+              "Point",
+              "Point",
+              "Point",
+              null,
+              null,
+              null,
+              null
+            ],
+            "interior_valid": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true
+            ],
+            "concave_centroid_inside": false,
+            "donut_centroid_in_hole": true,
+            "crs": 3857,
+            "attributes_preserved": true
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/polygon_locations.py": "9487d58ebfc825d47d07f65207fe0560562768c31441ea2a31b0f80cf9e548d3"
+      },
+      "suite_sha256": "8d8de0dc892c18fe4b3b12f47332b69379f4e269f5851723808a596eb32f37db",
+      "draft_sha256": "07dc89364b7c73c242d54d8dbb2465b3adea4e3f18323011d35a069f2bef4594",
+      "asset_hashes": {
+        "SKILL.md": "07dc89364b7c73c242d54d8dbb2465b3adea4e3f18323011d35a069f2bef4594",
+        "cases.json": "5ee05451eeaebfb9141d35f152f6912915bb55023c086218b40b9b2a59f6dc57",
+        "polygon_locations.py": "9487d58ebfc825d47d07f65207fe0560562768c31441ea2a31b0f80cf9e548d3"
+      },
+      "goal_sha256": "437f672a2e3f686b43aa48de54c2c757b1a43f664f5e331501faef98a8a8a649",
+      "rule_sha256": "370b9d4a2b30cd35069a00eca92527721dab401081a6714c61c994d96b722d5b"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

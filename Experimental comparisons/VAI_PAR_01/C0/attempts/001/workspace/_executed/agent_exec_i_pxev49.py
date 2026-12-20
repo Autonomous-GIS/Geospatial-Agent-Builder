@@ -1,0 +1,2 @@
+import os,pandas as pd
+x=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'acs_pa.csv'),dtype={'GEOID':str}); s=x[(x.state==42)&(x.county==27)]; print(s[s.poverty_universe_est==0].to_string(index=False));

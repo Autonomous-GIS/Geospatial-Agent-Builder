@@ -1,0 +1,19 @@
+import os, json, geopandas as gpd, numpy as np, pandas as pd
+from scipy.spatial.distance import cdist
+D=os.environ['AGENT_DATA_DIR']; W=os.environ['AGENT_WORKSPACE']
+m=gpd.read_file(os.path.join(D,'pm25_2024_eligible_monitors.gpkg')); t=gpd.read_file(os.path.join(D,'pm25_unsampled_locations.gpkg'))
+print('monitors',len(m),'targets',len(t))
+print('values',m.pm25_ug_m3.describe().to_string())
+print('monitor coords bounds',m.total_bounds,'target bounds',t.total_bounds)
+print('monitor target nearest summary (approx degrees)',pd.Series(cdist(t[['geometry']].apply(lambda s: [g.x for g in s]),m[['geometry']].apply(lambda s: [g.x for g in s]))).head())
+# summarize coords and source value relationship using equirectangular metric in km
+lat0=np.mean(np.r_[m.latitude.values,[p.y for p in t.geometry]])
+def xy(gdf):
+ lat=np.array([p.y for p in gdf.geometry]); lon=np.array([p.x for p in gdf.geometry]); return np.c_[lon*111.32*np.cos(np.deg2rad(lat0)),lat*111.32]
+Xm=xy(m); Xt=xy(t); Dmm=cdist(Xm,Xm); Dtm=cdist(Xt,Xm)
+print('nearest monitor km target min/median/max',np.min(Dtm,axis=1).min(),np.median(np.min(Dtm,axis=1)),np.max(np.min(Dtm,axis=1)))
+print('value coordinate corr',np.corrcoef(m.pm25_ug_m3,Xm[:,0])[0,1],np.corrcoef(m.pm25_ug_m3,Xm[:,1])[0,1])
+print('extent km',np.ptp(Xm[:,0]),np.ptp(Xm[:,1]))
+state={'objective':'Estimate 2024 annual PM2.5 (µg/m³) at the 163 supplied unsampled point locations from 87 eligible monitor points.','definitions':{'outcome':'pm25_ug_m3 as supplied; assumed annual site-level mean for 2024 based on input filename, units stated in field name','observational_unit':'monitor site points and separate target points','spatial_support':'point support; coordinates supplied in EPSG:4326','target':'spatial interpolation within the monitoring/target region, not causal explanation'},'selected_method':'Compare interpretable coordinate trend and spatial interpolation alternatives using spatially separated validation; select cautiously and report prediction uncertainty/screening limitations.','required_inputs':[{'file':'pm25_2024_eligible_monitors.gpkg','observations':len(m),'units':'µg/m³','provenance':'provided local data; layer pm25_2024_eligible_monitors'},{'file':'pm25_unsampled_locations.gpkg','observations':len(t),'provenance':'provided local data; layer pm25_unsampled_locations'}],'verified_evidence':{'monitor_fields':list(m.columns),'target_fields':list(t.columns),'crs':'EPSG:4326','monitor_outcome_summary':m.pm25_ug_m3.describe().to_dict(),'target_nearest_monitor_km_summary':{'min':float(np.min(Dtm,axis=1).min()),'median':float(np.median(np.min(Dtm,axis=1))),'max':float(np.max(np.min(Dtm,axis=1))) }},'completed_operations':['Read both GeoPackages and inspected schemas, counts, geometry types, coordinate reference system, and initial records.'],'unresolved_assumptions':['Input filename implies 2024 annual values; temporal aggregation/monitor completeness criteria are not documented in supplied fields.','No meteorology, emissions, elevation, land use, or population covariates supplied.','Interpolation stationarity/covariance and prediction uncertainty require validation.'],'validation_gates':['Verify unique IDs and valid coordinates/outcome; assess monitor-target coverage and extrapolation.','Compare baseline and spatial models with spatially separated folds and same outcome.','Check prediction plausibility and residual/error diagnostics.','Persist ordered target predictions and provenance.'],'next_action':'Inspect spatial coverage, evaluate baseline and GP/kriging-type candidates with spatially separated validation, then produce predictions and uncertainty.'}
+with open(os.path.join(W,'skill_task_state.json'),'w') as f: json.dump(state,f,indent=2)
+print('saved task record')

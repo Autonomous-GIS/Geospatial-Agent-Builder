@@ -1,0 +1,15 @@
+import os,pandas as pd,geopandas as gpd,numpy as np
+D=os.environ['AGENT_DATA_DIR']
+c=pd.read_csv(os.path.join(D,'epa_pm25_2024_panjny_candidate_rows.csv'))
+print('candidate states',c['State Name'].value_counts().to_dict(),'params',c['Parameter Name'].value_counts().to_dict(),'durations',c['Sample Duration'].value_counts().to_dict(),'standards',c['Pollutant Standard'].value_counts().to_dict())
+print('metric',c['Metric Used'].value_counts().to_dict(),'units',c['Units of Measure'].value_counts().to_dict(),'rows distinct site/year',c.site_key.nunique(), 'site keys')
+print('per state unique IDs',c.groupby('State Name').site_key.nunique().to_dict())
+print('candidate site-key records distribution',c.groupby('site_key').size().value_counts().sort_index().to_dict())
+print('date change',c['Date of Last Change'].min(),c['Date of Last Change'].max())
+e=gpd.read_file(os.path.join(D,'pm25_2024_eligible_monitors.gpkg'))
+print('monitor value stats',e.pm25_ug_m3.describe().to_dict())
+print('ids state codes',e.site_id.str[:2].value_counts().to_dict())
+print('points extents',e.total_bounds)
+g=gpd.read_file(os.path.join(D,'pm25_screen_grid.gpkg'))
+print('grid extent',g.total_bounds)
+print('within 3 states approximate screen counts by nearest state code maybe nearest monitor')

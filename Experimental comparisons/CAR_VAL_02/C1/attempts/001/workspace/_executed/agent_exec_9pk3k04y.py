@@ -1,0 +1,3 @@
+import os,pandas as pd
+out=os.environ['AGENT_WORKSPACE']; c=pd.read_csv(os.path.join(out,'county_classes.csv'))
+print(c.shape,c.columns.tolist());print(c[['quantile_class','jenks_class']].apply(pd.Series.value_counts).fillna(0).astype(int).to_dict()); print('missing',c.isna().sum().to_dict(),'duplicates',c.GEOID.duplicated().sum()); print('images',[(f,open(os.path.join(out,f),'rb').read(8)) for f in ['pa_density_map_a.png','pa_density_map_b.png']])

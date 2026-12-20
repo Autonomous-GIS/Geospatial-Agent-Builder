@@ -1,0 +1,2 @@
+import os,pandas as pd
+x=pd.read_csv(os.environ['AGENT_WORKSPACE']+'/travis_health_geography.csv'); print(x[['distance_to_nearest_open_acute_miles','within_5_miles','within_10_miles']].head(12).to_string(index=False)); print(x.dtypes[['within_5_miles','within_10_miles']])

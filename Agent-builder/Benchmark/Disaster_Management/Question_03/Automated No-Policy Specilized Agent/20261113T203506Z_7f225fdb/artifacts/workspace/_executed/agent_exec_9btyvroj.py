@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+D=os.environ['AGENT_DATA_DIR']; f=gpd.read_file(os.path.join(D,'ida_2021_lancaster_footprint.gpkg')); print(f.gridcode.value_counts().to_dict()); print(f.geometry.area.sum()); print(f.to_crs(26918).geometry.area.sum()); print(f.to_crs(26918).geometry.unary_union.area); print(f.iloc[0].geometry.wkt[:300])

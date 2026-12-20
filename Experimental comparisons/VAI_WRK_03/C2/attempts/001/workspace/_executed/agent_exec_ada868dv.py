@@ -1,0 +1,4 @@
+import os,json,pandas as pd
+from shapely.geometry import shape,Point
+root=os.environ['AGENT_DATA_DIR']; g=json.load(open(root+'/counties.geojson')); ft=next(x for x in g['features'] if x['properties']['GEOID']=='42027'); poly=shape(ft['geometry'])
+h=pd.read_csv(root+'/hospitals.csv'); m=h.apply(lambda r:poly.covers(Point(r.longitude,r.latitude)),axis=1); q=h[m]; print('all points in Centre',len(q)); print(q[['hospital_id','name','state','county','county_fips','latitude','longitude','beds','type','status']].to_string(index=False)); print('target reported rows all',len(h[(h.county_fips==42027)])); print('state PA fips mismatch?')

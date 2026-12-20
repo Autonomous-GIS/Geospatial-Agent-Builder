@@ -1,0 +1,3 @@
+import pandas as pd, os
+x=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv'))
+print(x.head(6).to_string(index=False));print('n',len(x),'missing',x.isna().sum().sum(),'unique GEOID',x.GEOID.nunique());print('top area median',x.head(101).land_area_km2.median(),'overall area median',x.land_area_km2.median());print('top area check pct max',x.head(101).polygon_vs_land_area_pct.abs().max());print('max naive',x.naive_full_feature_density_km_per_km2.max(),'ratio',x.naive_to_clipped_length_ratio.max());print('high density boundary share median',x.head(101).boundary_share_of_clipped_length_pct.median())

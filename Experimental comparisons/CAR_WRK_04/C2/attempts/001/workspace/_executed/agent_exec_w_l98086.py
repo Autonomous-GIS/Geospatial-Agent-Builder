@@ -1,0 +1,2 @@
+import os, geopandas as gpd,pandas as pd
+r=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(r+'/tracts_pa.gpkg'); county=g[g.COUNTYFP.astype(str).str.zfill(3)=='027'].to_crs(26918).geometry.union_all(); h=pd.read_csv(r+'/hospitals.csv'); p=gpd.GeoDataFrame(h[(h.status=='OPEN')],geometry=gpd.points_from_xy(h.loc[h.status=='OPEN','longitude'],h.loc[h.status=='OPEN','latitude']),crs=4326).to_crs(26918); p['d']=p.geometry.distance(county); print(p.sort_values('d')[['hospital_id','name','state','county','d']].head(15).to_string(index=False))

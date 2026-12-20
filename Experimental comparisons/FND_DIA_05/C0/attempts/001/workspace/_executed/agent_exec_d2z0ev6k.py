@@ -1,0 +1,3 @@
+import os,subprocess,sys,pandas as pd
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'analysis.py'); r=subprocess.run([sys.executable,p],capture_output=True,text=True); print(r.returncode,r.stdout,r.stderr)
+d=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv'));print(d[d.typical_rank.notna()][['county_name','typical_mean_pm25_ug_m3','typical_rank','max_site_day_pm25_ug_m3','max_rank','rank_shift_max_minus_typical','n_monitoring_sites','n_site_days','n_monitored_dates']].sort_values('typical_rank').to_string(index=False)); print('site count',d.n_site_days.sum(),'selected records',d.n_daily_records_used.sum())

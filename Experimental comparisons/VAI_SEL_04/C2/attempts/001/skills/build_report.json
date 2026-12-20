@@ -1,0 +1,156 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_ekz486v0/skills/python-gis-air-quality-completeness_r001/SKILL.md",
+    "skill_sha256": "9a241452f8ee71568ad69d9f033069e76e46fae45b4b92fb8a9510d65bcb3e67",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "623b098b618e7df2547ede50562949a7d8c8866f61ccdc6b23232c54b028a12d"
+    },
+    "goal_sha256": "54db6a17d65150e0e694e701582b6d9aa22b19ce560c10a3ab5c3ef441c4581b",
+    "rule_sha256": "8040f2402ded9ae09c51ec71b2da799b0b776c19f41371b523d11b1c19e3e70b",
+    "limitations": [
+      "Conceptual guidance only: no runnable helper or current executable test cases were included or run.",
+      "No independently supplied reference suite is configured; no independent evaluation or improvement comparison was performed.",
+      "Threshold examples are U.S.-specific and the ozone example is limited to 40 CFR Part 50 Appendix I; verify current official regulations for the actual jurisdiction, pollutant, and statistic before regulatory use.",
+      "Spatial coverage definitions remain task-specific; the skill does not provide a universally valid station buffer, representativeness test, or population-weighting method.",
+      "Source material was inspected, but evidence acceptance does not establish semantic correctness; further domain review and unseen-task evaluation are needed."
+    ],
+    "export_hashes": {
+      "SKILL.md": "9a241452f8ee71568ad69d9f033069e76e46fae45b4b92fb8a9510d65bcb3e67"
+    }
+  },
+  "goal": {
+    "title": "Python GIS air-quality data completeness",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to assess, diagnose, and communicate the completeness of air-quality observations and derived spatial products, while distinguishing missingness from valid zero values and measurement/quality failures.",
+    "intended_tasks": [
+      "Assess temporal completeness of air-quality monitoring series at requested intervals and aggregation periods",
+      "Assess spatial coverage/completeness of monitoring networks or gridded/geospatial products, with explicit denominator and domain",
+      "Prepare quality-controlled summaries, maps, and reproducible diagnostics using Python GIS/data tools",
+      "Explain limits of completeness metrics and identify when completeness criteria are policy-, pollutant-, or product-specific"
+    ],
+    "context": "Assume inputs may include station time series with timestamps, pollutant values, QA/validity flags, station metadata, and geospatial boundaries/rasters. Future tasks and schemas are unknown; adapt to supplied data and document units, time zone, sampling cadence, spatial domain, and target statistic. User asks for reusable knowledge, not a one-off analysis.",
+    "limits": [
+      "Do not silently equate data completeness with measurement accuracy, representativeness, regulatory compliance, or fitness for purpose.",
+      "Do not invent universal minimum completeness thresholds; applicable jurisdiction, pollutant, statistic, and averaging period may prescribe them.",
+      "Do not impute missing observations as a substitute for measuring/reporting completeness unless explicitly requested, and keep observed and imputed data distinct.",
+      "Avoid asserting spatial completeness from station counts alone; define domain, resolution, population/exposure weighting, and sampling limitations.",
+      "No hidden task schema, target jurisdiction, pollutant, or GIS stack is assumed."
+    ],
+    "decisions": [
+      {
+        "id": "temporal-accounting",
+        "question": "How should expected observations, valid observations, duplicates, invalid/QC-failed records, and missing intervals be reconciled for a requested time window?",
+        "why_it_matters": "Incorrect denominators, timestamp handling, or validity rules can materially distort completeness and downstream aggregates.",
+        "verification": "Test a small synthetic series with known expected cadence, explicit missing timestamps, duplicates, invalid flags, boundary timestamps, and timezone conversion; reconcile counts and calculate reported ratio."
+      },
+      {
+        "id": "threshold-and-aggregation",
+        "question": "When may temporal completeness thresholds be applied to daily/monthly/annual pollutant statistics, and how should thresholds and aggregation be selected?",
+        "why_it_matters": "A threshold can determine whether an average is reported and can bias comparisons if imported from the wrong pollutant, statistic, or governing standard.",
+        "verification": "Trace each threshold to the relevant current authoritative rule or supplied specification; independently recalculate example period eligibility and verify excluded periods are not reported as valid."
+      },
+      {
+        "id": "spatial-completeness",
+        "question": "Which spatial coverage measures and GIS methods are appropriate for monitoring sites versus gridded/areal products?",
+        "why_it_matters": "A site count or interpolated map can appear complete while leaving large or systematically important areas unobserved.",
+        "verification": "Check CRS/geometry validity, defined analysis domain and denominator, spatial operation semantics, and a hand-checkable toy geometry/grid with known covered and uncovered units."
+      },
+      {
+        "id": "implementation-and-quality",
+        "question": "How should Python implementations preserve provenance, QA semantics, reproducibility, and verification of completeness outputs?",
+        "why_it_matters": "GIS/time-series pipeline errors (units, joins, CRS, null semantics, duplicate records, masking) can create plausible but wrong results.",
+        "verification": "Run assertions and independent reconciliation of source/retained/excluded counts; validate schemas, units, CRS, temporal alignment, and map/table outputs on known cases."
+      }
+    ]
+  },
+  "rules": {
+    "count-valid-opportunities": {
+      "id": "count-valid-opportunities",
+      "decision_id": "temporal-accounting",
+      "trigger": "When asked for temporal completeness, first obtain the monitor's scheduled sampling interval, eligible operating period, requested temporal window, timezone/clock convention, and validity/QC rules.",
+      "action": "Construct expected sampling opportunities from the schedule over the eligible window; reconcile each opportunity to one canonical observation. Count only records the supplied QA policy accepts as valid; report expected, valid, missing, invalid, duplicate, and out-of-window counts separately. Define completeness = valid opportunities / expected opportunities, with undefined result when denominator is zero. Preserve numeric zero as a possible valid observation; never use value != 0 as validity. Resolve duplicate timestamps with source-specific policy rather than silently double-counting or averaging. Normalize to timezone before binning; honor inclusive/exclusive boundaries and daylight-saving behavior. Use pandas reindex/date_range for explicit expected slots and resample for aggregation, not as a substitute for defining the expected schedule.",
+      "limits": "Completeness is a valid-versus-expected measure, not an accuracy measure. Schedules can be irregular, seasonal, intermittent, or instrument-specific; do not generate a generic continuous grid if the monitor was not scheduled then. Do not infer a QA validity flag from numeric plausibility alone.",
+      "evidence": [
+        {
+          "source_id": "src_0acbe57c2575758d",
+          "text_sha256": "cf2f8a514f973e82fc4d660e4b86bf2f450c0342a37473f48af3332423b17415",
+          "quote": "A measure of the amount of valid data obtained from a measurement system compared to the amount that was expected to be obtained under correct, normal conditions.",
+          "url": "https://law.cornell.edu/cfr/text/40/appendix-A_to_part_58",
+          "title": "40 CFR Appendix A to Part 58 - Quality Assurance Requirements for Monitors used in Evaluations of National Ambient Air Quality Standards"
+        },
+        {
+          "source_id": "src_97c42c9e99c0f45a",
+          "text_sha256": "645c7d2aadcbf73d31923b1054e48cdb839b725f8af7aa4f67f707271dcdaf7b",
+          "quote": "pandas.Series.resample \u2014 pandas 3.1.0 documentation",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.Series.resample.html",
+          "title": "https://pandas.pydata.org/docs/reference/api/pandas.Series.resample.html"
+        }
+      ],
+      "verification": "On a hand-built series with six scheduled hourly slots, one explicit zero, one absent slot, one QC-invalid reading, and one duplicated timestamp, independently reconcile each slot exactly once. Assert expected=6, valid=4 if zero is valid and duplicate handling keeps one, missing=1, invalid=1, ratio=4/6; separately test empty schedule gives undefined rather than divide-by-zero."
+    },
+    "period-eligibility-specific-rule": {
+      "id": "period-eligibility-specific-rule",
+      "decision_id": "threshold-and-aggregation",
+      "trigger": "When producing period aggregates or claiming regulatory/policy completeness, use a threshold only if the task's jurisdiction, pollutant, averaging statistic, time basis, and governing rule are identified.",
+      "action": "First distinguish descriptive data recovery from eligibility to report an aggregate or regulatory statistic. Aggregate using the required averaging windows and validity rules; keep period counts and incomplete periods visible. Record the source and version of any threshold, exception, seasonal scope, and year/period denominator. If no governing criterion is supplied, present observed counts/ratio without a pass/fail label and ask for or clearly flag the missing standard. Example of why rules are specific: U.S. ozone Appendix I treats an 8-hour average as valid with at least 75% of hourly averages, and a monitoring day as valid with 18 of 24 valid 8-hour averages, with an exception for a daily maximum above the standard; that is not a universal rule for other pollutants or summaries.",
+      "limits": "Do not generalize ozone's threshold to other pollutants, averaging times, jurisdictions, data products, or nonregulatory completeness reporting. A simple annual percentage may not reproduce regulatory computations, which can include exceptions and prescribed handling of incomplete years.",
+      "evidence": [
+        {
+          "source_id": "src_0251155eb3c82590",
+          "text_sha256": "9a004fea326d3003787bf08447de0f6d22ccf0892d47d0aaf11719a79c88226f",
+          "quote": "shall be considered valid if at least 75% of the hourly averages for the 8-hour period are available.",
+          "url": "https://law.cornell.edu/cfr/text/40/appendix-I_to_part_50",
+          "title": "40 CFR Appendix I to Part 50 - Interpretation of the 8-Hour Primary and Secondary National Ambient Air Quality Standards for Ozone"
+        }
+      ],
+      "verification": "Locate and read the current authoritative provision for the exact pollutant/statistic and reproduce its period construction and any exceptions on a hand-checkable example. Independently count component observations and period eligibility; compare outputs before and after applying the criterion. If no exact rule is located, verify output has no unsupported compliance/pass label."
+    },
+    "spatial-coverage-not-site-count": {
+      "id": "spatial-coverage-not-site-count",
+      "decision_id": "spatial-completeness",
+      "trigger": "When completeness concerns geographic coverage, first classify the product as monitoring locations, gridded observations, or areal summaries, and define the target domain and intended population/area/feature denominator.",
+      "action": "For monitoring networks, report site counts and density as context, plus distance-to-nearest-site or area/population within an explicitly chosen service radius only if that criterion is justified. Avoid claiming sites measure every intervening location. For grids or areal products, calculate valid-cell/valid-area fraction over a clearly defined land/analysis mask; distinguish no-data from valid zero and assess coverage through time as well as space. Use GeoPandas spatial joins for point-to-polygon assignment only after validating CRS and boundary predicates; use a projected suitable CRS for metric distances/areas, and inspect points on shared boundaries or overlapping polygons. Prefer explicit denominators; if weighting population or exposure, name and document the weighting source.",
+      "limits": "A station network's spatial coverage is inherently use-case-dependent; neither a universal buffer radius nor station count guarantees representativeness. Spatial joins only associate geometries under a predicate; they do not prove monitoring coverage or environmental representativeness. GeoPandas operations are planar, not geodesic/3D.",
+      "evidence": [
+        {
+          "source_id": "src_81420cf9d0a7eb00",
+          "text_sha256": "404cba3036ee92a0f5b397130ff7bc35c0c1ce7d0dbd9c8525d2d8c2153cf932",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/v1.0.0/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.0.0+0.gd8e14e1.dirty documentation"
+        },
+        {
+          "source_id": "src_81420cf9d0a7eb00",
+          "text_sha256": "404cba3036ee92a0f5b397130ff7bc35c0c1ce7d0dbd9c8525d2d8c2153cf932",
+          "quote": "Spatial join of two GeoDataFrames.",
+          "url": "https://geopandas.org/en/v1.0.0/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.0.0+0.gd8e14e1.dirty documentation"
+        }
+      ],
+      "verification": "Use a toy domain with known points and grid/polygon cells: hand-count covered versus total denominator and check boundary behavior under the chosen predicate. Confirm CRS equality before join, confirm an appropriate projected CRS before metric buffers/area, compare output mapped over the domain, and test an all-nodata / empty-site input."
+    },
+    "auditable-pipeline-and-diagnostics": {
+      "id": "auditable-pipeline-and-diagnostics",
+      "decision_id": "implementation-and-quality",
+      "trigger": "Whenever implementing or reviewing a completeness pipeline, especially if output will inform comparisons, mapping, policy, or downstream aggregation.",
+      "action": "Preserve raw input and make each exclusion reason traceable. Build a canonical table keyed by site/monitor, pollutant, timestamp, and averaging period; retain original timestamp/timezone, units, QA flags, and source identifiers. Audit schema, duplicates, impossible time ranges, nulls, zeros, units, monitor operating dates, station metadata joins, geometry validity, CRS, and raster nodata/scale. Keep separate fields for observed, QA-valid, imputed, and derived values; do not count imputed values as observed completeness. Use explicit masks and denominators; handle missing denominator as undefined. Write summaries with numerator, denominator, percentage, time/domain definition, QA rule, aggregation method, threshold source/version, CRS and software versions. Verify by independently reconciling input = retained + excluded records (with categorized exclusions), manually checking sample timestamps/period bins, mapping missingness, comparing aggregate results with a second implementation or hand-calculation, and testing boundary, leap-year, DST, duplicates, all-missing/all-valid and zero-valued cases.",
+      "limits": "A successful code run or plausible map is not evidence of semantic correctness. Preserve uncertainty in undocumented QA flags or incomplete metadata; report descriptive results with caveats where possible rather than treating all unknown records as valid or discarding all records automatically.",
+      "evidence": [
+        {
+          "source_id": "src_0acbe57c2575758d",
+          "text_sha256": "cf2f8a514f973e82fc4d660e4b86bf2f450c0342a37473f48af3332423b17415",
+          "quote": "amount of valid data obtained from a measurement system compared to the amount that was expected",
+          "url": "https://law.cornell.edu/cfr/text/40/appendix-A_to_part_58",
+          "title": "40 CFR Appendix A to Part 58 - Quality Assurance Requirements for Monitors used in Evaluations of National Ambient Air Quality Standards"
+        }
+      ],
+      "verification": "Create tests for known synthetic cases that assert counts, ratios, period eligibility, invariants, and CRS/geometry behavior; rerun after dependency/API changes. Compare outputs to hand calculations and independently inspect maps. No independent automated test runner is available in this build; record that limitation and do not call examples validated unless actually executed."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

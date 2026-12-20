@@ -1,0 +1,2 @@
+import pandas as pd, os
+h=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); x=h[h.hospital_id.eq(7885739)]; print(x.to_string(index=False)); print(h[(h.county=='Pinal')&(h.status=='OPEN')][['hospital_id','beds']].to_string(index=False))

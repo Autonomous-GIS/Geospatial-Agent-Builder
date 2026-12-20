@@ -1,0 +1,10 @@
+import pandas as pd, os, numpy as np, json
+w=os.environ['AGENT_WORKSPACE']; pth=os.path.join(w,'asthma_tract_comparison.csv')
+x=pd.read_csv(pth)
+print('shape',x.shape,'cols',x.columns.tolist())
+print('missing',x[['totalpopulation','totalpop18plus','asthma_burden_value_a','estimated_adult_asthma_count']].isna().sum().to_dict())
+print('nonpositive populations',(x[['totalpopulation','totalpop18plus']]<=0).sum().to_dict(),'adult greater all age',(x.totalpop18plus>x.totalpopulation).sum())
+print('max population-scale formula discrepancy', (x.estimated_adult_asthma_count-x.asthma_burden_value_a*x.totalpop18plus/100).abs().max())
+print('unique tracts',x.tractfips.nunique(),'duplicate rows',x.tractfips.duplicated().sum())
+print('top rows prevalence',x.sort_values(['rank_prevalence','tractfips']).head(3)[['tractfips','asthma_burden_value_a','casthma_crude95ci','totalpopulation','totalpop18plus','estimated_adult_asthma_count','rank_prevalence']].to_dict('records'))
+print('top adult estimates',x.sort_values(['rank_estimated_adult_count','tractfips']).head(3)[['tractfips','countyname','asthma_burden_value_a','totalpop18plus','estimated_adult_asthma_count','rank_estimated_adult_count']].to_dict('records'))

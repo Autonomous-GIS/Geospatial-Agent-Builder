@@ -1,0 +1,2 @@
+import os,pandas as pd,geopandas as gpd
+r=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(os.path.join(r,'acs_az.csv'),dtype={'GEOID':str,'state':str,'county':str,'tract':str}); g=gpd.read_file(os.path.join(r,'tracts_az.gpkg')); print(d.dtypes); print(d[['GEOID','state','county','tract']].head().to_string(index=False)); print(d['county'].value_counts().head()); print(g['GEOID'].head().tolist()); print('pima csv',sum((d.state=='4')&(d.county=='19')), 'gpkg',sum(g.COUNTYFP=='019')); print('unique geoid',d.GEOID.nunique(),g.GEOID.nunique())

@@ -1,0 +1,3 @@
+import pathlib,os
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'decision_note.md';s=p.read_text();s=s.replace('The supplied files do not establish ACS vintage or hospital-record currentness/capability. Straight-line distance is not road travel time;', 'One tract has a zero poverty universe, so its poverty rate is undefined and it was not eligible for the joint screen. The supplied files do not establish ACS vintage or hospital-record currentness/capability. Straight-line distance is not road travel time;')
+p.write_text(s);print('words',len(s.split()))

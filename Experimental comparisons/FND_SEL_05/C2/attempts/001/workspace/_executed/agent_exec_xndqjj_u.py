@@ -1,0 +1,2 @@
+import pandas as pd,os
+r=pd.read_csv(os.environ['AGENT_WORKSPACE']+'/results.csv'); print(r[r.GEOID.astype(str).isin(['53033032604','53033032704'])][['GEOID','nearest_open_hospital_type','nearest_open_distance_km','open_facilities_10km','known_beds_10km','known_beds_per_1000_pop_10km','open_general_acute_facilities_10km','known_general_acute_beds_10km']].to_string(index=False))

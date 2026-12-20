@@ -1,0 +1,3 @@
+import pandas as pd, os
+acs=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/acs_pa.csv',dtype={'GEOID':str,'state':str,'county':str}); a=acs[acs.GEOID.str.startswith('42027')].copy(); a['rate']=a.below_poverty_est/a.poverty_universe_est*100
+print(a.shape,'missing',a.rate.isna().sum(),'range',a.rate.min(),a.rate.max(),'zero denominators',(a.poverty_universe_est==0).sum()); print(a[['GEOID','NAME','poverty_universe_est','below_poverty_est','rate']].sort_values('rate').head(3).to_string(index=False)); print(a[['GEOID','NAME']].head(2).to_string(index=False));

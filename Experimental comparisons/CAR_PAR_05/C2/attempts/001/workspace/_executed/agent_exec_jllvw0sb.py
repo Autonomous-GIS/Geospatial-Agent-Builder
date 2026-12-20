@@ -1,0 +1,3 @@
+import geopandas as gpd,pandas as pd,os
+from pathlib import Path
+b=Path(os.environ['AGENT_DATA_DIR']);g=gpd.read_file(b/'tracts_wa.gpkg');a=pd.read_csv(b/'acs_wa.csv',dtype={'GEOID':'string'});g['GEOID']=g.GEOID.astype(str); x=g[g.COUNTYFP=='033'].merge(a,on='GEOID',how='left'); print(x.loc[x.poverty_universe_est.eq(0),['GEOID','NAMELSAD','NAME_y','poverty_universe_est','below_poverty_est']].to_string(index=False)); print('geometry invalid',(~x.geometry.is_valid).sum(),'empty',x.geometry.is_empty.sum())

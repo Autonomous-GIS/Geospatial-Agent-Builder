@@ -1,0 +1,7 @@
+# Decision note: Pima County hospital proximity area
+
+Method: selected Pima County by GEOID 04019, projected its GeoJSON boundary and all valid hospital coordinates from WGS84 into NAD83 / UTM zone 12N (EPSG:26912), and made planar 5 km and 10 km buffers around recorded OPEN facilities. Buffer polygons were dissolved before clipping to the county, so overlaps are counted once. Area is projected polygon area converted to km²; percentages use the projected county polygon area.
+
+All 1604 OPEN source records with usable coordinates were eligible, regardless of their county/state labels. This intentionally includes nearby hospitals outside Pima County; remote facilities were excluded computationally only when their distance from the county exceeded the largest buffer. The CSV reports OPEN records whose radius buffers can reach the county (including sites inside it) and, separately, the subset whose recorded point lies outside the county. One OPEN record is outside the county geometry but within 10 km, and is included in both buffers; it is recorded as Pima County in the source table, so externality is determined spatially, not from the county label.
+
+These are straight-line proximity estimates, not drive-time or road-network access. Accuracy is limited by the recorded point locations and boundary, projected-planar approximation, and polygonal approximation of circular buffers (64 segments per quadrant). The output is a geographic area estimate, not an estimate of population served.

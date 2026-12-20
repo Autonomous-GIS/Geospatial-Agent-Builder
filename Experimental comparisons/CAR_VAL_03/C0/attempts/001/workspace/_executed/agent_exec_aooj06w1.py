@@ -1,0 +1,12 @@
+import os,pandas as pd,json
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')
+df=pd.read_csv(p)
+print('rows',len(df),'year range',df.date_local.min(),df.date_local.max())
+sub=df[(df.state_fips==53)&(df.county_fips==33)].copy()
+print('King rows',len(sub),'years',sub.date_local.str[:4].value_counts().sort_index().to_dict())
+print('site identifiers',sub.groupby(['site_num','latitude','longitude']).size().sort_index().to_string())
+print('year24 rows',len(sub[sub.date_local.str.startswith('2024')]))
+print('poc distinct',sub[sub.date_local.str.startswith('2024')].groupby(['site_num','poc']).size().to_string())
+print('values null',sub.pm25_daily_mean.isna().sum(),'duration',sub.sample_duration.value_counts().to_dict())
+geo=json.load(open(os.path.join(os.environ['AGENT_DATA_DIR'],'counties.geojson')))
+print('matching geo',[(f['properties']) for f in geo['features'] if f['properties'].get('GEOID')=='53033'])

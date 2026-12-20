@@ -1,0 +1,10 @@
+import pandas as pd, os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')
+df=pd.read_csv(p)
+print(df.shape, df.dtypes.to_dict())
+print('states counts',df.state_fips.value_counts().head(10).to_dict())
+wa=df[df.state_fips.eq(53)].copy()
+print('WA records',len(wa),'years',wa.date_local.str[:4].value_counts().sort_index().to_dict())
+print('units',wa.units.value_counts(dropna=False).to_dict(),'durations',wa.sample_duration.value_counts(dropna=False).to_dict())
+print('counties',wa.county_fips.nunique())
+print(wa.head(3).to_string(index=False))

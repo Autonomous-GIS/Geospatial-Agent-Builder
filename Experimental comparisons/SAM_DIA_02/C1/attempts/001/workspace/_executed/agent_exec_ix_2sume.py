@@ -1,0 +1,18 @@
+import os, pandas as pd, numpy as np
+W=os.environ['AGENT_WORKSPACE']
+c=pd.read_csv(os.path.join(W,'pa_monitor_comparison.csv'))
+v=pd.read_csv(os.path.join(W,'site_coverage.csv'))
+print(c.columns.tolist())
+print(v.columns.tolist())
+print('comp shape',c.shape,'coverage shape',v.shape,'unique IDs',c.site_id.nunique(),v.site_id.nunique())
+print('year annual coverage min',c.coverage_pct_2023.min(),c.coverage_pct_2024.min(),'paired',c.paired_mmdd_days.min())
+print('means summary',c[['annual_mean_2023_ug_m3','annual_mean_2024_ug_m3','annual_mean_difference_2024_minus_2023_ug_m3','annual_mean_change_pct_vs_2023','paired_mmdd_mean_difference_2024_minus_2023_ug_m3']].describe().round(3).to_string())
+print('direction', (c.annual_mean_difference_2024_minus_2023_ug_m3<0).sum(),(c.annual_mean_difference_2024_minus_2023_ug_m3>0).sum(),(c.annual_mean_difference_2024_minus_2023_ug_m3==0).sum())
+print('site cov statuses',v.comparable.value_counts().to_dict())
+print('county blank',c.county_name.isna().sum(),v.county_name.isna().sum())
+print('sample duration values',c.sample_duration_codes.value_counts().to_dict())
+print('duplicate comparison?',c.duplicated(['state_fips','county_fips','site_num']).sum())
+print('range coords',c.latitude.min(),c.latitude.max(),c.longitude.min(),c.longitude.max())
+print('unit values',c.units.unique())
+print('max concentration rows',c.nlargest(3,'annual_mean_2024_ug_m3')[['site_id','annual_mean_2023_ug_m3','annual_mean_2024_ug_m3']].to_string(index=False))
+print('output sizes',[(f,os.path.getsize(os.path.join(W,f))) for f in ['pa_monitor_comparison.csv','site_coverage.csv']])

@@ -1,0 +1,178 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_weed49mq/skills/python-gis-road-length_r001/SKILL.md",
+    "skill_sha256": "78aa5380e8bc7244a4fc0b8628e3e8fe8044f7e54f9fb2130c0498aab8c5655f",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "580d89fdbebda4ae7aff53b1eab95215cf731a3bbdc906df427f276f9a2cea56"
+    },
+    "goal_sha256": "0777d1b7faffae436a568a25c8f551ae153faf3d159eb7c53d0ac472f0266e8d",
+    "rule_sha256": "cecea96f282064ec010717861b420c086742d57aa5b153308a3ffd968336ba5c",
+    "limitations": [
+      "Conceptual guidance and illustrative code pattern; no reusable helper implementation is included.",
+      "No executable check suite is configured and no run_checks suite passed; only manual smoke checks of GeoPandas planar lengths, multipart summation, pyproj geodesic length, and missing-versus-empty flags were run in the workspace environment (GeoPandas 1.2.0, Shapely 2.2.0, pyproj 3.7.2).",
+      "No independently supplied reference suite, external review, production road dataset, clipping workflow test, projection-accuracy assessment, or unseen-task evaluation was available.",
+      "Projection choice, data-specific road inclusion, duplicates, source completeness, boundary semantics, and required accuracy remain task-specific."
+    ],
+    "export_hashes": {
+      "SKILL.md": "78aa5380e8bc7244a4fc0b8628e3e8fe8044f7e54f9fb2130c0498aab8c5655f"
+    }
+  },
+  "goal": {
+    "title": "Reliable road-length measurement in Python GIS",
+    "purpose": "Guide a Python-based GIS agent to calculate, aggregate, and report road lengths from vector road geometries with defensible CRS, geometry, unit, and scope choices.",
+    "intended_tasks": [
+      "Measure per-feature and total road lengths from vector datasets",
+      "Measure road length within a study area, including clipped/intersected portions when requested",
+      "Choose projected planar or geodesic measurement appropriately",
+      "Validate inputs, handle geometry issues, report units and limitations, and verify outputs"
+    ],
+    "context": "Assume common Python GIS tooling (GeoPandas, Shapely, pyproj) and vector line datasets, but do not assume a particular source, region, CRS, road-class schema, or user definition of road length. State those as task-specific choices. Distinguish dataset inventory/feature length from network distance and from length within a boundary.",
+    "limits": [
+      "Do not infer road classes, eligibility, completeness, or inclusion rules from geometry alone; obtain or disclose a selection rule.",
+      "This skill is not a routing/network-analysis workflow and does not calculate travel distance, connectivity, or shortest paths.",
+      "No universal best projection or acceptable accuracy threshold; select based on area, scale, and required accuracy and report assumptions.",
+      "Do not silently repair, dissolve, deduplicate, or clip features where those choices could alter the intended quantity."
+    ],
+    "decisions": [
+      {
+        "id": "quantity",
+        "question": "What length quantity and feature population is intended (stored feature geometry, eligible roads, clipped in-area length, or network metric)?",
+        "why_it_matters": "Different inclusion, clipping, and duplicate-handling choices change the result, sometimes substantially.",
+        "verification": "Record the selection/filter and spatial scope; compare pre/post feature counts and length totals and inspect boundary/intersection cases."
+      },
+      {
+        "id": "measurement",
+        "question": "Should lengths be measured planarly in an appropriate projected CRS or geodesically on the ellipsoid?",
+        "why_it_matters": "Length units and distortion depend on CRS and method; using degrees or an unsuitable projection can produce invalid or biased values.",
+        "verification": "Inspect source CRS and axis/unit metadata; verify output CRS/units and compare a representative sample against an independent geodesic or suitable projected calculation when accuracy matters."
+      },
+      {
+        "id": "geometry",
+        "question": "How should missing, empty, invalid, multipart, and non-line geometries be treated?",
+        "why_it_matters": "Geometry type and validity affect measurement, inclusion, and whether repairs change represented paths.",
+        "verification": "Report counts by geometry status/type and compare lengths before and after any repair or type filtering; ensure multipart parts are included as intended."
+      },
+      {
+        "id": "implementation",
+        "question": "How should Python GIS operations be ordered and aggregates validated?",
+        "why_it_matters": "Reprojection, clipping, length calculation, and aggregation order can change the measured quantity and units.",
+        "verification": "Check CRS and units, per-feature length plausibility, aggregate invariants, and an independent spot-check; preserve reproducible method metadata."
+      }
+    ]
+  },
+  "rules": {
+    "define_measure_before_calculating": {
+      "id": "define_measure_before_calculating",
+      "decision_id": "quantity",
+      "trigger": "Before summing road geometries, when the requested meaning of road length, eligible road population, or spatial scope is unspecified or ambiguous.",
+      "action": "Clarify or explicitly state whether the result is source-feature inventory length, selected road-class length, clipped length inside a study area, or a network-derived quantity. For in-area length, transform roads and mask to a common suitable CRS and intersect/clip roads with the polygon before measuring. Filter classes only using an explicit schema/user rule. Preserve source-feature totals separately when helpful; do not dissolve or deduplicate unless the quantity explicitly calls for unique physical centerline length.",
+      "limits": "Clipping does not establish road eligibility or source completeness and can split features/change geometry types. A simple sum counts duplicate/overlapping feature records multiple times. Network distance/connectivity is outside this method.",
+      "evidence": [
+        {
+          "source_id": "src_c474e23507bde98f",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "Both layers must be in the same Coordinate Reference System (CRS).",
+          "url": "https://docs.geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_c474e23507bde98f",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "If False, return all resulting geometries (potentially mixed-types).",
+          "url": "https://docs.geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Document the population filter, boundary semantics, and whether duplicates count. Compare input/output row counts and total lengths; inspect lines crossing, touching, or outside the boundary and any mixed-type clip results."
+    },
+    "select_measurement_model": {
+      "id": "select_measurement_model",
+      "decision_id": "measurement",
+      "trigger": "When calculating lengths from a geometry with an unknown, geographic, or projected CRS, or where projection distortion or dateline crossing may affect the answer.",
+      "action": "For local/regional datasets, require a trustworthy source CRS and choose a suitable low-distortion projected CRS with known linear units; reproject with to_crs and measure planar length, converting units explicitly. For broad/global, high-latitude or projection-boundary cases, use ellipsoidal geodesic length on longitude/latitude coordinates using an appropriate ellipsoid. Treat GeoPandas/Shapely length as 2D planar length; never report degrees as distance. If source line segments represent geodesic arcs and are long/sparsely vertexed, use geodesic calculation or densify/model semantics before projection.",
+      "limits": "No universal projection or accuracy threshold. to_crs transforms vertices and assumes straight segments in the source projection; dateline-crossing geometries may misbehave. Geodesic length follows stored vertices and the chosen ellipsoid, not unrepresented road curvature.",
+      "evidence": [
+        {
+          "source_id": "src_9a412555ac3de9e7",
+          "text_sha256": "2a8f3d24e4d54c021507a006ce87ce8e23c97fd1d607ba6fcf5ee9ea83fdf0f8",
+          "quote": "Length may be invalid for a geographic CRS using degrees as units;",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev5+gf7883f7fc.d20261027 documentation"
+        }
+      ],
+      "verification": "Inspect source CRS, axis units and extent. Check output units and compare representative results against an independent appropriate method; investigate material disagreement and record CRS/ellipsoid, method and units."
+    },
+    "interpret_reprojection_and_geodesy": {
+      "id": "interpret_reprojection_and_geodesy",
+      "decision_id": "measurement",
+      "trigger": "When projected length appears suspect because the lines cover a large region, cross a projection boundary, or are encoded as sparsely vertexed geographic lines.",
+      "action": "Recognize that reprojection is applied to stored vertices, not as an automatic reinterpretation of every line segment as an ellipsoidal geodesic. Use pyproj.Geod.geometry_length for a Shapely line or multipart line in geographic longitude/latitude coordinates when ellipsoidal segment length is the intended model; preserve explicit ellipsoid choice and test current library compatibility.",
+      "limits": "Do not apply a geodesic routine to coordinates still in a projected CRS or with swapped axis order. Geodesic distance between vertices may not equal a surveyed road centerline length.",
+      "evidence": [
+        {
+          "source_id": "src_fa691503e6ccb23f",
+          "text_sha256": "fe93d71c2819fe2bb83efb4524289b069d2662ca296d2c5c5f4fef010c9bed2e",
+          "quote": "All segments joining points are",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.to_crs.html",
+          "title": "GeoPandas 1.1.3+0.gf5fe3ff.dirty documentation"
+        },
+        {
+          "source_id": "src_8865537681e89b3b",
+          "text_sha256": "8f8d5a4ba919025e0e04505de89be2bcc498a024081b3630c6f67aadf5d5560e",
+          "quote": "geometry_length()",
+          "url": "https://pyproj4.github.io/pyproj/stable/examples.html",
+          "title": "https://pyproj4.github.io/pyproj/stable/examples.html#geodesic-line-length"
+        }
+      ],
+      "verification": "Test a known simple line and confirm coordinate order, CRS, units (metres), and ellipsoid. Compare a subset with projected measurements suitable for that region; discrepancies should be explainable by projection scale, geometry semantics, or data quality."
+    },
+    "audit_geometry_population": {
+      "id": "audit_geometry_population",
+      "decision_id": "geometry",
+      "trigger": "Before calculation, and after clipping, filtering, reprojection or repair, when the data may include null, empty, mixed-type, multipart, or invalid geometries.",
+      "action": "Audit missing and empty separately, geometry types and validity. Measure intended LineString and MultiLineString features; sum multipart components as represented. Exclude non-line geometries only under a stated rule. For GeometryCollections produced by overlay/clip, retain only lineal components for road-length measures and record discarded points/other pieces. Do not silently repair or discard: preserve original identifiers, log counts and compare before/after geometry and lengths; use make_valid only when warranted and inspect its output types.",
+      "limits": "Validity alone does not establish road network correctness or eliminate duplicate roads. Repairs/intersections can return collections and alter geometry types; do not apply polygon-specific assumptions to line repair. Missing/empty geometry represents no measurable road length but its records still belong in a data-quality report.",
+      "evidence": [
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "will only check for missing values and not",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Report counts of null, empty, invalid, line, multipart and other geometries. Check every dropped/repaired record by identifier, compare summed lengths and type counts, and ensure multipart line components were not lost."
+    },
+    "implement_and_check_length_pipeline": {
+      "id": "implement_and_check_length_pipeline",
+      "decision_id": "implementation",
+      "trigger": "When implementing reproducible per-feature and aggregate length measurement in Python, especially with reprojection, filtering, or clipping.",
+      "action": "Read data and verify declared CRS before any coordinate operation. Keep stable source IDs; audit and apply explicit attribute filters; harmonize CRSs before spatial operations; do optional boundary clip before measurement when asking in-boundary length; reproject to measurement CRS or use geodesic method as selected; calculate per-feature length, convert units, and aggregate only after individual rows are validated. Retain original and measured geometry/CRS metadata and record software/library versions.",
+      "limits": "GeoPandas length returns coordinate-plane units (for projected CRS); results are planar 2D. Do not sum values in degrees or assume every projected CRS uses metres. Aggregates count each retained feature, including duplicate records unless explicitly handled. No universal tolerance: set validation tolerance from scale/accuracy requirements.",
+      "evidence": [
+        {
+          "source_id": "src_9a412555ac3de9e7",
+          "text_sha256": "2a8f3d24e4d54c021507a006ce87ce8e23c97fd1d607ba6fcf5ee9ea83fdf0f8",
+          "quote": "Length may be invalid for a geographic CRS using degrees as units;",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev5+gf7883f7fc.d20261027 documentation"
+        },
+        {
+          "source_id": "src_c474e23507bde98f",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "Both layers must be in the same Coordinate Reference System (CRS).",
+          "url": "https://docs.geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check CRS before and after conversion, correct axis/linear units, finite nonnegative per-feature values, expected zero-length/empty counts, and sum(per-feature lengths) equals reported total within floating-point tolerance. Spot-check selected features independently; map a sample and boundary intersections; record counts, filters, method and units."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

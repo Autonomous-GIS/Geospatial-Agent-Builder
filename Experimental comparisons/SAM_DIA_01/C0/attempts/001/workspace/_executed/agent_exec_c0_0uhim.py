@@ -1,0 +1,2 @@
+print('county-only',c.difference(t.geometry.union_all()).area/1e6,'tract-only',t.geometry.union_all().difference(c).area/1e6,'intersect',c.intersection(t.geometry.union_all()).area/1e6)
+print(t.head())

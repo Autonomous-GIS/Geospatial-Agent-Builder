@@ -1,0 +1,289 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_dhsar056/skills/python-gis-geographic-attribute-validation_r001/SKILL.md",
+    "skill_sha256": "59bc519b5064eb9886573f6581dcc78a8d391b0b0b82366d04ac30e320d89678",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "07d9f055380776f046da6acbc1d72986ff016432133c1625cb3234728f293ce4",
+      "cases.json": "1cfa7b853af90f1c717fe1d3b938dbffb6ea6c879d90d7e717329364fff0ff0b",
+      "validation_core.py": "2fb4da1b1abcf4a424b1e06c435f7df6e4e100fd149b78833d20f360490b906c"
+    },
+    "goal_sha256": "0df61cf650f1a4b593b5a4da4d6c53d9c71e09d921856763891ea5e5542af61c",
+    "rule_sha256": "889ec00b35f7cafa566da93a341ccb8599804b412da53fd6bf125a4448ca00c4",
+    "limitations": [
+      "No independently supplied test suite or unseen-task comparison was available; the four helper cases are self-authored and cover only required/domain field checks, not GIS spatial behavior.",
+      "The included helper is a dependency-free illustrative primitive, not a full validator; it does not support pandas.NA/NaT, CRS, spatial joins, uniqueness, type validation, or schema normalization.",
+      "Guidance assumes callers provide authoritative rules and reference data; no legal/official correctness certification or jurisdiction-specific schema is included."
+    ],
+    "export_hashes": {
+      "SKILL.md": "59bc519b5064eb9886573f6581dcc78a8d391b0b0b82366d04ac30e320d89678",
+      "cases.json": "1cfa7b853af90f1c717fe1d3b938dbffb6ea6c879d90d7e717329364fff0ff0b",
+      "validation_core.py": "2fb4da1b1abcf4a424b1e06c435f7df6e4e100fd149b78833d20f360490b906c"
+    }
+  },
+  "goal": {
+    "title": "Python GIS geographic attribute validation",
+    "purpose": "Build reusable guidance for a Python GIS agent to detect, explain, and verify errors in attributes attached to geographic features, combining schema/value checks with spatial-context checks where authoritative rules or reference data exist.",
+    "intended_tasks": [
+      "Validate GIS datasets for required fields, types, nullability, uniqueness, allowed values, ranges, and cross-field constraints.",
+      "Check attributes against geography, such as expected region membership, address/administrative codes, or spatially derived categories, when suitable reference layers and relationship rules are supplied.",
+      "Produce reproducible, non-destructive validation findings with feature identifiers, rule identifiers, severity, and evidence; distinguish errors from warnings and untestable rules.",
+      "Advise on CRS, joins, boundary/overlay ambiguity, and uncertainty that can invalidate geographic attribute checks."
+    ],
+    "context": "Assume Python workflows using common open-source GIS tools (pandas/GeoPandas, Shapely, pyproj), and inputs may be vector layers or tabular data with coordinates/keys. User did not specify format, jurisdiction, authoritative schema, software versions, or whether geometry itself should be validated. Treat rules and reference layers as caller-provided; do not invent a schema or label plausible mismatches as definitive errors.",
+    "limits": [
+      "Focus on attributes linked to features; geometry validity and topology are only considered where they affect attribute validation, not as a full geometry-repair capability.",
+      "Do not infer or certify legal/official correctness without governing specifications and authoritative reference data.",
+      "Do not silently rewrite source data; propose repairs separately and preserve original values and provenance.",
+      "No fixed output schema or validation threshold is assumed; use a transparent findings model suitable to the calling application."
+    ],
+    "decisions": [
+      {
+        "id": "schema_value",
+        "question": "Which schema, field-level and record-level checks can be applied, and what should be reported as error, warning, or untestable?",
+        "why_it_matters": "Basic data-quality defects can corrupt joins, analysis, and downstream GIS workflows; rules must reflect actual data contracts rather than accidental assumptions.",
+        "verification": "Test representative null, type, domain, range, uniqueness, and cross-field cases; compare findings to explicit rules and ensure original records remain unchanged."
+      },
+      {
+        "id": "spatial_context",
+        "question": "When and how may geographic attributes be tested against spatial reference data or geometry-derived relationships?",
+        "why_it_matters": "CRS, boundary, geometry, and relationship semantics can produce false contradictions; spatial consistency is not self-evident without a defined rule and suitable reference.",
+        "verification": "Test point-in-polygon including boundary cases, mismatched/unknown CRS, overlap/gap or ambiguous reference features, and confirm spatial predicates/joins match the stated rule."
+      },
+      {
+        "id": "findings_uncertainty",
+        "question": "How should validation findings convey evidence, severity, uncertainty, and untestable conditions without silently repairing data?",
+        "why_it_matters": "Users need actionable reproducible results while distinguishing proven violations from missing metadata, ambiguous geography, or incomplete reference data.",
+        "verification": "Inspect sample finding records for stable feature/rule identifiers, observed and expected values, provenance, and clear distinction among fail, warning, pass, and not evaluated."
+      },
+      {
+        "id": "implementation",
+        "question": "What Python implementation patterns and checks make validation reproducible and safe across GIS datasets?",
+        "why_it_matters": "Pandas coercion, CRS handling, joins, geometry predicates, and format/version differences can silently alter results or produce incomplete checks.",
+        "verification": "Exercise missing columns, nulls, duplicate keys, invalid values, CRS transformations, empty geometries, and package/API-version assumptions; check counts and preserved source data."
+      }
+    ]
+  },
+  "rules": {
+    "values_need_contract": {
+      "id": "values_need_contract",
+      "decision_id": "schema_value",
+      "trigger": "A dataset is being checked for missingness, domains, types, or numeric constraints.",
+      "action": "Translate caller-supplied data contract into explicit per-field checks. Use pandas.isna/isna-style checks for missing values, preserve identifier fields as strings when leading zeros or codes matter, and distinguish parseability checks from destructive coercion. Report required-field, allowed-value, range, uniqueness, and cross-field violations as separate rule findings; mark checks not defined by the contract as not evaluated.",
+      "limits": "Do not infer official codes, legal ranges, or uniqueness from observed data alone. A pandas dtype inferred during file reading is not itself proof of the source field's intended semantic type.",
+      "evidence": [
+        {
+          "source_id": "src_87c6696db978ceab",
+          "text_sha256": "faacacb4d71189dde0fe49c5f58f81cce05f075b136878e7fe30bc6e294a8b4f",
+          "quote": "To make detecting missing values easier (and across different array dtypes), pandas provides the isna() and",
+          "url": "http://pandas.pydata.org/pandas-docs/version/2.1/user_guide/missing_data.html",
+          "title": "Working with missing data \u2014 pandas 2.1.4 documentation"
+        }
+      ],
+      "verification": "Run checks against small fixtures containing nulls of multiple representations, duplicate keys, a leading-zero code, out-of-domain values, and valid edge values; verify only the specified rule findings are emitted and inputs are unchanged."
+    },
+    "crs_precondition": {
+      "id": "crs_precondition",
+      "decision_id": "spatial_context",
+      "trigger": "A validation uses geometry to test a geographic attribute against another spatial layer.",
+      "action": "Before the join, require known, credible CRS metadata for both layers; verify coordinate ranges/extent against expected location where possible; transform one layer using to_crs to match the other. Use set_crs only to assign metadata when coordinate values are already known to be in that CRS, never as a coordinate conversion.",
+      "limits": "A matching CRS label does not establish correct source coordinates or datum accuracy. If CRS is unknown or suspect, stop the spatial rule and report it as not evaluated pending metadata resolution.",
+      "evidence": [
+        {
+          "source_id": "src_01851e779e8d3ebd",
+          "text_sha256": "b623b4cf0771ceb7a6dc1692afa0c3526c752346fd5bac13e32e69f0159fb6c0",
+          "quote": "There are two relevant operations for projections: setting a projection and re-projecting. Setting a projection may be necessary when for some reason GeoPandas has coordinate data (x-y values), but no information about how those coordinates refer to locations in the real world.",
+          "url": "https://geopandas.org/en/v1.1.4/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Test a correctly transformed two-CRS fixture and a missing-CRS fixture. Check transformed coordinates/extent and ensure unknown CRS does not silently proceed."
+    },
+    "spatial_predicate_semantics": {
+      "id": "spatial_predicate_semantics",
+      "decision_id": "spatial_context",
+      "trigger": "An attribute is expected to agree with the region containing/intersecting a point or feature.",
+      "action": "Choose predicate to match rule semantics: use within for strict point-in-polygon interior or covered_by/covers when shared polygon boundaries should count; for intersects expect possible multiple matches. Check expected cardinality and flag zero or multiple candidates separately. Compare normalized stable codes, not display names, and record reference layer vintage/source.",
+      "limits": "A mismatch is definitive only if feature geometry, boundary vintage, reference coverage, and assignment policy are appropriate. Boundary points, overlapping jurisdictions, disputed areas, and ambiguous features require warning/manual review rather than arbitrary first match. Spatial joins do not calculate a unique answer by themselves.",
+      "evidence": [
+        {
+          "source_id": "src_669abeccacc8d416",
+          "text_sha256": "280cdfb8bf8af400e789621fd1a5f1cec1166a3c54f2da6c906428790173f041",
+          "quote": "B is completely inside geometry A.",
+          "url": "https://shapely.readthedocs.io/en/stable/predicates.html",
+          "title": "Predicates \u2014 Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "'intersects' : True if geometries intersect (boundaries and interiors)",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Use an interior point, exact boundary point, outside point, and deliberately overlapping polygons. Verify results reflect chosen predicate and that multiple/zero matches are not collapsed to an arbitrary record."
+    },
+    "findings_and_uncertainty": {
+      "id": "findings_and_uncertainty",
+      "decision_id": "findings_uncertainty",
+      "trigger": "A validation run emits findings or cannot reliably evaluate a rule.",
+      "action": "Emit findings rather than editing source rows. Each finding should identify rule, stable feature key (or explicitly note missing key), field(s), observed and expected value/condition, status/severity, explanation, and relevant reference source/version. Separate fail (rule demonstrated violation), warning/review (ambiguity or soft issue), pass, and not evaluated (missing prerequisites); summarize tested/untested counts and retain run provenance.",
+      "limits": "Do not claim a dataset is valid merely because no failures were detected if rules were omitted or untestable. Do not auto-correct based on nearest polygon or first spatial-join hit. Counts should be based on source features/rule evaluations, not duplicated join rows.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Inspect a fixture with one true violation, one ambiguous boundary case, and one unavailable-reference case; confirm distinct statuses, stable identifiers, no mutation, and totals reconcile to eligible feature-rule pairs."
+    },
+    "safe_python_validation": {
+      "id": "safe_python_validation",
+      "decision_id": "implementation",
+      "trigger": "Implementing repeatable validation with pandas/GeoPandas over caller-provided data.",
+      "action": "Keep an immutable input snapshot or copy; check required columns and key uniqueness before joins; use explicit masks and avoid lossy casting. For spatial joins, inspect valid_query_predicates, retain left feature IDs, inspect join cardinality, and aggregate to per-feature findings deliberately. Record library versions and input/reference identifiers, CRS, and timestamps; use small fixtures to exercise rule edge cases.",
+      "limits": "GeoPandas API and spatial-index predicate support vary by version/backend; check installed signatures/capabilities rather than assuming current online docs match runtime. Do not assume a join is one-to-one or that missing values behave like ordinary booleans.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "You can check the valid values in left_df or right_df as left_df.sindex.valid_query_predicates",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_87c6696db978ceab",
+          "text_sha256": "faacacb4d71189dde0fe49c5f58f81cce05f075b136878e7fe30bc6e294a8b4f",
+          "quote": "pandas provides the isna() and",
+          "url": "http://pandas.pydata.org/pandas-docs/version/2.1/user_guide/missing_data.html",
+          "title": "Working with missing data \u2014 pandas 2.1.4 documentation"
+        }
+      ],
+      "verification": "Run a fixture with missing required field, duplicate IDs, one-to-many spatial match, unsupported requested predicate, and null values; confirm explicit failure/diagnostic, no dropped or multiplied source features, and reproducible counts."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "domain_and_required",
+          "reference": "Self-authored: exact membership in the supplied two-code domain; None violates requiredness; leading zero is retained as text.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "rule_id": "code:domain",
+              "status": "fail",
+              "feature_id": "b",
+              "field": "code",
+              "observed": "XX",
+              "expected": [
+                "01",
+                "02"
+              ]
+            },
+            {
+              "rule_id": "code:required",
+              "status": "fail",
+              "feature_id": "c",
+              "field": "code",
+              "observed": null,
+              "expected": "non-missing"
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "rule_id": "code:domain",
+              "status": "fail",
+              "feature_id": "b",
+              "field": "code",
+              "observed": "XX",
+              "expected": [
+                "01",
+                "02"
+              ]
+            },
+            {
+              "rule_id": "code:required",
+              "status": "fail",
+              "feature_id": "c",
+              "field": "code",
+              "observed": null,
+              "expected": "non-missing"
+            }
+          ]
+        },
+        {
+          "id": "empty_optional",
+          "reference": "Self-authored: missing optional value does not fail; allowed nonmissing value passes.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        },
+        {
+          "id": "missing_field",
+          "reference": "Self-authored: absent required input field makes the check untestable rather than passing or producing row-level domain claims.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "rule_id": "region:field_present",
+              "status": "not_evaluated",
+              "feature_id": null,
+              "field": "region",
+              "observed": null,
+              "expected": "field present",
+              "reason": "field missing from one or more records"
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "rule_id": "region:field_present",
+              "status": "not_evaluated",
+              "feature_id": null,
+              "field": "region",
+              "observed": null,
+              "expected": "field present",
+              "reason": "field missing from one or more records"
+            }
+          ]
+        },
+        {
+          "id": "empty_records",
+          "reference": "Self-authored boundary case: no records produces no row findings; run-level zero input warning is outside helper scope.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        }
+      ],
+      "module_hashes": {
+        "draft/validation_core.py": "2fb4da1b1abcf4a424b1e06c435f7df6e4e100fd149b78833d20f360490b906c"
+      },
+      "suite_sha256": "0d8303c84f934b414972188278631cdfd7bada7ebf7a481dda67e82c376a19ec",
+      "draft_sha256": "07d9f055380776f046da6acbc1d72986ff016432133c1625cb3234728f293ce4",
+      "asset_hashes": {
+        "SKILL.md": "07d9f055380776f046da6acbc1d72986ff016432133c1625cb3234728f293ce4",
+        "cases.json": "1cfa7b853af90f1c717fe1d3b938dbffb6ea6c879d90d7e717329364fff0ff0b",
+        "validation_core.py": "2fb4da1b1abcf4a424b1e06c435f7df6e4e100fd149b78833d20f360490b906c"
+      },
+      "goal_sha256": "0df61cf650f1a4b593b5a4da4d6c53d9c71e09d921856763891ea5e5542af61c",
+      "rule_sha256": "889ec00b35f7cafa566da93a341ccb8599804b412da53fd6bf125a4448ca00c4"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

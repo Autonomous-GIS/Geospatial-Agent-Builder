@@ -1,0 +1,2 @@
+import os,geopandas as gpd,pandas as pd; from pathlib import Path
+D=Path(os.environ['AGENT_DATA_DIR']); t=gpd.read_file(D/'tracts_pa.gpkg'); print(t.columns.tolist()); c=t[(t.STATEFP.astype(str)=='42')&(t.COUNTYFP.astype(str)=='027')]; a=pd.read_csv(D/'acs_pa.csv',dtype={'GEOID':str}); a=a[a.GEOID.str.startswith('42027')]; j=c.merge(a,on='GEOID',how='left',validate='one_to_one',suffixes=('_geo','_acs')); print(j.columns.tolist());

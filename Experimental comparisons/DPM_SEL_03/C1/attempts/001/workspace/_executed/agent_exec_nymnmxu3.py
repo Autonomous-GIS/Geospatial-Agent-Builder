@@ -1,0 +1,2 @@
+import geopandas as gpd, os, time
+p=os.environ['AGENT_DATA_DIR']; rpath=os.path.join(p,'roads_pa.gpkg'); t=time.time(); r=gpd.read_file(rpath); print('loaded',len(r),'seconds',round(time.time()-t,1),'crs',r.crs,'invalid',(~r.geometry.is_valid).sum(),'null',r.geometry.isna().sum(),'empty',r.geometry.is_empty.sum()); print('unique linearid',r.LINEARID.nunique(),'null ids',r.LINEARID.isna().sum(),'county geoid vals',r.county_geoid.nunique(),r.county_geoid.isna().sum()); print('target code', (r.county_geoid.astype(str)=='42027').sum()); print('extent',r.total_bounds)

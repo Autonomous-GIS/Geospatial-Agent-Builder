@@ -1,0 +1,198 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_pc55gbc6/skills/python-gis-distance-measurement_r001/SKILL.md",
+    "skill_sha256": "39bc64349a4c108454fc2d9169d3b9f3ef35552368f05f8b681cc676e8f6f99d",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "2c9611afcd6f2ff132e2eedae57820c6dd8a6eb22815bb13a23e84714221da60"
+    },
+    "goal_sha256": "b1637d7e3e7254a28dd8a502f093ebae5804430cf2cf9c98cb6b5f01a3df7480",
+    "rule_sha256": "63ffdb6b080f05fd44a8116ab041d92ce3a410ca3b0b2d6f6dc482dbf225732c",
+    "limitations": [
+      "Conceptual guidance only; no standalone helper function or current executable run_checks suite is included.",
+      "A small set of synthetic API examples was manually exercised with Python 3.11.17, GeoPandas 1.2.0, Shapely 2.2.0, and pyproj 3.7.2; this is not an independent reference suite or benchmark.",
+      "No user dataset, accuracy tolerance, region of interest, datum realization/epoch, or production task was supplied, so projection choice and achievable accuracy remain task-specific.",
+      "Arbitrary-geometry ellipsoidal minimum distances, network/raster/terrain distances, and geodesic buffers require specialized methods beyond the core guidance."
+    ],
+    "export_hashes": {
+      "SKILL.md": "39bc64349a4c108454fc2d9169d3b9f3ef35552368f05f8b681cc676e8f6f99d"
+    }
+  },
+  "goal": {
+    "title": "Python GIS distance measurement",
+    "purpose": "Guide a Python-based GIS agent to choose, implement, and validate defensible distance measurements for geospatial data, rather than treating all coordinate differences or geometry distance operations as equivalent.",
+    "intended_tasks": [
+      "Measure point-to-point, point-to-line/polygon, and geometry-to-geometry distances",
+      "Choose between planar/projected and ellipsoidal geodesic methods",
+      "Compute nearest features, distance matrices, buffers, and distance-based filtering where relevant",
+      "Report units, assumptions, limitations, and checks in reproducible Python workflows"
+    ],
+    "context": "Assume common Python GIS tooling (GeoPandas, Shapely, pyproj) and vector geometries, with possible tabular coordinates. Task-specific CRS, accuracy requirements, geometry semantics, and output formats may be unknown. Provide a decision framework rather than prescribe one universal method.",
+    "limits": [
+      "Not a general GIS skill for raster cost distance, routing/network travel distance, terrain-aware distance, or hydrological flow distance; distinguish these from straight-line geometry distance and defer to domain-specific methods.",
+      "No hidden future task or fixed input schema is assumed.",
+      "Avoid claiming a method is accurate without knowing CRS, datum, geometry quality, and acceptable error; state assumptions and practical limitations.",
+      "Do not prescribe arbitrary universal accuracy thresholds; select projections and tolerances based on area of interest and use case."
+    ],
+    "decisions": [
+      {
+        "id": "metric_choice",
+        "question": "Should distance be computed in a projected Cartesian CRS or as an ellipsoidal/geodesic measurement?",
+        "why_it_matters": "Planar operations on longitude/latitude coordinates return angular-coordinate distances or distorted values, while geodesic and projected methods have different scope, accuracy and performance properties.",
+        "verification": "Check the active CRS and units, area of interest, intended distance definition, and compare a representative result against an independent geodesic or authoritative reference where accuracy matters."
+      },
+      {
+        "id": "geometry_semantics",
+        "question": "What geometric relationship is the task asking to measure (point-point, minimum geometry separation, point-to-boundary, centroid, along-network, etc.)?",
+        "why_it_matters": "A library's geometry distance often means minimum Euclidean separation, which may differ substantially from centroid distance, boundary distance, route distance, or distance along a line.",
+        "verification": "Use a small hand-checkable geometry example and inspect whether the returned value matches the intended geometric definition."
+      },
+      {
+        "id": "crs_units_transform",
+        "question": "How should inputs be validated, transformed, and interpreted in units?",
+        "why_it_matters": "CRS assignment is not coordinate transformation; mismatched CRSs, axis order, missing CRS, and unit assumptions can yield plausible but wrong results.",
+        "verification": "Inspect CRS metadata and bounds, transform coordinates rather than relabeling them, confirm output units, and test a known coordinate/reference."
+      },
+      {
+        "id": "efficient_nearest",
+        "question": "When and how should spatial indexes, vectorized operations, or nearest-neighbor tools be used without changing semantics?",
+        "why_it_matters": "Pairwise distance calculations can be expensive, and nearest joins/index queries may have tie, threshold, version, or planar-CRS behavior that affects results.",
+        "verification": "Compare indexed results with brute-force distances on a small subset; test ties, empty geometries, unmatched cases, and distance cutoffs."
+      },
+      {
+        "id": "quality_validation",
+        "question": "What data-quality and result checks are needed before trusting distance outputs?",
+        "why_it_matters": "Invalid/empty geometries, nulls, duplicates, antimeridian/polar cases, precision, and unexpected magnitude can silently affect measurements.",
+        "verification": "Check geometry validity and missingness, finite nonnegative outputs, units/magnitudes, symmetry/zero-distance invariants when applicable, and selected independent examples."
+      }
+    ]
+  },
+  "rules": {
+    "choose_distance_model": {
+      "id": "choose_distance_model",
+      "decision_id": "metric_choice",
+      "trigger": "The task asks for straight-line distance and the input CRS, area of use, scale, and acceptable distortion are known or can be bounded.",
+      "action": "Use Shapely/GeoPandas Cartesian geometry distance only after transforming all geometries to an appropriate projected CRS whose linear units and distortion are suitable for the area and purpose. For point-to-point ellipsoidal surface distance, or broad/global work where a single suitable planar CRS is not justified, use pyproj.Geod.inv with the correct ellipsoid and longitude/latitude inputs; do not measure directly in degrees. State that these are surface/geometric distances, not routes, travel times, terrain distance, or 3D distance.",
+      "limits": "No projection is distortion-free; a local UTM estimate is only appropriate within its area of use and is not a universal global solution. Geod.inv is for point endpoints, not minimum geodesic separation between arbitrary geometries without additional methodology. Neither method implies survey-grade accuracy beyond input data/datum.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "results will be inaccurate if your geometries are in a geographic CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a36915c61081e0fe",
+          "text_sha256": "d954c22d95a0f6ff128475cb388d9d6f504587075a4e5df472e502b052b3a1e8",
+          "quote": "Determine forward and back azimuths, plus distances",
+          "url": "https://pyproj4.github.io/pyproj/stable/api/geod.html",
+          "title": "Geod - pyproj 3.7.2 documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "All projections of locations on the Earth into a two-dimensional plane have distortions.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Inspect CRS type, axis units and area of use. Confirm the requested metric matches the method. Compare representative results with a second defensible approach (e.g., Geod.inv for point pairs or a locally appropriate projection) and quantify discrepancies against task tolerance."
+    },
+    "define_geometry_measure": {
+      "id": "define_geometry_measure",
+      "decision_id": "geometry_semantics",
+      "trigger": "Inputs include non-point geometries, or task wording could mean more than one geometric relation.",
+      "action": "Translate the request into an explicit geometry definition before coding. Shapely distance between geometries is Cartesian minimum separation; intersections/touches have distance zero. Choose centroid, representative-point, boundary, Hausdorff/Fr\u00e9chet, along-line, or network measures only when explicitly intended, and document that definition. For points on an ellipsoid, use endpoint geodesics rather than planar geometry distance in longitude/latitude.",
+      "limits": "Minimum separation is not a route, distance between centroids, or distance along a feature. Distances to polygon interiors are zero when the point lies inside; this is not distance to the polygon boundary. Geodesic nearest points on arbitrary lines/polygons require a more specialized method than simply passing lon/lat geometries to Shapely.",
+      "evidence": [
+        {
+          "source_id": "src_f4f223af52bda565",
+          "text_sha256": "75c623fd01fdef8cfffe16cd3cf5f84994f1a2e635d3efcc0e166d56a42fa467",
+          "quote": "Compute the Cartesian distance between two geometries.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.distance.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Construct a small example where centroid distance and minimum geometry distance differ and confirm the output matches the requested meaning. Include an intersecting pair and an interior-point/polygon case; minimum distance should be zero."
+    },
+    "validate_crs_and_units": {
+      "id": "validate_crs_and_units",
+      "decision_id": "crs_units_transform",
+      "trigger": "Coordinates are loaded, combined from sources, transformed, or used in a measurement; particularly when CRS is missing or output units matter.",
+      "action": "Check CRS exists and matches coordinate values; inspect axis order, bounds, units, and datum. If CRS is truly missing but known, set metadata with set_crs; if coordinates need conversion, use to_crs/pyproj transformation, never relabel coordinates as a substitute. For Geod.inv use longitude, latitude in degrees by default, and verify the ellipsoid; projected distances are in the CRS linear units, convert explicitly for reporting.",
+      "limits": "Do not infer CRS only from plausible-looking numbers. Do not assume EPSG:4326 coordinate tuple order is universal across APIs; verify the actual geometry convention. A CRS transform changes representation, not data accuracy. Unit conversions must not be applied twice.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a36915c61081e0fe",
+          "text_sha256": "d954c22d95a0f6ff128475cb388d9d6f504587075a4e5df472e502b052b3a1e8",
+          "quote": "Otherwise, the data is assumed to be in degrees.",
+          "url": "https://pyproj4.github.io/pyproj/stable/api/geod.html",
+          "title": "Geod - pyproj 3.7.2 documentation"
+        }
+      ],
+      "verification": "Log source and target CRS, transformation, and result units. Verify the transformed bounds and one known location; use a short known baseline or independent calculator to test unit scale. Reject/flag unknown CRS rather than silently assigning one."
+    },
+    "scale_nearest_queries": {
+      "id": "scale_nearest_queries",
+      "decision_id": "efficient_nearest",
+      "trigger": "A task needs nearest neighbors, distance joins, or many-to-many distances at scale.",
+      "action": "Use GeoPandas sjoin_nearest or Shapely STRtree/spatial indexes to generate candidates, then compute and retain exact metric distances using the same suitable CRS and intended geometry definition. Use a documented max_distance only when the task has a meaningful cutoff. Preserve IDs and explicitly resolve or retain equidistant ties; brute-force compare a subset.",
+      "limits": "GeoPandas nearest joins are planar and require an appropriate projected CRS for distance work; multiple equidistant matches may be returned. Indexing is a candidate-selection optimization, not a different distance metric. Version-specific API/index predicates and return layouts should be checked in the installed environment.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "max_distance used to search for nearest items in the tree may have a significant impact on performance",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "For a small subset, calculate all pairwise distances and compare nearest IDs/distances against indexed results. Include exact ties, no candidate inside cutoff, self matches, and duplicate geometries."
+    },
+    "validate_distance_outputs": {
+      "id": "validate_distance_outputs",
+      "decision_id": "quality_validation",
+      "trigger": "A distance computation has completed or results will be delivered/used for a decision.",
+      "action": "Check missing/empty geometries and coordinate validity before calculation; report or explicitly exclude failures rather than silently turning them into zero. Assert distances are finite and nonnegative for valid inputs, document NaN/null handling, and check expected magnitude and units. Test symmetry and self-distance zero where the metric implies those invariants; check nearest candidates/ties separately.",
+      "limits": "A zero distance can be correct for intersecting geometries or a point inside a polygon. Null and empty inputs may yield NaN; this is not a valid zero. Coordinate precision, geometry validity and datum accuracy bound reliability. GeoPandas/Shapely planar work ignores Z.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_f4f223af52bda565",
+          "text_sha256": "75c623fd01fdef8cfffe16cd3cf5f84994f1a2e635d3efcc0e166d56a42fa467",
+          "quote": "Compute the Cartesian distance between two geometries.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.distance.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Run tests for empty/null geometries, coincident points, intersecting/contained geometries, swapped argument order, duplicate records, and known-distance values. Check count of valid/missing outputs and max/min/quantiles for plausible scale."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

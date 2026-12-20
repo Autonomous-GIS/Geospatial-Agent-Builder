@@ -1,0 +1,15 @@
+import geopandas as gpd, os, pandas as pd, numpy as np, pathlib, json, importlib.metadata as im
+p=pathlib.Path(os.environ['AGENT_DATA_DIR']); d=pd.read_csv(p/'hospitals.csv'); a=d[d.state=='AZ'].copy(); counties=gpd.read_file(p/'counties.geojson'); ca=counties[counties.STATEFP.astype(str).str.zfill(2)=='04'].copy()
+print('versions', {k:im.version(k) for k in ['geopandas','shapely','pandas','pyogrio']})
+print('county CRS',counties.crs,'county types',counties.geom_type.value_counts().to_dict(),'valid',counties.is_valid.all(),'empty',counties.geometry.is_empty.sum())
+print('Arizona bounds',ca.total_bounds,'county rows',len(ca),'unique GEOID',ca.GEOID.nunique())
+pts=gpd.GeoDataFrame(a,geometry=gpd.points_from_xy(a.longitude,a.latitude),crs='EPSG:4326')
+# Geojson CRS84 axis-compatible lon/lat and 4326 coordinates; compare spatial match
+if ca.crs is None: print('NO CRS')
+pts=pts.to_crs(ca.crs)
+join=gpd.sjoin(pts,ca[['GEOID','NAME','geometry']],how='left',predicate='within')
+print('join county null',join.GEOID.isna().sum(),'multi? result count',len(join),'geom names mismatch',sum(join.NAME.fillna('')!=join.county))
+join['fips_norm']=join.county_fips.astype(str).str.zfill(5)
+print('fips mismatch',sum(join.GEOID.astype(str).fillna('')!=join.fips_norm),'county-name mismatch',sum(join.NAME.fillna('')!=join.county))
+print('potential problematic',join[join.GEOID.isna()| (join.NAME.fillna('')!=join.county)][['hospital_id','county','county_fips','longitude','latitude','GEOID','NAME']].to_string(index=False))
+print('zero bed', (a.beds==0).sum(),'negative beds',(a.beds<0).sum(),'missing beds',a.beds.isna().sum(),'staff all null',a.staff.isna().all())

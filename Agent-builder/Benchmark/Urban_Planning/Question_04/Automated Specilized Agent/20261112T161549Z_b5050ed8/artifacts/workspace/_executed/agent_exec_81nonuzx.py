@@ -1,0 +1,20 @@
+import os, pandas as pd, geopandas as gpd, numpy as np, json
+from pathlib import Path
+D=Path(os.environ['AGENT_DATA_DIR']); W=Path(os.environ['AGENT_WORKSPACE'])
+sc=pd.read_csv(D/'bronx_housing_allocation_scenarios.csv')
+r=gpd.read_file(D/'bronx_housing_population_allocated.gpkg'); d=gpd.read_file(D/'bronx_housing_allocation_draft.gpkg')
+o=gpd.read_file(W/'bronx_housing_allocation_corrected.gpkg',layer='allocation_corrected'); c=pd.read_csv(W/'bronx_housing_allocation_correction.csv')
+print('scenario table\n',sc.to_string(index=False))
+# ID keyed comparisons without assuming input row ordering
+m=r[['nta2020','estimated_residents','hypothetical_new_units','geometry']].merge(d[['nta2020','estimated_residents','hypothetical_new_units','geometry']],on='nta2020',suffixes=('_ref','_draft'),validate='one_to_one')
+q=m[['nta2020','geometry_ref','geometry_draft']].merge(o[['nta2020','geometry']],on='nta2020',validate='one_to_one')
+print('counts',len(r),r.nta2020.nunique(),len(d),d.nta2020.nunique(),len(o),o.nta2020.nunique())
+print('CRS',r.crs,d.crs,o.crs,'valid',r.geometry.is_valid.all(),d.geometry.is_valid.all(),o.geometry.is_valid.all())
+print('geometry equal ref-draft',sum(x.equals(y) for x,y in zip(m.geometry_ref,m.geometry_draft)),'ref-output',sum(x.equals(y) for x,y in zip(q.geometry_ref,q.geometry)))
+print('population aligned',np.array_equal(m.estimated_residents_ref,m.estimated_residents_draft),'draft exactly 1.2x',np.max(np.abs(m.hypothetical_new_units_draft-1.2*m.hypothetical_new_units_ref)))
+print('sums source/draft/output frac/int/csv-int',r.hypothetical_new_units.sum(),d.hypothetical_new_units.sum(),o.units_corrected_exact.sum(),o.units_corrected_int.sum(),c.corrected_units_integer_lrm.sum())
+print('actual formula resid max',np.max(np.abs(o.units_corrected_exact-12000*o.estimated_residents/o.estimated_residents.sum())))
+print('source vs corrected frac max',np.max(np.abs(o.units_source_exact-o.units_corrected_exact)))
+print('CSV-GPKG integer same',np.array_equal(c.sort_values('nta2020').corrected_units_integer_lrm.to_numpy(),o.sort_values('nta2020').units_corrected_int.to_numpy()))
+print('whole unit total per equal NTA',12000/len(r),'zero pop NTAs',int((r.estimated_residents==0).sum()))
+print('artifacts',[(p.name,p.stat().st_size) for p in [W/'bronx_housing_allocation_corrected.gpkg',W/'bronx_housing_allocation_correction.csv',W/'skill_task_state.json']])

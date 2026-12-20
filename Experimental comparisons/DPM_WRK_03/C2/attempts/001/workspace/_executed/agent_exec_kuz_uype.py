@@ -1,0 +1,31 @@
+import os, pathlib, json
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+note='''# Broward County recorded-OPEN hospital points
+
+## Decision and deliverables
+Selected records with source state `FL`, county `Broward`, county FIPS `12011`, and status `OPEN`; all three geography fields had to agree. Kept every source facility type rather than silently restricting to acute-care hospitals. Output: 27 points in `facilities.gpkg` (layer `hospitals`), in EPSG:4326; `audit.csv` accounts for all 1,703 source rows and records the inclusion decision and QA flags. `analysis.py` reproduces both outputs from the read-only inputs using `AGENT_DATA_DIR` and `AGENT_WORKSPACE`.
+
+## Findings
+There were 28 Broward/FL/FIPS-matching records: 27 OPEN and one CLOSED (excluded). The selected records comprise 17 general acute care, 7 psychiatric, and 2 rehabilitation facilities. Source-listed bed counts are present and positive for all 27; their sum is 6,715 (range 26–797). This is a sum of reported bed values, not verified staffed, licensed, available, or operational capacity. The closed candidate was long-term care.
+
+All 28 county-matching coordinates were finite and fell inside the supplied Broward county polygon; all 27 output points round-tripped as non-empty Point geometries. Three pairs of points are within 250 m; this is only a review flag, not a deduplication rule, and records were retained separately. Every Broward source row has the same name value, `Florida`, so names do not distinguish facilities. Raw IDs, names, coordinates, categories, status, bed field, and source field are retained; no facility names were invented.
+
+## Limitations
+The CSV provides no extraction/reference date or explicit coordinate CRS/accuracy metadata. EPSG:4326 is a working assignment based on longitude/latitude columns, plausible Florida values, and agreement with the supplied EPSG:4326 county polygon—not source certification or positional verification. The source field lists Florida Health Finder, but its records were not independently checked. `OPEN` is the recorded status only; neither current operation nor source completeness, clinical service eligibility, or capacity is established. The county point-in-polygon test checks consistency against this supplied boundary, not definitive location truth. Review generic names, proximity pairs, source vintage, and bed definitions before operational or access analysis.
+'''
+(ws/'decision_note.md').write_text(note)
+words=note.split(); print('word_count',len(words))
+state={
+ 'objective':'Prepare a GIS-ready point dataset of source-recorded OPEN hospitals in Broward County, Florida, with bed-capacity values; deliver GPKG, full-row audit, decision note, and reproducible Python.',
+ 'definitions':{'functional_entity':'One source CSV record, preserved as a point; no merging of facilities or inferred organization/site relationships.','inclusion':'state=FL AND county=Broward AND county_fips=12011 AND status=OPEN; source-listed facility types retained.','reference_period':'Not provided in input; OPEN is a source status, not independently verified current operation.','bed_measure':'Source beds field; interpreted as reported count only.'},
+ 'method':'Pandas profile and exact administrative-code/name/status selection; GeoPandas point construction from longitude/latitude; supplied Broward GEOID 12011 polygon used as spatial QA; conservative no-deduplication; GPKG export and round-trip checks.',
+ 'inputs':[{'path':'AGENT_DATA_DIR/hospitals.csv','rows':1703,'fields':14,'provenance':'Input file; rows include source field pointing to Florida Health Finder. Snapshot/extraction date and source field definitions not supplied.'},{'path':'AGENT_DATA_DIR/counties.geojson','crs':'EPSG:4326','feature':'Broward GEOID 12011'}],
+ 'verified_evidence_and_artifacts':['facilities.gpkg','audit.csv','decision_note.md','analysis.py'],
+ 'completed_operations':['Profiled schema, missing values, status/type distributions, target candidates and ID uniqueness.','Selected 27 OPEN records out of 28 exact Broward matches; one CLOSED row excluded.','Validated 27/27 selected coordinates against global lon/lat ranges and supplied county polygon.','Checked listed bed values; audited all 1,703 source records; flagged three <250 m coordinate pairs without merging.','Wrote and reopened GeoPackage; verified row count, retained IDs, EPSG:4326 and Point geometries.'],
+ 'key_results':{'source_rows':1703,'target_geography_candidates':28,'included_open':27,'excluded_closed_target':1,'bed_count_sum_recorded':6715,'selected_beds_missing_or_nonpositive':0,'target_points_inside_supplied_county_polygon':28,'non_distinctive_target_name_values':'All 28 are Florida','nearby_pairs_under_250m':3},
+ 'assumptions_and_unresolved':['Source coordinate CRS inferred as EPSG:4326 from column names, regional plausibility, and boundary consistency; CSV lacks explicit CRS/accuracy metadata.','No extraction/reference date, licensing, or independent validation of source records was provided.','Bed definitions and current operational/service eligibility are unknown.','Nearby points are candidate review flags only; functional identity is unresolved and no records were deduplicated.'],
+ 'validation_gates':{'accounting':'PASS: 1,703 audit rows; 27 included; 28 target geographic candidates, including one closed exclusion.','attributes':'PASS selected rows have OPEN status and positive, nonmissing beds; raw attributes retained.','geometry':'PASS target points valid global ranges; all target candidates inside supplied Broward polygon; output 27 non-empty Points in EPSG:4326.','round_trip':'PASS: GPKG read-back 27 rows; IDs preserved.','visual_review':'Not performed; no map render/visual record review.', 'provenance_truth_and_completeness':'UNRESOLVED; source date and independent registry verification unavailable.'},
+ 'next_action':'Before operational use, verify names, record date/status and bed definitions with the source owner; review close-point candidates and confirm coordinate CRS/accuracy.'
+}
+(ws/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print('files',[(p.name,p.stat().st_size) for p in ws.iterdir() if p.is_file() and p.name in ['facilities.gpkg','audit.csv','decision_note.md','analysis.py','skill_task_state.json']])

@@ -1,0 +1,2 @@
+import os
+W=os.environ['AGENT_WORKSPACE']; print('words',len(open(W+'/decision_note.md').read().split())); print('outputs',[(f,os.path.getsize(W+'/'+f)) for f in ['map.png','map_data.csv','decision_note.md','analysis.py']]); print(open(W+'/decision_note.md').read().splitlines()[5:9])

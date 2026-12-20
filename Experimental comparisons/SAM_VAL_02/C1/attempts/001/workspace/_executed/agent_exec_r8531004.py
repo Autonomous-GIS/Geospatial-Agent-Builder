@@ -1,0 +1,10 @@
+import os, geopandas as gpd,pandas as pd
+base=os.environ['AGENT_DATA_DIR']; tr=gpd.read_file(os.path.join(base,'tracts_az.gpkg')); h=pd.read_csv(os.path.join(base,'hospitals.csv'))
+print('tract counties',tr.COUNTYFP.value_counts().to_dict())
+print('tract Maricopa',sum(tr.COUNTYFP=='013'))
+print('hospital county',h.county.value_counts(dropna=False).head(20).to_dict())
+print('county fips',h.county_fips.value_counts(dropna=False).head(20).to_dict())
+print('status',h.status.value_counts(dropna=False).to_dict())
+print('types',h.type.value_counts(dropna=False).to_dict())
+print('Maricopa status type')
+print(h[h.county_fips==4013].groupby(['status','type'],dropna=False).size().to_string())

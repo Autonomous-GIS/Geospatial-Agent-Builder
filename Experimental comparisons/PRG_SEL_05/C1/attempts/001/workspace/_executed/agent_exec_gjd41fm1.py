@@ -1,0 +1,6 @@
+import os,pathlib
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'analysis.py';s=p.read_text();
+s=s.replace('    king_roads = roads.loc[roads["county_geoid"].astype(str) == KING_FIPS].copy()\n    if king_tracts.empty or king_roads.empty:\n        raise ValueError("No King County tracts or roads after county filtering")\n', '    # Compare against the complete supplied Washington road inventory, so roads\n    # near a county boundary are not omitted because of county attribution.\n    wa_roads = roads.loc[roads["state_code"].astype(str) == "WA"].copy()\n    if king_tracts.empty or wa_roads.empty:\n        raise ValueError("No King County tracts or Washington roads after filtering")\n')
+s=s.replace('    king_roads = king_roads.to_crs(TARGET_CRS)\n    king_roads = king_roads.loc[king_roads.geometry.notna() & ~king_roads.geometry.is_empty].copy()\n    return origins, king_roads\n', '    wa_roads = wa_roads.to_crs(TARGET_CRS)\n    wa_roads = wa_roads.loc[wa_roads.geometry.notna() & ~wa_roads.geometry.is_empty].copy()\n    return origins, wa_roads\n')
+s=s.replace('Inputs are the supplied Washington GeoPackages.', 'Inputs are the supplied Washington GeoPackages; all Washington roads are eligible.')
+p.write_text(s)

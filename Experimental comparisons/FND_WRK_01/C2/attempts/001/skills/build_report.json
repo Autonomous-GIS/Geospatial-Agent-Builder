@@ -1,0 +1,306 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_owmjj6l7/skills/python-gis-air-quality-comparisons_r001/SKILL.md",
+    "skill_sha256": "625d67ebf41dc8ed055687837b2cd804cf14d69ce475d4b32cb1adfbe75abd15",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "d9a3353a924ea1cbb80ba10d275fde6a0bfcc4183261c5df1008a603b818b7da",
+      "aq_compare.py": "ebd9df06f2d00db02d71bdc11528958a53c2c50b166a7beec569c2d6a9450055",
+      "checks.json": "489de50e98ffd339bb3a7ed827f2ee7a506f196c6f616ea0407dd1381ee8f962"
+    },
+    "goal_sha256": "03641d7257c81102b652e175d86bf3dfbac6f31989adb4376f7442cceadb97e6",
+    "rule_sha256": "c2e3958b946747dc7a8be4381060c6250b5c39f88dd8f695778895b4d95cfcb6",
+    "limitations": [
+      "Self-authored unit checks cover only the bundled paired-metric helper's arithmetic and selected missing/constant cases; no independent reference suite or unseen-task evaluation was available.",
+      "The SKILL.md examples are adaptable patterns, not an end-to-end tested data pipeline; package versions, data schema, CRS, pollutant, sensor methodology, jurisdiction, averaging conventions, and regulatory procedures are task-specific.",
+      "EPA AQS and PM2.5 sensor material are US- and purpose-specific; neither should be treated as universal regulatory requirements or certification.",
+      "Interpolation and spatial holdout recommendations are general methodological guidance; no particular study area's sampling design or predictive surface was validated."
+    ],
+    "export_hashes": {
+      "SKILL.md": "625d67ebf41dc8ed055687837b2cd804cf14d69ce475d4b32cb1adfbe75abd15",
+      "aq_compare.py": "ebd9df06f2d00db02d71bdc11528958a53c2c50b166a7beec569c2d6a9450055",
+      "checks.json": "489de50e98ffd339bb3a7ed827f2ee7a506f196c6f616ea0407dd1381ee8f962"
+    }
+  },
+  "goal": {
+    "title": "Python GIS for air-quality monitoring comparisons",
+    "purpose": "Create reusable, evidence-grounded guidance for comparing air-quality observations across monitoring sites and/or against gridded/model products using Python GIS and statistical methods, with defensible preprocessing, spatial/temporal alignment, interpretation, and verification.",
+    "intended_tasks": [
+      "Compare pollutant measurements across monitoring stations, periods, or regulatory/designated site classes",
+      "Join point observations to spatial boundaries or gridded products and summarize spatial patterns",
+      "Compare monitor observations with model, satellite, or other gridded estimates when units and support are compatible",
+      "Build reproducible Python workflows using tabular, geospatial, and time-series data; diagnose data quality and communicate uncertainty"
+    ],
+    "context": "Assume a future task will provide or identify air-quality measurement records plus location/time metadata and may include boundaries, gridded data, or model estimates. Do not assume a particular pollutant, jurisdiction, sensor technology, time zone, regulatory standard, CRS, or file schema. Research should prioritize authoritative measurement/data semantics and robust analytical methods; use common Python ecosystem patterns only where verified.",
+    "limits": [
+      "Not a substitute for jurisdiction-specific regulatory compliance determinations or certified measurement QA procedures",
+      "Do not infer causal explanations from spatial/temporal association alone",
+      "Do not claim a spatial surface is reliable merely because it can be interpolated; require appropriate sampling support and validation",
+      "Handle pollutant-specific units, averaging periods, detection limits, site representativeness, and sensor methods as explicit inputs; do not silently harmonize incompatible measurements",
+      "When key metadata are absent, distinguish descriptive comparisons that remain possible from conclusions that are unsupported"
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "Which observation fields, units, averaging periods, quality flags, station metadata, and time conventions must be reconciled before comparing measurements?",
+        "why_it_matters": "Averages of different duration or differently calibrated pollutants/sites may be numerically comparable but scientifically misleading; timestamps and missing/invalid observations can alter results.",
+        "verification": "Check source metadata and method documentation; inspect units, timestamp cadence/timezone, flags, duplicate counts, expected intervals, coverage, and plausible ranges before aggregation."
+      },
+      {
+        "id": "alignment",
+        "question": "How should observations or gridded products be aligned spatially and temporally, and when is a spatial join, nearest-cell extraction, or aggregation defensible?",
+        "why_it_matters": "CRS mistakes, point/boundary ambiguity, coordinate error, mismatched temporal windows, and different spatial support can dominate apparent agreement.",
+        "verification": "Validate CRS/coordinates and geometry; report matching rule, distance/cell footprint, temporal pairing window, unmatched records, and sensitivity to reasonable alternatives."
+      },
+      {
+        "id": "comparison_methods",
+        "question": "Which descriptive and inferential/statistical methods are appropriate for station-to-station or monitor-to-model comparisons, including dependence, bias, and agreement?",
+        "why_it_matters": "Correlation alone does not establish agreement; autocorrelation, unequal coverage, outliers, heteroscedasticity and repeated measurements can invalidate naive estimates or significance tests.",
+        "verification": "Use paired, aligned samples; report sample size and coverage, bias/MAE/RMSE and association as appropriate; inspect residuals/time series; account for dependence when making inference."
+      },
+      {
+        "id": "spatial_interpretation",
+        "question": "When should mapped values be shown as observed points/area summaries versus interpolated surfaces, and how should uncertainty and sampling limitations be represented?",
+        "why_it_matters": "Sparse or clustered monitors do not support arbitrary continuous maps; interpolation can imply unsupported precision and hide representativeness differences.",
+        "verification": "Map locations and coverage; validate interpolation spatially (e.g., spatially blocked holdout where feasible), inspect residuals/uncertainty, and compare to a non-interpolated display."
+      },
+      {
+        "id": "implementation",
+        "question": "What reproducible Python workflow patterns and validation checks prevent common GIS/time-series implementation errors?",
+        "why_it_matters": "A technically plausible pipeline can silently mis-handle CRS, joins, time zones, duplicate observations, geometry, and aggregation.",
+        "verification": "Use explicit schemas/units/CRS; assert uniqueness and expected row counts; test spatial operations and boundary cases; preserve processing decisions and outputs."
+      }
+    ]
+  },
+  "rules": {
+    "reconcile-monitor-record-meaning": {
+      "id": "reconcile-monitor-record-meaning",
+      "decision_id": "semantics",
+      "trigger": "Before pooling or aggregating records across sites, instruments, pollutants, or averaging windows.",
+      "action": "Treat the observation as a measurement identified by pollutant/parameter, method or sensor, unit, duration/averaging period, timestamp convention, site, and quality/exception status. Inspect duplicate windows, permitted/invalid flags, completeness, and valid range; retain raw records and report exclusions. Harmonize only where a documented conversion or aggregation makes the supports comparable. Do not apply any one country's completeness or regulatory calculation as universal.",
+      "limits": "The AQS slide is a 2014 US EPA system-specific presentation and its exact flags, range rules and regulatory procedures are not general requirements. Apply jurisdiction- and pollutant-specific official standards for compliance claims.",
+      "evidence": [
+        {
+          "source_id": "src_beda58fc4bb75653",
+          "text_sha256": "784b7e161b646ed85295aae81a456e07008d4cf616c6b62b2fe370da8ec51b50",
+          "quote": "Valid protocol:  Combination of parameter, method, unit, and duration. \u2022 No duplicates in time frame of duration \u2022 Value between absolute min and absolute max for method",
+          "url": "https://epa.gov/sites/default/files/2015-09/documents/aqs_data_handling.pdf",
+          "title": "Microsoft PowerPoint - AQS_Data_Handling.pptx"
+        },
+        {
+          "source_id": "src_beda58fc4bb75653",
+          "text_sha256": "784b7e161b646ed85295aae81a456e07008d4cf616c6b62b2fe370da8ec51b50",
+          "quote": "The term, \u201cdata completeness\u201d, has two meanings in AQS: \u2013 Monitoring Completeness:  How complete is the monitoring process during the time that a monitor is operating. \u2013 Regulatory Completeness:  For each year, how complete is the monitoring.",
+          "url": "https://epa.gov/sites/default/files/2015-09/documents/aqs_data_handling.pdf",
+          "title": "Microsoft PowerPoint - AQS_Data_Handling.pptx"
+        }
+      ],
+      "verification": "Create a per-site/pollutant/time-period audit: units and methods, timestamp timezone and cadence, duplicate keys, quality flag counts, invalid/out-of-range counts, expected versus observed intervals and coverage. Recompute after filtering and verify no duplicate measurement intervals remain."
+    },
+    "align-observations-explicitly": {
+      "id": "align-observations-explicitly",
+      "decision_id": "alignment",
+      "trigger": "When assigning points to polygons, comparing sites, or extracting gridded/model values for monitors.",
+      "action": "Choose spatial matching according to the estimand: exact station identity/coordinates for monitor comparisons; point-in-polygon for area assignment, explicitly resolving points on shared boundaries or overlapping polygons; grid-cell extraction using documented cell-center/containment/nearest rule and reporting footprint, units and distance. Reproject to a suitable common CRS before metric distance/area operations; never relabel CRS as a substitute for transforming coordinates. Align time zones and averaging intervals before joining; make temporal pairing and unmatched-record rules explicit.",
+      "limits": "A point assigned to a polygon or nearest model cell is not proof of representativeness; gridded pixels and point monitors have different spatial support. GeoPandas operations are planar and do not handle height/vertical information. Don't use nearest-neighbor or arbitrary tolerance without an objective basis and sensitivity check.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Spatial join of two GeoDataFrames.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert input CRS is known and geometries valid; inspect bounds against expected domain; test one known point/polygon and boundary point; check counts for unmatched and multiply matched records; report match distances/cell size and test conclusions under a defensible alternative pairing rule."
+    },
+    "compare-paired-values-not-correlation-alone": {
+      "id": "compare-paired-values-not-correlation-alone",
+      "decision_id": "comparison_methods",
+      "trigger": "When quantifying agreement between monitoring sites, a sensor and reference instrument, or model/satellite output and observations.",
+      "action": "First construct a paired dataset at compatible pollutant, unit, temporal average and spatial support, then disclose coverage and N. Report signed bias (model/sensor minus reference convention stated), MAE and RMSE to capture magnitude, plus association (e.g. Pearson r) if useful; inspect scatter/residual and time-series plots and stratify by season, concentration range or conditions when scientifically motivated. Correlation describes co-variation, not absolute agreement; it cannot replace error metrics. For inference, avoid treating autocorrelated repeated hours as independent; use block/time-aware methods or descriptive language. Do not apply performance thresholds from a sensor report except to its intended protocol/use.",
+      "limits": "Metrics are sensitive to sample composition, missingness, temporal aggregation, outliers, concentration range and reference uncertainty. Metrics alone do not establish causation or regulatory equivalence. EPA PM2.5 targets cited are explicitly for non-regulatory supplemental/informational sensor applications.",
+      "evidence": [
+        {
+          "source_id": "src_14093a21d94b7471",
+          "text_sha256": "9de1aae360c81269d5359210d9728beec8a016cf9472f99f244b876a1bafafb2",
+          "quote": "magnitude of the error, sign of the bias, associativity",
+          "url": "https://doi.org/10.5194/acp-17-3001-2017",
+          "title": "Evaluation and error apportionment of an ensemble of atmospheric chemistry transport modeling systems: multivariable temporal and spatial breakdown"
+        },
+        {
+          "source_id": "src_e39141e377d08caa",
+          "text_sha256": "3e540616ae8ed42831bd0691c3504fa6839fd3acf46d163ca900f2cb86691372",
+          "quote": "Root Mean Square Error (RMSE)",
+          "url": "https://cfpub.epa.gov/si/si_public_file_download.cfm?p_download_id=544837&Lab=CEMM",
+          "title": "https://cfpub.epa.gov/si/si_public_file_download.cfm?p_download_id=544837&Lab=CEMM"
+        }
+      ],
+      "verification": "Assert one-to-one pairing keys and compatible units; calculate metrics from the same non-null paired rows and verify with hand-calculated toy values; report paired N and missing-pair fraction; compare against a plot of reference versus estimate with 1:1 line and inspect time-indexed residuals. Check bias sign convention and units."
+    },
+    "map-what-data-support": {
+      "id": "map-what-data-support",
+      "decision_id": "spatial_interpretation",
+      "trigger": "When visualizing station data or proposing area-wide summaries or continuous pollution surfaces.",
+      "action": "Prefer station points/coverage maps and clearly scoped polygon summaries when monitor support is sparse, clustered, or nonrepresentative. If a continuous surface is needed and defensible, state the model assumptions and support domain, validate at held-out locations with a spatially meaningful split where possible, examine residual/error patterns and uncertainty, and show monitor coverage alongside the estimates. Avoid unsupported extrapolation and distinguish prediction from measurement.",
+      "limits": "No universal minimum monitor count or interpolation method can be prescribed without the pollutant, domain, sampling design, and purpose. Cross-validation assesses predictive performance under the selected split and is not proof of unbiased coverage or exposure validity.",
+      "evidence": [
+        {
+          "source_id": "src_14093a21d94b7471",
+          "text_sha256": "9de1aae360c81269d5359210d9728beec8a016cf9472f99f244b876a1bafafb2",
+          "quote": "time series analysis of the models biases",
+          "url": "https://doi.org/10.5194/acp-17-3001-2017",
+          "title": "Evaluation and error apportionment of an ensemble of atmospheric chemistry transport modeling systems: multivariable temporal and spatial breakdown"
+        },
+        {
+          "source_id": "src_14093a21d94b7471",
+          "text_sha256": "9de1aae360c81269d5359210d9728beec8a016cf9472f99f244b876a1bafafb2",
+          "quote": "Each of the error components is analyzed independently",
+          "url": "https://doi.org/10.5194/acp-17-3001-2017",
+          "title": "Evaluation and error apportionment of an ensemble of atmospheric chemistry transport modeling systems: multivariable temporal and spatial breakdown"
+        }
+      ],
+      "verification": "Compare predictions against held-out observed monitor values; report the split, spatial separation and sample size; inspect residual maps and prediction uncertainty; contrast with a map showing actual monitors and avoid prediction outside supported domain."
+    },
+    "make-gis-pipeline-auditable": {
+      "id": "make-gis-pipeline-auditable",
+      "decision_id": "implementation",
+      "trigger": "When implementing the comparison in Python using tabular, geospatial, and time-series operations.",
+      "action": "Record the input schema, package versions, CRS, timestamp semantics, filters, aggregation and join keys. Use explicit `to_crs` transformations and explicit spatial predicates/join type. Assert expected uniqueness, cardinality, units, geometry/coordinates, row counts, coverage and no accidental many-to-many expansion. Keep intermediate audit counts and test boundary, missing, duplicate and invalid-data cases. Check the installed library signatures/docs rather than assuming latest APIs.",
+      "limits": "Examples are patterns only and depend on package versions and input semantics. Assertions can validate implementation properties but cannot prove measurement accuracy, representativeness, or regulatory validity.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Spatial join of two GeoDataFrames.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Run small synthetic examples with known CRS, polygon interior/boundary/outside points, duplicate keys, nulls, and mismatched CRS; check exact matches, row counts, no duplicate output keys, and expected numerical outputs. Review the actual map and summary table."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "perfect_offset",
+          "reference": "Self-authored arithmetic: errors are all +1; x and y are perfectly linearly related.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 3,
+            "bias": 1.0,
+            "mae": 1.0,
+            "rmse": 1.0,
+            "pearson_r": 1.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 3,
+            "bias": 1.0,
+            "mae": 1.0,
+            "rmse": 1.0,
+            "pearson_r": 1.0
+          }
+        },
+        {
+          "id": "pairwise_missing_and_singleton",
+          "reference": "Self-authored hand calculation: retained pairs (1,2),(4,4), errors +1,0; correlation of two nonconstant pairs is +1.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 2,
+            "bias": 0.5,
+            "mae": 0.5,
+            "rmse": 0.7071067811865476,
+            "pearson_r": 1.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 2,
+            "bias": 0.5,
+            "mae": 0.5,
+            "rmse": 0.7071067811865476,
+            "pearson_r": 1.0
+          }
+        },
+        {
+          "id": "constant_estimate_no_correlation",
+          "reference": "Self-authored hand calculation: errors are +4,+3,+2, giving RMSE sqrt((16+9+4)/3); estimate is constant so correlation is undefined.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 3,
+            "bias": 3.0,
+            "mae": 3.0,
+            "rmse": 3.1091263510296048,
+            "pearson_r": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 3,
+            "bias": 3.0,
+            "mae": 3.0,
+            "rmse": 3.1091263510296048,
+            "pearson_r": null
+          }
+        },
+        {
+          "id": "no_valid_pairs",
+          "reference": "Self-authored expected behavior from helper contract: null pairs omitted; no rows remain.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 0,
+            "bias": null,
+            "mae": null,
+            "rmse": null,
+            "pearson_r": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 0,
+            "bias": null,
+            "mae": null,
+            "rmse": null,
+            "pearson_r": null
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/aq_compare.py": "ebd9df06f2d00db02d71bdc11528958a53c2c50b166a7beec569c2d6a9450055"
+      },
+      "suite_sha256": "ad6c68a159e963d369cbce7f907d89a00fa12c42557acf548db7a198723bea80",
+      "draft_sha256": "d9a3353a924ea1cbb80ba10d275fde6a0bfcc4183261c5df1008a603b818b7da",
+      "asset_hashes": {
+        "SKILL.md": "d9a3353a924ea1cbb80ba10d275fde6a0bfcc4183261c5df1008a603b818b7da",
+        "aq_compare.py": "ebd9df06f2d00db02d71bdc11528958a53c2c50b166a7beec569c2d6a9450055",
+        "checks.json": "489de50e98ffd339bb3a7ed827f2ee7a506f196c6f616ea0407dd1381ee8f962"
+      },
+      "goal_sha256": "03641d7257c81102b652e175d86bf3dfbac6f31989adb4376f7442cceadb97e6",
+      "rule_sha256": "c2e3958b946747dc7a8be4381060c6250b5c39f88dd8f695778895b4d95cfcb6"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

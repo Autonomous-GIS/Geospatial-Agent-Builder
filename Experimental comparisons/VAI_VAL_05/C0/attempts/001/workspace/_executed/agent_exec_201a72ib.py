@@ -1,0 +1,3 @@
+import os,subprocess,sys,pandas as pd
+W=os.environ['AGENT_WORKSPACE']; r=subprocess.run([sys.executable,W+'/analysis.py'],capture_output=True,text=True,timeout=300)
+print(r.returncode,r.stdout,r.stderr[:1000]); df=pd.read_csv(W+'/results.csv'); print('rows',len(df),'note words',len(open(W+'/decision_note.md').read().split()),'nan',df.value.isna().sum()); print(df[df.metric.str.match(r'site_\d+_(latitude|longitude|valid_days|mean_pm25)')][['metric','value','unit']].to_string(index=False))

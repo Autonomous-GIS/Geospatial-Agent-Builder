@@ -1,0 +1,308 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_d4n_umlf/skills/python-developed-land-gis_r001/SKILL.md",
+    "skill_sha256": "3310068987236cf3acaca13a943b8b29028f7c66dc1eda1134da6e352b6200db",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "00a3d0dd7b8b227d05fb17a61931fac662b736ed4e2891539eec36c6536e3c63",
+      "cases.json": "cd794f88bad15cfdc783cac16dc6259423f7033ae19d6e84262de9fa6834e717",
+      "developed_metrics.py": "e589eb312db2d4537cab01c198f6f815141cc78ee12a4a73dc35709c367a876a"
+    },
+    "goal_sha256": "a1b23d12251aaa8ea4be43986f502f51bab456977e1790b3ff0fa13bb2998da1",
+    "rule_sha256": "d2bd668b410430aa6fa63a33ce30ac18a31f510fab530676baf05208e2b7210c",
+    "limitations": [
+      "No independently supplied test/reference suite or unseen-task evaluation was available; the eight executable checks are self-authored arithmetic tests only.",
+      "The runnable helper handles arithmetic on already validated inputs; it does not validate GIS metadata, CRS choice, spatial topology, classification accuracy, raster masking, or dataset-specific class definitions.",
+      "Guidance is general and requires dataset-, jurisdiction-, geography-, date-, and metric-specific interpretation; product-specific metadata and projection choices must be checked for each use.",
+      "Code snippets are illustrative and were not executed against a real vector/raster dataset or verified across all GeoPandas, Rasterio, GDAL, Shapely, and pyproj versions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "3310068987236cf3acaca13a943b8b29028f7c66dc1eda1134da6e352b6200db",
+      "cases.json": "cd794f88bad15cfdc783cac16dc6259423f7033ae19d6e84262de9fa6834e717",
+      "developed_metrics.py": "e589eb312db2d4537cab01c198f6f815141cc78ee12a4a73dc35709c367a876a"
+    }
+  },
+  "goal": {
+    "title": "Python GIS for developed-land measurement",
+    "purpose": "Equip a Python-based GIS agent to choose, implement, and verify defensible measurements of developed/built-up land from common vector or raster geospatial inputs, without assuming one dataset, geography, or metric.",
+    "intended_tasks": [
+      "Clarify the operational definition of developed land and select suitable source data",
+      "Measure developed-land area, proportion, density, change, and spatial patterns with Python GIS tools",
+      "Prepare and validate projections, geometries, raster classifications, and area-of-interest overlays",
+      "Explain assumptions, uncertainty, and reproducible validation for resulting measurements"
+    ],
+    "context": "Assume an agent can use standard Python geospatial libraries such as GeoPandas, Shapely, Rasterio, and pyproj, subject to the future environment. The request is broad and does not identify a jurisdiction, dataset, date, resolution, developed-land class definition, or particular statistic; guidance should branch on those choices rather than invent them.",
+    "limits": [
+      "Not a substitute for jurisdiction-specific land-use definitions, authoritative data documentation, or legal/regulatory measurement rules.",
+      "Do not imply that a land-cover developed class, impervious surface, building footprint, and census urban area are interchangeable.",
+      "No single spatial resolution, minimum mapping unit, projection, buffer, or developed threshold is universally correct.",
+      "Do not fabricate precision or claim independent validation where none has been performed."
+    ],
+    "decisions": [
+      {
+        "id": "define_target",
+        "question": "What exactly counts as developed land for the requested purpose, and which dates/classes are comparable?",
+        "why_it_matters": "Different sources represent land cover, imperviousness, buildings, or administrative urban extents; changing definitions can dominate measured differences.",
+        "verification": "Write an operational class definition and confirm it against source metadata, legend, date, and intended use; inspect representative samples and class codes."
+      },
+      {
+        "id": "choose_measurement",
+        "question": "Should developed land be measured from vector features, classified raster cells, or another representation, and what statistic answers the question?",
+        "why_it_matters": "Feature area, pixel area, density, share, and change have different units, boundary effects, and uncertainty.",
+        "verification": "Trace the output to its input representation and formula; independently calculate a small hand-checkable subset and confirm units and denominator."
+      },
+      {
+        "id": "spatial_reference",
+        "question": "How should coordinate systems, geodesic/planar area, and area-of-interest boundaries be handled?",
+        "why_it_matters": "Degrees are not area units; projection distortion and boundary overlay can bias area, especially across large or multi-zone regions.",
+        "verification": "Check CRS metadata and units; compare chosen area method to an independent geodesic or suitable equal-area calculation on representative geometries; inspect boundary intersections."
+      },
+      {
+        "id": "data_quality",
+        "question": "Are geometry, raster alignment, nodata, resolution, temporal coverage, and class coding suitable for measurement?",
+        "why_it_matters": "Invalid polygons, resampling categorical rasters, misaligned grids, nodata treated as zero, or inconsistent vintages produce plausible but wrong results.",
+        "verification": "Run geometry validity and coverage checks or raster metadata/alignment/nodata checks; inspect diagnostics, representative overlays, and unexpected value counts."
+      },
+      {
+        "id": "report_uncertainty",
+        "question": "How should results, assumptions, and uncertainty be communicated and verified?",
+        "why_it_matters": "A numerical output alone hides classification error, resolution/boundary sensitivity, and semantic uncertainty.",
+        "verification": "Report definition, source/date, CRS, method, units, denominator, exclusions, and limitations; perform appropriate independent or sensitivity checks and reconcile discrepancies."
+      }
+    ]
+  },
+  "rules": {
+    "target_semantics_first": {
+      "id": "target_semantics_first",
+      "decision_id": "define_target",
+      "trigger": "The request says developed/built-up land but does not specify whether it means land-cover classes, impervious surface, building footprints, or an urban boundary.",
+      "action": "State the operational target before measuring; map the source's exact class codes or threshold and date to that target. Keep alternative representations distinct. For NLCD 2019 specifically, its open-space developed class includes <20% impervious cover, illustrating why 'developed area' is not automatically the impervious footprint.",
+      "limits": "NLCD descriptions are product- and vintage-specific; do not transfer codes or class meaning to other datasets or infer pixel-level impervious area by counting developed land-cover cells.",
+      "evidence": [
+        {
+          "source_id": "src_2512fc7a2d063bf2",
+          "text_sha256": "936533affdf0ce1099a0636e52952a4991a8ba5befe8e67b2893eda033878ac2",
+          "quote": "Developed, Open Space - Includes areas with a mixture of some constructed materials, but mostly vegetation in the form of lawn grasses.  Impervious surfaces account for less than 20 percent of total cover.",
+          "url": "https://data.usgs.gov/datacatalog/metadata/USGS.604a500ed34eb120311b006c.xml",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Inspect the authoritative legend/metadata for the exact release; tabulate source class codes and compare a few mapped locations against imagery or known examples. Confirm dates and target-definition comparability before change analysis."
+    },
+    "area_crs": {
+      "id": "area_crs",
+      "decision_id": "spatial_reference",
+      "trigger": "A vector polygon area or overlay-derived area is needed.",
+      "action": "Use a suitable local projected CRS with appropriate area properties and metre units (or documented geodesic area for broad/disjoint extents); perform overlay and area calculation in the chosen analysis CRS, then convert square metres to hectares or km\u00b2 explicitly.",
+      "limits": "Reprojection changes coordinates, not source accuracy; no universal CRS fits every extent. GeoPandas area is planar, and square coordinate units only become square metres when CRS units are metres. For transcontinental areas, select a fit-for-purpose equal-area method or geodesic calculation rather than blindly using one local projection.",
+      "evidence": [
+        {
+          "source_id": "src_a5d95cdc7febe3d7",
+          "text_sha256": "cf37809be7e7c9e3d4d819ca1925486667309c72d4b50f978109f0bdae20d354",
+          "quote": "Return a Series containing the area of each geometry in the GeoSeries expressed in the units of the CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a5d95cdc7febe3d7",
+          "text_sha256": "cf37809be7e7c9e3d4d819ca1925486667309c72d4b50f978109f0bdae20d354",
+          "quote": "Area may be invalid for a geographic CRS using degrees as units; use GeoSeries.to_crs() to project geometries to a planar CRS before using this function.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert CRS is set and projected for planar area, inspect axis units, calculate a known/simple shape and compare representative features against independent geodesic or equal-area estimates. Confirm expected magnitude and conversions."
+    },
+    "raster_zonal_edge": {
+      "id": "raster_zonal_edge",
+      "decision_id": "choose_measurement",
+      "trigger": "Developed land is encoded as categorical raster cells and must be summarized inside an area of interest.",
+      "action": "Mask/select cells with an explicit boundary inclusion rule: center-based inclusion for the documented default or all_touched=True when any touched pixel should count. Count valid target-class cells only, multiplying by pixel ground area when justified by the grid geometry; state the edge rule and separately track valid-data area.",
+      "limits": "Rasterio all_touched changes boundary assignment and can materially alter small/narrow AOIs. Do not count nodata as undeveloped; do not assume every pixel has equal ground area for geographic or non-equal-area grids. Reproject categorical rasters only with nearest-neighbor and account for altered grid/resolution.",
+      "evidence": [
+        {
+          "source_id": "src_7c815a03bec9e28a",
+          "text_sha256": "0d76ab2142095ddff4678f5a05b12d76edc2d1c735327856cc98f196ee392528",
+          "quote": "Include a pixel in the mask if it touches any of the shapes.",
+          "url": "https://rasterio.readthedocs.io/en/latest/api/rasterio.mask.html",
+          "title": "rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_7c815a03bec9e28a",
+          "text_sha256": "0d76ab2142095ddff4678f5a05b12d76edc2d1c735327856cc98f196ee392528",
+          "quote": "If False (default), include a pixel only if its center is within one of the shapes, or if it is selected by Bresenham\u2019s line algorithm.",
+          "url": "https://rasterio.readthedocs.io/en/latest/api/rasterio.mask.html",
+          "title": "rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Check raster CRS, affine transform, resolution, nodata, and class codes; compare target count to an independent cell-wise computation; run center versus all-touched sensitivity for boundary-heavy AOIs; verify valid-cell area does not exceed AOI or valid-data coverage."
+    },
+    "audit_inputs_before_summary": {
+      "id": "audit_inputs_before_summary",
+      "decision_id": "data_quality",
+      "trigger": "Before measuring or comparing developed land from vector or raster data.",
+      "action": "Audit source date, geographic coverage, CRS, class values, valid-data coverage, geometry validity, and raster alignment/resolution/nodata. Preserve nodata as unknown rather than zero. For multi-date change, confirm compatible definitions, footprints, and collection methods, and distinguish actual change from source/grid changes.",
+      "limits": "Automated checks detect structural issues, not classification truth. Use product-specific metadata and visual/reference samples; do not silently repair invalid features or resample categorical data without recording the operation.",
+      "evidence": [
+        {
+          "source_id": "src_7c815a03bec9e28a",
+          "text_sha256": "0d76ab2142095ddff4678f5a05b12d76edc2d1c735327856cc98f196ee392528",
+          "quote": "If shapes do not overlap the raster and crop=True, a ValueError is raised.",
+          "url": "https://rasterio.readthedocs.io/en/latest/api/rasterio.mask.html",
+          "title": "rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Produce diagnostic counts (null/invalid geometries, raster unique values, nodata fraction, dimensions/transforms/CRS, date coverage); inspect representative maps and rerun checks after any repair or reprojection."
+    },
+    "report_uncertainty": {
+      "id": "report_uncertainty",
+      "decision_id": "report_uncertainty",
+      "trigger": "A developed-land estimate, proportion, density, or change statistic is reported.",
+      "action": "Report operational definition/classes, source and vintage, AOI/denominator, CRS and area method, cell/feature treatment, nodata/exclusions, units, and method. Separate classification uncertainty, boundary/resolution sensitivity, and semantic uncertainty. Treat accuracy assessments as source-specific context, not a correction factor or guarantee of local accuracy.",
+      "limits": "A published accuracy statistic is conditional on the product, assessment method, sample, and geography; do not apply a national figure directly to a local estimate or claim a confidence interval without supporting design/data.",
+      "evidence": [
+        {
+          "source_id": "src_2512fc7a2d063bf2",
+          "text_sha256": "936533affdf0ce1099a0636e52952a4991a8ba5befe8e67b2893eda033878ac2",
+          "quote": "An overall accuracy assessment from the 2016 publication give a 91% overall landcover accuracy",
+          "url": "https://data.usgs.gov/datacatalog/metadata/USGS.604a500ed34eb120311b006c.xml",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Recompute area/proportion from saved intermediate counts or areas; compare a small AOI independently, test plausible boundary/threshold/resolution alternatives, and verify totals/units against documented denominators. State whether independent reference validation was actually performed."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "raster_codes_nodata",
+          "reference": "Self-authored arithmetic: three of four non-nodata values are target codes; each cell is 900 area units.",
+          "origin": "builder_authored",
+          "expected": {
+            "developed_pixels": 3,
+            "valid_pixels": 4,
+            "area": 2700
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "developed_pixels": 3,
+            "valid_pixels": 4,
+            "area": 2700.0
+          }
+        },
+        {
+          "id": "raster_no_target_cells",
+          "reference": "Self-authored arithmetic: valid non-target values give zero target cells/area without changing the valid count.",
+          "origin": "builder_authored",
+          "expected": {
+            "developed_pixels": 0,
+            "valid_pixels": 3,
+            "area": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "developed_pixels": 0,
+            "valid_pixels": 3,
+            "area": 0.0
+          }
+        },
+        {
+          "id": "raster_nan_nodata",
+          "reference": "Self-authored arithmetic: NaN is excluded as invalid; one target cell at 25 units squared.",
+          "origin": "builder_authored",
+          "expected": {
+            "developed_pixels": 1,
+            "valid_pixels": 2,
+            "area": 25
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "developed_pixels": 1,
+            "valid_pixels": 2,
+            "area": 25.0
+          }
+        },
+        {
+          "id": "zero_numerator_share",
+          "reference": "Self-authored arithmetic boundary: zero developed area over a positive denominator gives zero percent.",
+          "origin": "builder_authored",
+          "expected": 0.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 0.0
+        },
+        {
+          "id": "area_share_basic",
+          "reference": "Self-authored arithmetic: 100 times 2 divided by 8.",
+          "origin": "builder_authored",
+          "expected": 25.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 25.0
+        },
+        {
+          "id": "zero_baseline_change",
+          "reference": "Self-authored semantic rule: absolute change is defined; relative percent change from zero baseline is undefined.",
+          "origin": "builder_authored",
+          "expected": {
+            "absolute_change": 3,
+            "relative_change_percent": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "absolute_change": 3.0,
+            "relative_change_percent": null
+          }
+        },
+        {
+          "id": "decrease_change",
+          "reference": "Self-authored arithmetic: current minus baseline is -3; -3/10 times 100 is -30%.",
+          "origin": "builder_authored",
+          "expected": {
+            "absolute_change": -3,
+            "relative_change_percent": -30.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "absolute_change": -3.0,
+            "relative_change_percent": -30.0
+          }
+        },
+        {
+          "id": "share_above_100_not_silently_clamped",
+          "reference": "Self-authored diagnostic case: formula exposes an inconsistent numerator/denominator as >100%, rather than hiding it by clamping.",
+          "origin": "builder_authored",
+          "expected": 120.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 120.0
+        }
+      ],
+      "module_hashes": {
+        "draft/developed_metrics.py": "e589eb312db2d4537cab01c198f6f815141cc78ee12a4a73dc35709c367a876a"
+      },
+      "suite_sha256": "59013d3bcfbf392c517f2dd8005efd97e7d689eff1dcce0b62de3e86423bbc0c",
+      "draft_sha256": "00a3d0dd7b8b227d05fb17a61931fac662b736ed4e2891539eec36c6536e3c63",
+      "asset_hashes": {
+        "SKILL.md": "00a3d0dd7b8b227d05fb17a61931fac662b736ed4e2891539eec36c6536e3c63",
+        "cases.json": "cd794f88bad15cfdc783cac16dc6259423f7033ae19d6e84262de9fa6834e717",
+        "developed_metrics.py": "e589eb312db2d4537cab01c198f6f815141cc78ee12a4a73dc35709c367a876a"
+      },
+      "goal_sha256": "a1b23d12251aaa8ea4be43986f502f51bab456977e1790b3ff0fa13bb2998da1",
+      "rule_sha256": "d2bd668b410430aa6fa63a33ce30ac18a31f510fab530676baf05208e2b7210c"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

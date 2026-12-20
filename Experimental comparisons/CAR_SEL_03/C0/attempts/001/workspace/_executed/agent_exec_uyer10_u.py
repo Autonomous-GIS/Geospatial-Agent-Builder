@@ -1,0 +1,3 @@
+import os
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'analysis.py'); s=open(p).read(); s=s.replace('fig.text(0.805, 0.375, "Five quantile classes\\n(about 54 tracts each)", fontsize=9, color="#59616a", linespacing=1.5)\nfig.text(0.805, 0.285, "270 census tracts", fontsize=10, fontweight="bold", color="#30383e")\nfig.text(0.805, 0.245, "Darker = larger\\nestimated count", fontsize=9, color="#59616a", linespacing=1.5)', 'fig.text(0.805, 0.315, "Five quantile classes · about 54 tracts each", fontsize=8.5, color="#59616a")\nfig.text(0.805, 0.255, "270 census tracts", fontsize=10, fontweight="bold", color="#30383e")\nfig.text(0.805, 0.215, "Darker = larger\\nestimated count", fontsize=9, color="#59616a", linespacing=1.5)')
+open(p,'w').write(s)

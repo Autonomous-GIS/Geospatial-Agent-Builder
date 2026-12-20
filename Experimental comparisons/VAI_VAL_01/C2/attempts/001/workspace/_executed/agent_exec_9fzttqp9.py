@@ -1,0 +1,15 @@
+import os, pandas as pd, geopandas as gpd, numpy as np
+from pathlib import Path
+r=Path(os.environ['AGENT_DATA_DIR']); p=pd.read_csv(r/'pm25_daily.csv',parse_dates=['date_local']); a=pd.read_csv(r/'acs_fl.csv'); c=gpd.read_file(r/'counties.geojson')
+fl=p[p.state_fips.eq(12)].copy()
+print('FL counties county_fips', sorted(fl.county_fips.unique()))
+print('dur x rows',fl.sample_duration.value_counts().to_dict())
+print('duration annual',pd.crosstab(fl.date_local.dt.year,fl.sample_duration).to_dict())
+print('sites',fl.groupby(['county_fips','site_num']).agg(n=('date_local','size'),pocs=('poc','nunique'),first=('date_local','min'),last=('date_local','max'),lat=('latitude','first'),lon=('longitude','first')).to_string())
+print('dupes site/poc/date',fl.duplicated(['site_num','poc','date_local']).sum(),'site/date',fl.duplicated(['site_num','date_local']).sum())
+cf=c[(c.STATEFP.astype(str).str.zfill(2)=='12')].copy(); pts=gpd.GeoDataFrame(fl,geometry=gpd.points_from_xy(fl.longitude,fl.latitude),crs='EPSG:4326')
+j=gpd.sjoin(pts,cf[['GEOID','COUNTYFP','NAME','geometry']],how='left',predicate='within')
+print('point match rate',j.GEOID.notna().mean(),'unique monitor sites mismatches county fips:',j.assign(cf=j.COUNTYFP.astype(float)).groupby('county_fips').apply(lambda x:(x.COUNTYFP.astype(float)!=x.county_fips).sum(),include_groups=False).to_dict())
+print('unmatched',j.loc[j.GEOID.isna(),['county_fips','site_num','latitude','longitude']].drop_duplicates().to_dict('records'))
+print('site geojoin counties',j.groupby(['county_fips','NAME']).size().to_dict())
+print('table feature',cf[['GEOID','COUNTYFP','NAME']].head().to_string(index=False))

@@ -1,0 +1,12 @@
+from pathlib import Path
+import os
+p=Path(os.environ['AGENT_WORKSPACE'])/'analysis.py';s=p.read_text().replace('DISTANCE_CRS = "EPSG:32610"  # local UTM for western Washington distances\n','')
+s=s.replace('    if counties.crs is None: raise ValueError("County CRS missing")','    if counties.crs is None: raise ValueError("County CRS missing")\n    if not counties.geometry.is_valid.all(): raise ValueError("Invalid county geometry")')
+s=s.replace('    roads_proj = roads.to_crs(ROAD_CRS)','    if not roads.geometry.is_valid.all(): raise ValueError("Invalid road geometry")\n    roads_proj = roads.to_crs(ROAD_CRS)')
+s=s.replace('    hosp = hosp[hosp.latitude.between(-90, 90) & hosp.longitude.between(-180, 180)].reset_index(drop=True)','    hosp = hosp[hosp.latitude.between(-90, 90) & hosp.longitude.between(-180, 180)].reset_index(drop=True)\n    open_count = int((pd.read_csv(indir / "hospitals.csv").status.astype(str).str.strip().str.upper() == "OPEN").sum())')
+s=s.replace('    if tracts.geometry.isna().any() or tracts.geometry.is_empty.any(): raise ValueError("Invalid tract geometry")','    if tracts.geometry.isna().any() or tracts.geometry.is_empty.any() or not tracts.geometry.is_valid.all(): raise ValueError("Invalid tract geometry")')
+s=s.replace('qa = {"roads": road_qa, "tracts": {}, "hospital_records_open_valid_coordinates_national": int(len(hosp)),','qa = {"roads": road_qa, "tracts": {}, "hospital_records_open_national": open_count,\n          "hospital_records_open_valid_coordinates_national": int(len(hosp)),\n          "hospital_records_open_without_valid_coordinates": int(open_count-len(hosp)),')
+s=s.replace('        "all_tract_distances_finite_nonnegative": bool(np.isfinite(tract_df.nearest_hospital_km).all() and (tract_df.nearest_hospital_km >= 0).all()),','        "all_tract_distances_finite_nonnegative": bool(np.isfinite(tract_df.nearest_hospital_km).all() and (tract_df.nearest_hospital_km >= 0).all()),\n        "all_nearest_facilities_in_WA": bool((tract_df.nearest_state == "WA").all()),')
+p.write_text(s)
+import subprocess,sys
+q=subprocess.run([sys.executable,str(p)],capture_output=True,text=True,timeout=300); print(q.returncode,q.stdout[-500:],q.stderr[-1000:])

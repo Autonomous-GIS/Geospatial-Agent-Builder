@@ -1,0 +1,62 @@
+{
+  "objective": "Implement and validate a tiled road-segment inventory for Maricopa County, Arizona, against direct whole-subset measurements.",
+  "definitions": {
+    "population": "roads layer rows with county_geoid='04013' intersecting the Maricopa County boundary; each source GPKG FID is one segment record",
+    "measure": "planar line length after clipping to county boundary, measured in metres in EPSG:26912; counts are positive-length clipped source records, not unique LINEARIDs or network centerline length",
+    "tile_semantics": "unique feature ownership by point_on_surface of county-clipped geometry in a fixed 25,000 m grid; entire clipped segment assigned once to anchor tile, not split at tiles",
+    "reference": "deterministic sample of 5 nonempty owner tiles; independent direct read of every county_geoid=04013 record without spatial tile filters, clipped and then subset by same declared ownership rule"
+  },
+  "selected_method": "Projected square grid; per-tile bbox candidate reads from GeoPackage in source CRS, exact county clipping and deterministic single-tile ownership; summarize MTFCC/RTTYP. Validate reference tiles against a direct full-subset calculation and adversarial grid-edge/corner/crossing-line ownership tests.",
+  "required_inputs": [
+    {
+      "path": "roads_az.gpkg:roads",
+      "date": "not supplied",
+      "units": "source coordinates EPSG:4326",
+      "provenance": "read-only task input; 480,810 AZ road features; stable GeoPackage FID"
+    },
+    {
+      "path": "counties.geojson",
+      "date": "not supplied",
+      "units": "EPSG:4326; CENSUSAREA in square miles as source attribute",
+      "provenance": "read-only task input; Maricopa GEOID 04013"
+    }
+  ],
+  "verified_evidence": [
+    "Road layer metadata: 480,810 LineStrings; fields LINEARID,FULLNAME,RTTYP,MTFCC,state_code,county_geoid; EPSG:4326; bounds -114.811275,-31.33267,-109.045173,37.00354",
+    "Maricopa county polygon: GEOID 04013, bounds -113.33392,32.504938,-111.039905,34.04817",
+    "county_geoid 04013 has 124,908 source records",
+    "Installed geopandas 1.2.0, shapely 2.2.0, pyogrio 0.12.1, pyproj 3.7.2",
+    "Full run summary: Workspace/run_summary.json; 55 tiles at 25,000 m, 130,218 candidate row reads including repeats, 124,908 unique candidate FIDs, 124,816 emitted/positive-length features",
+    "Reference CSV has 47 tile \u00d7 MTFCC \u00d7 RTTYP rows across five selected tiles, zero count/length mismatches; max absolute length difference 0 m",
+    "Full-population independent direct comparison: FID sets equal, zero mismatched grouped counts and zero grouped length discrepancies >1e-6 m",
+    "Direct input audit: zero null/empty and zero invalid geometries; county boundary valid; run elapsed 9.2 s",
+    "Supplemental road_inventory_by_tile.csv has 409 tile/category rows and sums to 124,816 positive-length segment records; full script run successful"
+  ],
+  "artifacts": [
+    "Workspace/tiled_roads.py",
+    "Workspace/tiling_comparison.csv",
+    "Workspace/diagnostics.md",
+    "Workspace/road_inventory_by_tile.csv (supplemental full inventory output)"
+  ],
+  "completed_operations": [
+    "Inspected input layer schema, CRS, extent, IDs, county boundary and source counts",
+    "Implemented tiled query + per-record county clipping and deterministic unique tile ownership in tiled_roads.py",
+    "Executed full workflow: 55 intersecting tiles, 124,908 source records, 124,816 positive-length county clips",
+    "Compared direct untiled and tiled FID sets and grouped counts/lengths across the full population; also wrote reference-tile comparison CSV",
+    "Passed adversarial exact-edge, corner, cross-tile line and edge-aligned line ownership tests; audited null/empty/invalid geometry counts",
+    "Added and wrote a complete tile/category inventory CSV so the executable workflow persists the actual inventory, not just validation results"
+  ],
+  "unresolved_assumptions": [
+    "The source row county_geoid attribute defines inventory population; non-Maricopa-coded road rows that cross the boundary are excluded.",
+    "25 km grid and EPSG:26912 are local metric processing choices. Per-tile values assign entire clipped segment to point_on_surface anchor; they are not spatially apportioned segment lengths.",
+    "Source content date is absent. Lengths are planar in projected CRS and source feature records are not dissolved; overlap, divided carriageway and physical-network interpretation remain source-dependent."
+  ],
+  "validation_gates": [
+    "Input geometry/null/empty/invalid audit: passed; none found in direct subset",
+    "Deterministic ownership edge/corner/crossing-line tests: passed",
+    "Tiled vs direct reference tile grouped count/length comparison: passed; 47 groups, zero mismatches, 1e-6 m length tolerance",
+    "Full direct vs tiled source FID and grouped count/length comparison: passed; FID sets equal, zero mismatched groups",
+    "Output CSV read-back: reference CSV 47 rows/10 columns/no missing cells; full inventory 409 rows and 124,816 records; script executed successfully"
+  ],
+  "next_action": "Complete; report required artifacts and mention supplemental full tile inventory output."
+}

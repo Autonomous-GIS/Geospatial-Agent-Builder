@@ -1,0 +1,448 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_jz82aj2j/skills/python-vector-spatial-extraction_r001/SKILL.md",
+    "skill_sha256": "c423d5943aeb25ba02991d9e594cf869f34d204be463cd7e7d7560031bfe83ca",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "0156d10cd0760d7194a23e84b5db5511e1a6d2126d20d39216748aea45fd2f36",
+      "cases.json": "42b5273b208166f8210b956dd9d7b9fa718906f8494af6e351ca69cf095dcc3a",
+      "extraction_demo.py": "f6505ad12404754b230d2481924cf4b870681ffcf7db142295b50ff9578c4bdb"
+    },
+    "goal_sha256": "d25d8c44825e6a99c347c9b713f104f5352a38b54a5a6d41f8b70d50cf202b40",
+    "rule_sha256": "f8d0089a25d3123f78888cb54a8edbc6e03551edf5fa7dfc251634107c3918a0",
+    "limitations": [
+      "No independently supplied reference suite or user dataset was available; all six executable cases are builder-authored synthetic geometries and test selected predicates/semantics only.",
+      "The examples were run with the workspace's GeoPandas 1.2.0 and Shapely 2.2.0; other versions, drivers, spatial-index backends, CRS transformation grids, and file formats require local verification.",
+      "No claim is made that the skill has been evaluated on unseen operational tasks or improves a baseline agent.",
+      "Planar topology examples do not establish geodetic accuracy, dataset completeness, legal boundary validity, or suitability for global/antimeridian datasets."
+    ],
+    "export_hashes": {
+      "SKILL.md": "c423d5943aeb25ba02991d9e594cf869f34d204be463cd7e7d7560031bfe83ca",
+      "cases.json": "42b5273b208166f8210b956dd9d7b9fa718906f8494af6e351ca69cf095dcc3a",
+      "extraction_demo.py": "f6505ad12404754b230d2481924cf4b870681ffcf7db142295b50ff9578c4bdb"
+    }
+  },
+  "goal": {
+    "title": "Python vector spatial extraction for GIS agents",
+    "purpose": "Help a Python-based GIS agent select, implement, and validate vector spatial-extraction workflows against a defined area or feature set, without assuming a particular dataset, objective, or software stack beyond Python GIS tools.",
+    "intended_tasks": [
+      "Extract vector features by spatial relationship to an area or other vector features",
+      "Clip vector geometries to a boundary when geometric truncation is intended",
+      "Choose between selection, clipping, overlay, and attribute filtering",
+      "Validate CRS, geometry, schema, output semantics, and reproducibility"
+    ],
+    "context": "Assume future inputs may include vector datasets and a target geometry or layer, with incomplete metadata. Common tools include GeoPandas, Shapely, and GDAL/OGR; exact versions and storage formats must be checked. 'Spatial extraction' can mean selecting whole intersecting features or clipping geometries, which are materially different outcomes.",
+    "limits": [
+      "Does not cover raster extraction, geocoding, network analysis, or remote sensing",
+      "Do not infer user intent between whole-feature selection and geometry clipping; ask if possible, otherwise state a bounded assumption and preserve source data",
+      "Do not assert coordinate accuracy, legal boundary status, or dataset completeness from geometry operations alone",
+      "Software APIs vary across versions; verify installed versions and signatures before relying on specific behavior"
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "Should output preserve complete source features, retain only features meeting a spatial predicate, or cut geometries to the extraction boundary?",
+        "why_it_matters": "Selection and clipping produce different geometry and record semantics; an implicit choice can invalidate downstream analysis.",
+        "verification": "Describe the operation and compare an intersecting feature crossing the boundary: selection retains its full geometry; clipping truncates it."
+      },
+      {
+        "id": "crs",
+        "question": "Are inputs in a compatible, suitable coordinate reference system for the intended operation?",
+        "why_it_matters": "Mismatched CRSs can yield empty or misplaced results; distance/buffer operations especially require appropriate units and projection.",
+        "verification": "Inspect CRS metadata, reproject rather than relabel, check bounds and overlay alignment, and validate units for any distance-based threshold."
+      },
+      {
+        "id": "method",
+        "question": "Which spatial predicate or overlay operation matches the requested inclusion rule, including boundary-touch cases?",
+        "why_it_matters": "Intersects, within, contains, and related predicates differ at boundaries and for containment; selection counts can change materially.",
+        "verification": "Test representative inside, outside, crossing, and boundary-touch geometries against the stated rule."
+      },
+      {
+        "id": "data_integrity",
+        "question": "Are geometries valid and inputs/output sufficiently intact for reliable extraction?",
+        "why_it_matters": "Invalid/empty geometries, duplicate IDs, schema loss, and silently dropped rows can alter results or corrupt provenance.",
+        "verification": "Check validity and empties, row and feature counts, stable identifiers, output schema, and spot-check results against source geometries."
+      },
+      {
+        "id": "implementation",
+        "question": "Which implementation path is appropriate for dataset size, dependencies, and required geometry behavior?",
+        "why_it_matters": "GeoPandas is convenient for moderate datasets; spatial indexes or GDAL workflows may be needed for scale and reproducibility.",
+        "verification": "Confirm installed package versions and APIs; compare a small sample or independent method and inspect output after round-trip serialization."
+      }
+    ]
+  },
+  "rules": {
+    "choose-output-semantics": {
+      "id": "choose-output-semantics",
+      "decision_id": "semantics",
+      "trigger": "The request says extract/select features, but does not clearly say whether geometries should be cut at the AOI.",
+      "action": "Do not silently clip. Ask whether complete source features or boundary-truncated geometry is desired when possible. Otherwise state a bounded assumption (typically retain whole features satisfying a stated predicate), preserve source data, and use sjoin/filter for original geometry. Use clip or intersection overlay for truncation; use overlay if resultant geometries and attributes from both layers are needed.",
+      "limits": "Clip is not equivalent to selecting records. Spatial joins can create multiple rows per source feature for multiple matching AOI features; retain or deduplicate matches according to the output requirement and a stable source identifier.",
+      "evidence": [
+        {
+          "source_id": "src_a4a076faf9fe667a",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "will be clipped to the full extent of the clip object.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "\u2018inner\u2019: use intersection of keys from both dfs; retain only",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Compare one input feature crossing the boundary: selection retains its full geometry, while clipping truncates it. Verify that output geometry and row cardinality match the stated meaning."
+    },
+    "require-crs-integrity": {
+      "id": "require-crs-integrity",
+      "decision_id": "crs",
+      "trigger": "Inputs have different CRS metadata, missing CRS, suspicious coordinate bounds, or distance/area thresholds are involved.",
+      "action": "Inspect CRS and plausible bounds before processing. Reproject one layer with to_crs to a shared suitable CRS; never use set_crs as a substitute for transformation. If metadata are missing, recover authoritative CRS from source metadata/provider before setting it; if uncertain, stop geometric overlay and report unresolved CRS rather than guessing. For distance/area, choose a fit-for-purpose projected CRS with relevant units/extent.",
+      "limits": "Matching CRS identifiers do not guarantee source-coordinate correctness or accuracy. Avoid treating projected output as geodetically exact; datum transformations and projection distortion may matter.",
+      "evidence": [
+        {
+          "source_id": "src_a4a076faf9fe667a",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "Both layers must be in the same Coordinate Reference System (CRS).",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_52130a00d3b89ff0",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        }
+      ],
+      "verification": "Log each input CRS, chosen common CRS, transformation, and units. Inspect bounds/location before and after reprojection and confirm the two extents sensibly overlap."
+    },
+    "match-predicate-to-inclusion": {
+      "id": "match-predicate-to-inclusion",
+      "decision_id": "method",
+      "trigger": "The task does not explicitly define what counts as inside/intersecting, especially for features touching AOI boundary or aligned with target polygons.",
+      "action": "Specify predicate and orientation before coding. Use intersects for any shared space, including boundary touch; within for source geometries completely inside AOI (with boundary behavior per DE-9IM semantics); covered_by to include boundary-aligned/on-boundary components; use contains/covers with AOI as left operand where applicable. For 'any part within' and arbitrary crossing lines, intersects is generally appropriate. Test direction: covers(AOI, feature) and covered_by(feature, AOI) correspond.",
+      "limits": "Do not treat within, contains, covers, and intersects as interchangeable. Predicate availability for sjoin is spatial-index dependent; test valid_query_predicates. Geometric predicates are planar and exact to stored coordinates, not uncertainty-aware.",
+      "evidence": [
+        {
+          "source_id": "src_669abeccacc8d416",
+          "text_sha256": "280cdfb8bf8af400e789621fd1a5f1cec1166a3c54f2da6c906428790173f041",
+          "quote": "Return True if A and B share any portion of space.",
+          "url": "https://shapely.readthedocs.io/en/stable/predicates.html",
+          "title": "Predicates \u2014 Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_669abeccacc8d416",
+          "text_sha256": "280cdfb8bf8af400e789621fd1a5f1cec1166a3c54f2da6c906428790173f041",
+          "quote": "Return True if no point in geometry A is outside geometry B.",
+          "url": "https://shapely.readthedocs.io/en/stable/predicates.html",
+          "title": "Predicates \u2014 Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_669abeccacc8d416",
+          "text_sha256": "280cdfb8bf8af400e789621fd1a5f1cec1166a3c54f2da6c906428790173f041",
+          "quote": "Return True if geometry A is completely inside geometry B.",
+          "url": "https://shapely.readthedocs.io/en/stable/predicates.html",
+          "title": "Predicates \u2014 Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Construct explicit inside, outside, crossing, touching-only, and boundary-contained test geometries and assert expected predicate results; include zero-result and boundary cases."
+    },
+    "preserve-and-audit-data": {
+      "id": "preserve-and-audit-data",
+      "decision_id": "data_integrity",
+      "trigger": "Geometries are missing, empty, invalid, or output feature counts/types/schema differ unexpectedly from inputs or expected results.",
+      "action": "Keep immutable source copy and stable source IDs. Before operations, count null/empty and invalid geometries; document exclusions or apply explicit repair (e.g. make_valid) to a working copy, then inspect changed types and components. For clip/overlay, decide whether lower-dimensional output types are valid for the task; make keep_geom_type behavior explicit and account for dropped components. After writing, read the file back and compare schema, CRS, IDs, geometry types, counts, empties, and validity.",
+      "limits": "Repair changes geometry and may create multipart or mixed-dimensional results; automatic repair is not a substitute for examining outcomes. File formats may truncate field names, alter types, or have constraints.",
+      "evidence": [
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "If True, return only geometries of the same geometry type as df1 has,",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "If True, any invalid input geometries are corrected with a call to make_valid(),",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a4a076faf9fe667a",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "If True, return only geometries of original type in case of intersection",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Retain a processing report with input/output counts, missing/empty/invalid counts, repair/drop counts and IDs. Round-trip the output and assert CRS/schema/IDs, nonempty geometries, validity where required, and predicate/intersection invariants."
+    },
+    "select-implementation-and-check": {
+      "id": "select-implementation-and-check",
+      "decision_id": "implementation",
+      "trigger": "Choosing a Python implementation or optimizing extraction for moderate-to-large vector layers.",
+      "action": "Use GeoPandas read_file with explicit layer/engine when needed, sjoin for attribute-preserving selection, clip for geometric trimming, and overlay intersection when both sides' attributes matter. For large data, use a spatial index-backed join, bbox prefilter only as a candidate step (not final predicate), or database/GDAL processing; verify software version and predicate support. Avoid one-geometry-at-a-time Python loops where vectorized GeoPandas/Shapely or indexed queries are available.",
+      "limits": "APIs and predicate support vary by GeoPandas/Shapely/spatial-index backend versions. GeoPandas clip with a four-value rectangle uses a faster but potentially less exact edge-case algorithm; use polygon mask/full intersection when exact topology matters. Large data may exceed memory; scale via storage/query engine appropriate to workflow.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Binary predicate. Valid values are determined by the spatial index used.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "You can check the valid values in left_df or right_df as",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a4a076faf9fe667a",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "a faster rectangle clipping algorithm will be used. Note that this can lead to",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Record Python and GIS-library versions, I/O engine, predicate and output semantics. Confirm predicate support from `.sindex.valid_query_predicates`; run a small hand-verifiable sample, then verify output count and geometries after serialization."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "whole_feature_selection",
+          "reference": "Self-authored geometry invariant: selecting an intersecting line preserves the full source geometry and its 12-unit length.",
+          "origin": "builder_authored",
+          "expected": {
+            "count": 1,
+            "types": [
+              "LineString"
+            ],
+            "wkt": [
+              "LINESTRING (-1 5, 11 5)"
+            ],
+            "lengths": [
+              12.0
+            ],
+            "areas": [
+              0.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "count": 1,
+            "types": [
+              "LineString"
+            ],
+            "wkt": [
+              "LINESTRING (-1 5, 11 5)"
+            ],
+            "lengths": [
+              12.0
+            ],
+            "areas": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "clip_truncates",
+          "reference": "Self-authored planar test: intersection of the crossing line with the 10x10 polygon is the segment from x=0 to x=10.",
+          "origin": "builder_authored",
+          "expected": {
+            "count": 1,
+            "types": [
+              "LineString"
+            ],
+            "wkt": [
+              "LINESTRING (0 5, 10 5)"
+            ],
+            "lengths": [
+              10.0
+            ],
+            "areas": [
+              0.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "count": 1,
+            "types": [
+              "LineString"
+            ],
+            "wkt": [
+              "LINESTRING (0 5, 10 5)"
+            ],
+            "lengths": [
+              10.0
+            ],
+            "areas": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "boundary_intersects",
+          "reference": "Self-authored boundary case: AOI boundary point shares space with polygon, so intersects returns true.",
+          "origin": "builder_authored",
+          "expected": {
+            "count": 1,
+            "types": [
+              "Point"
+            ],
+            "wkt": [
+              "POINT (0 5)"
+            ],
+            "lengths": [
+              0.0
+            ],
+            "areas": [
+              0.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "count": 1,
+            "types": [
+              "Point"
+            ],
+            "wkt": [
+              "POINT (0 5)"
+            ],
+            "lengths": [
+              0.0
+            ],
+            "areas": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "boundary_within_excludes",
+          "reference": "Self-authored boundary case: boundary-only point is not within polygon interior under standard predicate semantics.",
+          "origin": "builder_authored",
+          "expected": {
+            "count": 0,
+            "types": [],
+            "wkt": [],
+            "lengths": [],
+            "areas": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "count": 0,
+            "types": [],
+            "wkt": [],
+            "lengths": [],
+            "areas": []
+          }
+        },
+        {
+          "id": "boundary_covered_by_includes",
+          "reference": "Self-authored boundary case: covered_by allows all points on or inside AOI.",
+          "origin": "builder_authored",
+          "expected": {
+            "count": 1,
+            "types": [
+              "Point"
+            ],
+            "wkt": [
+              "POINT (0 5)"
+            ],
+            "lengths": [
+              0.0
+            ],
+            "areas": [
+              0.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "count": 1,
+            "types": [
+              "Point"
+            ],
+            "wkt": [
+              "POINT (0 5)"
+            ],
+            "lengths": [
+              0.0
+            ],
+            "areas": [
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "overlay_geometry_intersection",
+          "reference": "Self-authored planar geometry test: overlay intersection returns only shared segment.",
+          "origin": "builder_authored",
+          "expected": {
+            "count": 1,
+            "types": [
+              "LineString"
+            ],
+            "wkt": [
+              "LINESTRING (0 5, 10 5)"
+            ],
+            "lengths": [
+              10.0
+            ],
+            "areas": [
+              0.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "count": 1,
+            "types": [
+              "LineString"
+            ],
+            "wkt": [
+              "LINESTRING (0 5, 10 5)"
+            ],
+            "lengths": [
+              10.0
+            ],
+            "areas": [
+              0.0
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/extraction_demo.py": "f6505ad12404754b230d2481924cf4b870681ffcf7db142295b50ff9578c4bdb"
+      },
+      "suite_sha256": "c26763618007168396f98da0c3047015d7916386bb9c0ed3a17783cec1c41850",
+      "draft_sha256": "0156d10cd0760d7194a23e84b5db5511e1a6d2126d20d39216748aea45fd2f36",
+      "asset_hashes": {
+        "SKILL.md": "0156d10cd0760d7194a23e84b5db5511e1a6d2126d20d39216748aea45fd2f36",
+        "cases.json": "42b5273b208166f8210b956dd9d7b9fa718906f8494af6e351ca69cf095dcc3a",
+        "extraction_demo.py": "f6505ad12404754b230d2481924cf4b870681ffcf7db142295b50ff9578c4bdb"
+      },
+      "goal_sha256": "d25d8c44825e6a99c347c9b713f104f5352a38b54a5a6d41f8b70d50cf202b40",
+      "rule_sha256": "f8d0089a25d3123f78888cb54a8edbc6e03551edf5fa7dfc251634107c3918a0"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

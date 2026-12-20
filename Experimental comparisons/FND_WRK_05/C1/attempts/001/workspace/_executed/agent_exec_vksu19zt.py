@@ -1,0 +1,2 @@
+import geopandas as gpd,pandas as pd,os
+D=os.environ['AGENT_DATA_DIR'];h=pd.read_csv(D+'/hospitals.csv'); pts=gpd.GeoDataFrame(h,geometry=gpd.points_from_xy(h.longitude,h.latitude),crs='EPSG:4326');c=gpd.read_file(D+'/counties.geojson');c=c[c.STATEFP.astype(str).str.zfill(2).eq('04')];j=gpd.sjoin(pts,c[['GEOID','geometry']],how='left',predicate='within');print('rows',len(h),'within matched',j.GEOID.notna().sum(),'unmatched',j.GEOID.isna().sum(),'ambig',int(j.hospital_id.duplicated().sum()))

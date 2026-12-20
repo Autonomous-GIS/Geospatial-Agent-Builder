@@ -1,0 +1,317 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_u0l_4q6c/skills/python-gis-population-reconciliation_r001/SKILL.md",
+    "skill_sha256": "ef9fbe4a3d6789b5db966f8f0af4866978d81130cd6373bf286deffb656b62dd",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "359958bcb3fba6cbdbbb01d71f6bbb67a4383a31a55864735415d1870a419bbc",
+      "cases.json": "d6aa4140885903ed3b167e7264514e1da7e3716fee472bb8805b34c8ffa1a4ff",
+      "pop_reconcile.py": "fb8090b2ab7a1c141d16a57a1a684bca5f468f2d916efbd060d9ff0134c0ea08"
+    },
+    "goal_sha256": "0cba6d523bfa148d6ab64b92cbb9d203d44708f0ee9cb85b43a86aaea09ac911",
+    "rule_sha256": "1db223097513081d07f425376afe30c9823a88f6e321395d93d2c54b83333e61",
+    "limitations": [
+      "The allocation helper was checked only against four builder-authored arithmetic examples; no independently supplied test suite or GIS geometry integration test was available.",
+      "The research supports core method concepts but does not establish a universal source hierarchy, preferred interpolation method, or fixed accuracy threshold.",
+      "The Census Bureau methodology cited is specific to the U.S. resident-population program; local concepts and official methods must be checked for each task.",
+      "Linear interpolation is presented only as a transparent fallback under an explicit constant-absolute-change assumption; it is not a universal demographic method.",
+      "The skill has not been independently compared against a baseline or externally reviewed; publication does not prove semantic correctness."
+    ],
+    "export_hashes": {
+      "SKILL.md": "ef9fbe4a3d6789b5db966f8f0af4866978d81130cd6373bf286deffb656b62dd",
+      "cases.json": "d6aa4140885903ed3b167e7264514e1da7e3716fee472bb8805b34c8ffa1a4ff",
+      "pop_reconcile.py": "fb8090b2ab7a1c141d16a57a1a684bca5f468f2d916efbd060d9ff0134c0ea08"
+    }
+  },
+  "goal": {
+    "title": "Python GIS population estimate reconciliation",
+    "purpose": "Create reusable guidance for a Python-based GIS agent to reconcile population estimates across sources, dates, and geographies while preserving defensible totals, documenting assumptions, and validating outputs.",
+    "intended_tasks": [
+      "Assess and reconcile conflicting population estimates from census, administrative, survey, or modeled sources.",
+      "Convert population estimates between incompatible spatial units when source and target boundaries differ.",
+      "Align estimates to a common reference date using justified temporal methods where needed.",
+      "Implement auditable workflows with Python geospatial and tabular tools.",
+      "Quantify or communicate uncertainty and validate totals and spatial outputs."
+    ],
+    "context": "Assume future inputs may include tabular or geospatial counts, differing dates, definitions, vintages, boundary systems, and partial metadata. The goal is not to force every source into one answer: distinguish semantic differences from genuine errors, retain provenance, and state unresolved uncertainty. Favor open Python tooling (pandas, GeoPandas, Shapely, rasterio, pyproj) but verify version-sensitive behavior. The requested skill is methodological and implementation-oriented, not tied to one country's census system or a fixed input schema.",
+    "limits": [
+      "Do not silently equate different population concepts (usual residence, present population, household population, etc.) or reference dates.",
+      "Do not infer a preferred source, target geography, or reconciliation objective without evidence; report alternatives when decisions are consequential.",
+      "Areal interpolation assumes within-zone distribution and can be seriously biased; do not present it as observed local population.",
+      "Do not fabricate accuracy, uncertainty intervals, or validation data absent a defensible model.",
+      "Do not provide demographic forecasting as a substitute for reconciling estimates unless specifically requested."
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "Are the candidate estimates comparable in population definition, reference time, coverage, and statistical status?",
+        "why_it_matters": "Apparent disagreement can reflect different estimands or dates rather than an error; combining incomparable counts produces false precision.",
+        "verification": "Create a source inventory recording definitions, date, coverage, method, status, and known exclusions; flag unresolved differences and avoid arithmetic reconciliation until a common estimand is defensible."
+      },
+      {
+        "id": "source-selection",
+        "question": "Should sources be selected, blended, or treated as separate scenarios, and what control total governs reconciliation?",
+        "why_it_matters": "No universal weighting rule exists; inappropriate averaging can undermine authoritative controls and obscure source quality.",
+        "verification": "Document objective and source hierarchy/weights with evidence, compare totals and residuals before/after, and preserve source-level outputs or scenarios when no defensible ranking exists."
+      },
+      {
+        "id": "spatial-transfer",
+        "question": "How should counts be transformed between source and target geographies?",
+        "why_it_matters": "Boundary mismatch requires allocation assumptions; the wrong areal or population-weighted method can redistribute people implausibly while matching totals.",
+        "verification": "Check CRS/geometry validity, source-target overlap and coverage, allocation weights and sum-to-one constraints, known control totals, and mapped edge cases; label modeled allocations."
+      },
+      {
+        "id": "temporal-alignment",
+        "question": "How should estimates be aligned to a common reference date?",
+        "why_it_matters": "Interpolation/extrapolation affects both totals and local patterns, especially with migration, shocks, or changing boundaries.",
+        "verification": "State dates, method, assumptions and limits; compare to independent dates or known controls where available and retain a no-adjustment/scenario alternative if weakly supported."
+      },
+      {
+        "id": "uncertainty",
+        "question": "What uncertainty or limitations can be defensibly quantified and reported?",
+        "why_it_matters": "Inputs and allocation methods can induce substantial uncertainty that point estimates alone conceal.",
+        "verification": "Separate known input error, temporal uncertainty, source disagreement, and spatial allocation uncertainty; use sensitivity/scenario comparisons or formal uncertainty only when assumptions and data support it."
+      },
+      {
+        "id": "implementation-validation",
+        "question": "How should the workflow be implemented and tested to catch GIS and accounting failures?",
+        "why_it_matters": "CRS, overlay, joins, nodata, duplicate IDs, invalid geometries, and floating-point/accounting errors can silently corrupt outputs.",
+        "verification": "Run schema/key checks, geometry/CRS checks, conservation and residual diagnostics, boundary/coverage checks, reproducibility/provenance checks, and independent spot checks."
+      }
+    ]
+  },
+  "rules": {
+    "semantic-comparability": {
+      "id": "semantic-comparability",
+      "decision_id": "semantics",
+      "trigger": "Whenever two or more estimates are proposed for comparison, combination, or direct subtraction.",
+      "action": "Inventory population concept, reference date, boundary vintage, coverage, statistical status, source vintage, and adjustment/estimation method. Reconcile only after establishing a common estimand or explicitly report that the estimates answer different questions.",
+      "limits": "Definitions vary by jurisdiction and product; the US Census source is an example, not a universal population definition. Missing metadata should be reported as uncertainty rather than guessed.",
+      "evidence": [
+        {
+          "source_id": "src_ba1b22caa6d3f7b0",
+          "text_sha256": "bc9bc82c90343d938732465665e3beb55f28563a1f64bfb870a1c513c6010ed4",
+          "quote": "We use the term \u201cvintage\u201d to denote an entire time series created with a consistent population starting point and methodology. The release of a new vintage of estimates supersedes any previous series and incorporates the most up-to-date input data and methodological improvements.",
+          "url": "https://wonder.cdc.gov/controller/pdf/Census-Bureau-Population-Estimates-Methods-Statement-v2023.pdf",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_ba1b22caa6d3f7b0",
+          "text_sha256": "bc9bc82c90343d938732465665e3beb55f28563a1f64bfb870a1c513c6010ed4",
+          "quote": "The resident population includes all people currently residing in the United States.",
+          "url": "https://wonder.cdc.gov/controller/pdf/Census-Bureau-Population-Estimates-Methods-Statement-v2023.pdf",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Produce a per-source metadata table and explicitly flag unmatched population definitions, time points, coverage, and boundaries; verify metadata against source documentation rather than variable names alone."
+    },
+    "source-choice-control": {
+      "id": "source-choice-control",
+      "decision_id": "source-selection",
+      "trigger": "When source estimates disagree, a target total is required, or estimates from successive releases/vintages are both available.",
+      "action": "Do not average by default. Identify the reconciliation objective and which estimate, if any, is an authoritative control for that use; retain source-specific series or scenarios if no defensible hierarchy or weights exist. Report pre/post differences and residuals.",
+      "limits": "Official series can be revised and may have use-specific controls. The Census example is US-specific; it does not establish universal source priority or justify arbitrary blending.",
+      "evidence": [
+        {
+          "source_id": "src_ba1b22caa6d3f7b0",
+          "text_sha256": "bc9bc82c90343d938732465665e3beb55f28563a1f64bfb870a1c513c6010ed4",
+          "quote": "With each annual release of population estimates, the Population Estimates Program revises and updates the entire time series of estimates from April 1, 2020 to July 1 of the current year, which we refer to as the vintage year.",
+          "url": "https://wonder.cdc.gov/controller/pdf/Census-Bureau-Population-Estimates-Methods-Statement-v2023.pdf",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_ba1b22caa6d3f7b0",
+          "text_sha256": "bc9bc82c90343d938732465665e3beb55f28563a1f64bfb870a1c513c6010ed4",
+          "quote": "The population estimates are used for federal funding allocations, as controls for major surveys including the Current Population Survey and the American Community Survey (ACS), for community development, to aid business planning, and as denominators for statistical rates, among many other uses.",
+          "url": "https://wonder.cdc.gov/controller/pdf/Census-Bureau-Population-Estimates-Methods-Statement-v2023.pdf",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Show estimates and differences by source and geography before reconciling; name the selected control and its intended use; calculate and inspect post-adjustment residuals and preserve a reproducible source-to-output trail."
+    },
+    "spatial-allocation": {
+      "id": "spatial-allocation",
+      "decision_id": "spatial-transfer",
+      "trigger": "When counts are tabulated on source zones that do not match requested target zones.",
+      "action": "Choose a transparent allocation model: area weighting only as a baseline under uniform-within-source-zone density; use dasymetric weights (e.g., residential land/buildings or validated gridded estimates) when defensible ancillary data improve within-zone location. Intersect source and target polygons in an appropriate projected CRS, calculate within-source weights, normalize, and allocate each source count; label output as modeled.",
+      "limits": "Ancillary data may be stale, incomplete, or correlated imperfectly; dasymetric mapping does not reveal actual individual locations. Partial coverage, overlaps, slivers, water, and zero-weight populated units require explicit handling rather than silent renormalization.",
+      "evidence": [
+        {
+          "source_id": "src_4e6401f34c321c05",
+          "text_sha256": "57ecafa3a12780f21557acece4a0ccb97483067e93757f4b18a389e5aec04b89",
+          "quote": "The area of overlap of the census tract (source zone) with the study zone was divided by the area of the entire census tract to obtain the proportion, or areal weight, of the tract area within the study zone.",
+          "url": "https://link.springer.com/10.1186/s12942-017-0102-z",
+          "title": "Transforming geographic scale: a comparison of combined population and areal weighting to other interpolation methods"
+        },
+        {
+          "source_id": "src_e2627dffb1581f09",
+          "text_sha256": "c968d801582c8900e13d96a4ba353242ce979cd923a54ca6118f9c11f1a8d96a",
+          "quote": "The approach benefits from non-parametric statistical predictions based on the best ancillary data available, but also anchors those predictions across space to the best available, contemporary administrative boundary-linked GIS census data.",
+          "url": "https://doi.org/10.1371/journal.pone.0107042",
+          "title": "Disaggregating Census Data for Population Mapping Using Random Forests with Remotely-Sensed and Ancillary Data"
+        },
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "overlays operate at the DataFrame level, not on individual geometries, and the properties from both are retained.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "Set operations with overlay \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "For each source zone verify overlap area / denominator, coverage, valid nonnegative weights, and sum of allocated counts against the source count (within a declared tolerance). Independently compare against finer observed counts if available; inspect boundary slivers, unmatched areas, and maps."
+    },
+    "temporal-alignment": {
+      "id": "temporal-alignment",
+      "decision_id": "temporal-alignment",
+      "trigger": "Estimates refer to different dates or an output is requested for an unobserved date.",
+      "action": "First prefer a source series built for the target date/vintage or a documented demographic accounting model. If only two endpoint totals exist and no demographic change components are available, simple linear interpolation is an explicit fallback for within-interval totals only; avoid extrapolation unless separately justified. Align geographic boundaries separately from time.",
+      "limits": "Linear interpolation assumes a constant absolute change rate between endpoints, not actual population dynamics; migration, births/deaths, shocks, and boundary changes can violate it. This source supports demographic components, not a universal interpolation rule.",
+      "evidence": [
+        {
+          "source_id": "src_ba1b22caa6d3f7b0",
+          "text_sha256": "bc9bc82c90343d938732465665e3beb55f28563a1f64bfb870a1c513c6010ed4",
+          "quote": "The population estimate at any given time point starts with a population base (e.g., the last decennial census or the previous point in the time series), adds births, subtracts deaths, and adds net migration (both international and domestic).",
+          "url": "https://wonder.cdc.gov/controller/pdf/Census-Bureau-Population-Estimates-Methods-Statement-v2023.pdf",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_ba1b22caa6d3f7b0",
+          "text_sha256": "bc9bc82c90343d938732465665e3beb55f28563a1f64bfb870a1c513c6010ed4",
+          "quote": "With each annual release of population estimates, the Population Estimates Program revises and updates the entire time series of estimates from April 1, 2020 to July 1 of the current year, which we refer to as the vintage year.",
+          "url": "https://wonder.cdc.gov/controller/pdf/Census-Bureau-Population-Estimates-Methods-Statement-v2023.pdf",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Report endpoint/reference dates, vintage, exact method, and whether interpolation or extrapolation occurred; check monotonicity/known demographic events and compare to independent intermediate counts or official estimates where available."
+    },
+    "uncertainty-and-validation": {
+      "id": "uncertainty-and-validation",
+      "decision_id": "uncertainty",
+      "trigger": "Whenever spatial redistribution, source blending, temporal adjustment, or a modeled population surface affects the delivered estimates.",
+      "action": "Separate source disagreement, statistical uncertainty, temporal uncertainty, and spatial allocation uncertainty. Where finer observed counts exist, back-test allocations by aggregating predictions to holdout/finer units and report bias and error metrics; compare plausible allocation methods or input scenarios rather than claiming universal accuracy.",
+      "limits": "Matching source-zone totals is a conservation check, not proof that target-zone allocations are accurate. Do not invent confidence intervals or treat model spread as a formal interval without a calibrated model.",
+      "evidence": [
+        {
+          "source_id": "src_e2627dffb1581f09",
+          "text_sha256": "c968d801582c8900e13d96a4ba353242ce979cd923a54ca6118f9c11f1a8d96a",
+          "quote": "These \u201cpredicted\u201d sums were then compared with the observed census counts within each unit. Summary statistics were calculated for each methodology, including root mean square error (RMSE), the RMSE divided by the mean census unit count (%RMSE) and the mean absolute error (MAE).",
+          "url": "https://doi.org/10.1371/journal.pone.0107042",
+          "title": "Disaggregating Census Data for Population Mapping Using Random Forests with Remotely-Sensed and Ancillary Data"
+        },
+        {
+          "source_id": "src_e2627dffb1581f09",
+          "text_sha256": "c968d801582c8900e13d96a4ba353242ce979cd923a54ca6118f9c11f1a8d96a",
+          "quote": "The approach benefits from non-parametric statistical predictions based on the best ancillary data available, but also anchors those predictions across space to the best available, contemporary administrative boundary-linked GIS census data.",
+          "url": "https://doi.org/10.1371/journal.pone.0107042",
+          "title": "Disaggregating Census Data for Population Mapping Using Random Forests with Remotely-Sensed and Ancillary Data"
+        }
+      ],
+      "verification": "Distinguish exact accounting invariants (mass balance, controls) from empirical accuracy tests (independent/finer counts); report MAE/RMSE or relative error with scale/context and include sensitivity results where input choices materially change allocations."
+    },
+    "implementation-audit": {
+      "id": "implementation-audit",
+      "decision_id": "implementation-validation",
+      "trigger": "Any Python GIS implementation transferring population estimates between polygon units or joining estimates to geometries.",
+      "action": "Validate identifier uniqueness and joins; assert known CRS; use a suitable projected CRS before area calculations; repair/flag geometry problems, use overlay to build crosswalk, and preserve raw input values, weights, metadata, code/version, and residual diagnostics. Keep integer rounding as a final documented step, not in intermediate allocations.",
+      "limits": "GeoPandas docs describe API semantics, not demographic validity. Projection choice is region-dependent; do not assume geographic-coordinate areas are square metres or use point spatial joins for polygon allocation.",
+      "evidence": [
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "overlays operate at the DataFrame level, not on individual geometries, and the properties from both are retained.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "Set operations with overlay \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_4e6401f34c321c05",
+          "text_sha256": "57ecafa3a12780f21557acece4a0ccb97483067e93757f4b18a389e5aec04b89",
+          "quote": "The area of overlap of the census tract (source zone) with the study zone was divided by the area of the entire census tract to obtain the proportion, or areal weight, of the tract area within the study zone.",
+          "url": "https://link.springer.com/10.1186/s12942-017-0102-z",
+          "title": "Transforming geographic scale: a comparison of combined population and areal weighting to other interpolation methods"
+        }
+      ],
+      "verification": "Run explicit checks for unique/non-null IDs, CRS, valid/non-empty geometries, overlay coverage, weight sums, count conservation, duplicate join expansion, and output read-back; independently recalculate a small hand-checkable polygon example."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "two_targets_conserve",
+          "reference": "Arithmetic from the supplied weights: 100*0.25 and 100*0.75; total equals source count.",
+          "origin": "builder_authored",
+          "expected": {
+            "a": 25.0,
+            "b": 75.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "a": 25.0,
+            "b": 75.0
+          }
+        },
+        {
+          "id": "multiple_fragments_aggregate",
+          "reference": "Source-target fragments for s1 combine to weight 1; s2 assigns all 60 to u.",
+          "origin": "builder_authored",
+          "expected": {
+            "t": 40.0,
+            "u": 60.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "t": 40.0,
+            "u": 60.0
+          }
+        },
+        {
+          "id": "zero_population_source",
+          "reference": "A valid zero population count allocated with unit weight yields zero.",
+          "origin": "builder_authored",
+          "expected": {
+            "t": 0.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "t": 0.0
+          }
+        },
+        {
+          "id": "multiple_sources_contribute",
+          "reference": "Two fully assigned source counts sum at the shared target.",
+          "origin": "builder_authored",
+          "expected": {
+            "t": 50.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "t": 50.0
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/pop_reconcile.py": "fb8090b2ab7a1c141d16a57a1a684bca5f468f2d916efbd060d9ff0134c0ea08"
+      },
+      "suite_sha256": "d93d8a6c974905a090f3ad09e5a9a67e7cabb5d4b155ab6af1a99d083ef23d48",
+      "draft_sha256": "359958bcb3fba6cbdbbb01d71f6bbb67a4383a31a55864735415d1870a419bbc",
+      "asset_hashes": {
+        "SKILL.md": "359958bcb3fba6cbdbbb01d71f6bbb67a4383a31a55864735415d1870a419bbc",
+        "cases.json": "d6aa4140885903ed3b167e7264514e1da7e3716fee472bb8805b34c8ffa1a4ff",
+        "pop_reconcile.py": "fb8090b2ab7a1c141d16a57a1a684bca5f468f2d916efbd060d9ff0134c0ea08"
+      },
+      "goal_sha256": "0cba6d523bfa148d6ab64b92cbb9d203d44708f0ee9cb85b43a86aaea09ac911",
+      "rule_sha256": "1db223097513081d07f425376afe30c9823a88f6e321395d93d2c54b83333e61"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

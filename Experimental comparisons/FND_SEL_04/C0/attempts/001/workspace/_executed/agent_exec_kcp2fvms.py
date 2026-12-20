@@ -1,0 +1,2 @@
+import importlib.util; print('pyogrio',importlib.util.find_spec('pyogrio')); import sqlite3,os
+p=os.environ['AGENT_DATA_DIR']+'/roads_az.gpkg'; con=sqlite3.connect(p); print(con.execute('select count(*) from roads').fetchone()); print(con.execute('select county_geoid,count(*) from roads group by county_geoid').fetchall())

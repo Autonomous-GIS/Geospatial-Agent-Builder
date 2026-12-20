@@ -1,0 +1,88 @@
+{
+  "objective": "Recommend and deliver a geographic indicator comparison for screening Maricopa County neighborhoods (census tracts) for closer review of access to recorded hospitals.",
+  "definitions": {
+    "study_geography": "Arizona census tracts where STATEFP=04 and COUNTYFP=013; 1,009 unique GEOIDs.",
+    "origin": "Census internal point INTPTLAT/INTPTLON from tract layer; not population-weighted.",
+    "recommended_indicator": "Straight-line distance in kilometres from tract internal point to nearest Arizona hospital record with status OPEN and type GENERAL ACUTE CARE or CRITICAL ACCESS; greater distance ranks higher for closer review.",
+    "comparators": "Nearest OPEN hospital of any type; counts of OPEN any-type or general-acute/critical-access sites within 10 and 20 km; site counts are unweighted and circles are not travel catchments."
+  },
+  "selected_method": "Descriptive nearest-site proximity screening plus comparison columns for facility-type scope and radial site counts. Transform WGS84 to EPSG:26912 (UTM 12N), compute planar Euclidean distances in metres and report km. Use full OPEN Arizona hospital inventory to permit cross-county sites. No population/capacity-adjusted method selected because tract-level population and comparable facility capacity are absent.",
+  "inputs": [
+    {
+      "path": "tracts_az.gpkg",
+      "provenance": "Supplied read-only input",
+      "date": "No vintage stated in supplied metadata",
+      "units": "Polygons; WGS84 input CRS; includes GEOID, INTPTLAT/INTPTLON, ALAND."
+    },
+    {
+      "path": "hospitals.csv",
+      "provenance": "Supplied read-only input; source column references AZDHS source URL but no record vintage is specified",
+      "date": "Status reference date not supplied",
+      "units": "Site IDs, type/status, latitude/longitude; beds partly missing, staff entirely missing for open AZ sites."
+    },
+    {
+      "path": "county_population.csv",
+      "provenance": "Supplied read-only input",
+      "date": "population_2024",
+      "units": "County-wide persons; not allocated to tracts."
+    },
+    {
+      "path": "counties.geojson",
+      "provenance": "Supplied read-only input",
+      "date": "No vintage stated",
+      "units": "County boundaries; WGS84."
+    }
+  ],
+  "verified_evidence": {
+    "tracts": 1009,
+    "unique_tract_ids": 1009,
+    "valid_tract_geometries": true,
+    "internal_points_inside_tracts": 1009,
+    "hospital_ids_unique_all_records": true,
+    "arizona_records": 144,
+    "arizona_open_records": 135,
+    "arizona_closed_records": 9,
+    "arizona_open_general_acute": 72,
+    "arizona_open_critical_access": 13,
+    "maricopa_hospital_records": 73,
+    "maricopa_open_records": 69,
+    "county_population_2024": 4673096,
+    "open_arizona_staff_missing": 135,
+    "open_arizona_beds_missing": 34
+  },
+  "artifacts": [
+    "maricopa_indicator_comparison.csv",
+    "recommendation.md"
+  ],
+  "completed_operations": [
+    "Inspected schemas, CRS, counts, missingness, IDs, facility type/status, and tract geometries.",
+    "Filtered Maricopa tracts using Census state/county FIPS.",
+    "Transformed tract internal points and Arizona open hospital points to EPSG:26912.",
+    "Calculated nearest distances, nearest facility IDs/type/county, radial site counts, and screening ranks.",
+    "Added tract area and >100 km2 flag to expose coarse spatial support.",
+    "Compared type scope, nearest distance vs 10 km acute-site count, and centroid vs internal-point ranking."
+  ],
+  "validation": {
+    "crs_distance_units": "EPSG:26912 metres converted to kilometres; WGS84 input coordinates transformed, not relabelled.",
+    "geometry": "All tract geometries valid; all selected Census internal points covered by corresponding tract polygon.",
+    "ids": "1,009 unique tract GEOIDs; hospital IDs unique in input.",
+    "output": "1,009 rows, stable GEOID, no missing computed metric fields.",
+    "sensitivity": "Any-type vs acute/critical nearest distance rank correlation 0.867, top-decile overlap 91/101; nearest acute distance vs acute/critical count within 10 km rank correlation -0.554; centroid/internal-point nearest-distance Spearman 0.999.",
+    "manual_route_validation": "Not applicable/unavailable: no network or travel-time matrix provided.",
+    "sample_calculations": {
+      "high_distance_tract": "04013980100: independently recomputed projected point-to-site distances and <=10 km count matched stored nearest acute/critical distance (95.207913 km, stored rounded 95.2079), nearest facility ID 69985338, and zero count within 10 km.",
+      "low_distance_tract": "04013422226: independently recomputed nearest acute/critical distance (0.027408 km, stored 0.0274), nearest facility ID 1385202, and 10 km count of 2; all matched."
+    },
+    "facility_duplicates": "No duplicate latitude/longitude pairs among 135 OPEN Arizona records; no missing coordinates in that subset; IDs are unique.",
+    "distribution_and_edges": "Largest recorded nearest acute/critical distance 95.2079 km; smallest 0.0274 km. Selected Arizona hospital coordinates fell within plausible Arizona longitude/latitude bounds; all selected hospital coordinates nonmissing.",
+    "output_precision": "Distance and area fields written to CSV rounded to 4 decimal places; IDs retained as identifiers."
+  },
+  "unresolved_assumptions": [
+    "OPEN status date and hospital dataset vintage unspecified.",
+    "Internal point does not represent where tract residents live; no tract population/need or population-weighted origin available.",
+    "General acute care/critical access is used as a general-care proxy; specialty eligibility and actual service/capacity not validated.",
+    "Straight-line distance omits mode, route barriers, traffic, and time.",
+    "19 tracts exceed 100 km2; distant values in large tracts must be reviewed against actual populated locations."
+  ],
+  "next_action": "Use the delivered measure only as a geographic screening shortlist. Obtain fine-scale population/need, current validated service/capacity inventory, and mode/time-specific routing before operational prioritization."
+}

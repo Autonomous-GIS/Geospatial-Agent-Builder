@@ -1,0 +1,5 @@
+# Sensitivity test removing the two rate estimates with poverty-universe denominator < 100
+import os,pandas as pd,geopandas as gpd,numpy as np
+from libpysal.weights import Queen
+from esda.moran import Moran
+base=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(base+'/acs_pa.csv',dtype={'GEOID':str}); g=gpd.read_file(base+'/tracts_pa.gpkg'); x=d[d.county.eq(27)].copy(); x['GEOID']=x.GEOID.astype(str); x=x.merge(g[['GEOID','geometry']],on='GEOID'); x['rate']=x.below_poverty_est/x.poverty_universe_est; v=x[(x.poverty_universe_est>=100)&np.isfinite(x.rate)].copy().reset_index(drop=True); w=Queen.from_dataframe(v,use_index=False); np.random.seed(24681357); m=Moran(v.rate.values,w,permutations=99999); print(len(v),m.I,m.p_sim,m.z_sim, w.islands, w.n_components); print(v.loc[v.rate.nlargest(5).index,['GEOID','rate','poverty_universe_est']].to_string(index=False))

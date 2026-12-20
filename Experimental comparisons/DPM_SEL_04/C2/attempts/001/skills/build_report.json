@@ -1,0 +1,179 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_69hv3z2v/skills/census-gis-completeness_r001/SKILL.md",
+    "skill_sha256": "3ed2fc7cccf9b9ca79cc935dfc568dec50f6c9fed3ac1fd47080a931320b006d",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "a0c906c6b9935665f7bf92e8cbbe4bafa59bca0b7da1911e36762423159be253"
+    },
+    "goal_sha256": "cf6260394a1d21f0c405ceb6a4080dcf3d37281c05b75b04efe9d3b63a9d2d76",
+    "rule_sha256": "f612c6002c48c0334e48029fc1ceb9225e08c676fa44020df434085eaec0ef94",
+    "limitations": [
+      "No independently supplied executable reference suite was available; code snippets were manually smoke-tested only on synthetic cases using pandas 2.3.3 and GeoPandas 1.2.0.",
+      "This is a general method skill, not an implementation for a specific national census product/schema; product-specific universes, sentinel meanings, geographies, and crosswalks must be checked in source documentation.",
+      "The examples do not certify production robustness, scientific validity for any particular dataset, or a universal completeness threshold; semantic correctness and improvement over a baseline have not been independently evaluated."
+    ],
+    "export_hashes": {
+      "SKILL.md": "3ed2fc7cccf9b9ca79cc935dfc568dec50f6c9fed3ac1fd47080a931320b006d"
+    }
+  },
+  "goal": {
+    "title": "Assessing census data completeness with Python GIS",
+    "purpose": "Create reusable guidance for a Python-based GIS agent to assess and communicate completeness in census datasets without confusing missing records, null attributes, spatial coverage gaps, and legitimate zero values.",
+    "intended_tasks": [
+      "Profile census tables and geospatial layers for missing/invalid values and record coverage",
+      "Compare observed geographies or features with an authoritative expected geography universe",
+      "Assess attribute completeness by field, geography, and relevant subgroup",
+      "Check geometry validity, spatial coverage, key matching, and joins that can create apparent gaps",
+      "Produce reproducible diagnostics, maps/tables, and appropriately qualified conclusions"
+    ],
+    "context": "Assume the agent receives one or more census-derived tables/layers, a target geography and period, and may have reference boundaries or official expected counts. Input schema, census program, country, and software versions are unspecified; the skill must guide discovery rather than assume a particular census. Python ecosystem likely includes pandas/GeoPandas/Shapely, but feature availability must be checked.",
+    "limits": [
+      "Completeness is not accuracy, validity, representativeness, or census undercount; keep these concepts separate.",
+      "Do not assume every possible geographic unit is expected in the data: universe, vintage, exclusions, and suppression rules must be established.",
+      "No universal acceptable completeness threshold; thresholds and denominators are context-dependent and should be disclosed.",
+      "Do not infer that null means zero, or that an absent geography means zero population.",
+      "Crosswalks, boundary vintages, and statistical disclosure/suppression can make direct equality comparisons inappropriate.",
+      "The skill should be method-oriented and reusable across census programs, not hard-coded to one schema or jurisdiction."
+    ],
+    "decisions": [
+      {
+        "id": "universe",
+        "question": "How should the expected set of geographic records and comparison denominator be established?",
+        "why_it_matters": "Without a defensible universe, missing-geography rates and coverage claims can be wrong; legitimate exclusions and boundary-vintage differences can masquerade as omissions.",
+        "verification": "Document target geography, census vintage, universe, exclusions, and denominator; reconcile expected IDs to the authoritative reference and inspect unmatched IDs."
+      },
+      {
+        "id": "attribute",
+        "question": "How should attribute-level completeness be measured and null, zero, suppression, and not-applicable states be handled?",
+        "why_it_matters": "Naive null counts can misclassify valid zeros or coded suppression and can obscure variation across fields and places.",
+        "verification": "Report missingness by field and relevant group with explicit denominator and status-code interpretation; test representative rows against source documentation and raw values."
+      },
+      {
+        "id": "spatial",
+        "question": "When are spatial diagnostics needed and what do they establish about completeness?",
+        "why_it_matters": "Invalid/missing geometry, spatial gaps, and poor alignment can compromise GIS outputs, but geometry checks alone do not establish complete census coverage.",
+        "verification": "Check CRS, geometry null/empty/valid status, spatial extent/coverage, and boundary-vintage alignment; compare IDs and counts with a trusted geography universe."
+      },
+      {
+        "id": "integration",
+        "question": "How should table-to-geography joins and any aggregation/crosswalk be validated?",
+        "why_it_matters": "Key normalization, duplicate keys, one-to-many relationships, and crosswalk behavior can create dropped, duplicated, or misallocated records.",
+        "verification": "Assert intended key cardinality and join row counts; quantify unmatched keys on both sides, duplicate IDs, and conservation/count reconciliation where applicable."
+      },
+      {
+        "id": "report",
+        "question": "How should results and uncertainty be communicated, and what checks support a defensible conclusion?",
+        "why_it_matters": "A single score can hide field- and geography-specific gaps and overstate what a descriptive completeness audit proves.",
+        "verification": "Provide metric definitions, denominators, exclusions, status-code assumptions, stratified diagnostics, reproducible code/output, and a manual or independent reconciliation sample."
+      }
+    ]
+  },
+  "rules": {
+    "universe-reconcile-official-ids": {
+      "id": "universe-reconcile-official-ids",
+      "decision_id": "universe",
+      "trigger": "Before calculating missing geographic records, or whenever file row counts or boundary comparisons are used as the denominator.",
+      "action": "Define the target statistical geography, release/period, boundary vintage, geography hierarchy, and eligible universe from program documentation. Prefer official full-detail reference geography/code files or explicit expected IDs/counts over whatever features happen to be present in the input. Compute missing IDs as expected minus observed and unexpected IDs as observed minus expected; separate legitimate suppression/exclusions from omissions.",
+      "limits": "A cartographic or generalized boundary layer may not represent a complete universe and may not align across vintages; geographic ID equality is only defensible after matching geography type, vintage, jurisdiction and scope. No absent unit is evidence of zero population.",
+      "evidence": [
+        {
+          "source_id": "src_1fd643d2ae58b189",
+          "text_sha256": "aa746d8f03193c8da56e2a35fe6b2d7b0a98ab852b5f6f2609739720add1db0a",
+          "quote": "Some small geographic areas are excluded from these files. Geographic areas may not align with the same areas from another year.",
+          "url": "https://census.gov/programs-surveys/geography/technical-documentation/naming-convention/cartographic-boundary-file.html",
+          "title": "Cartographic Boundary File Description"
+        }
+      ],
+      "verification": "Record source name, vintage, geography level, eligibility rules and denominator. Check expected-ID uniqueness, count unmatched IDs both directions, investigate every unmatched type/sample, and reconcile counts with official summaries or metadata."
+    },
+    "attribute-status-aware": {
+      "id": "attribute-status-aware",
+      "decision_id": "attribute",
+      "trigger": "When calculating column missingness or judging whether census estimates are available.",
+      "action": "Profile raw values and types first. Use pandas isna/notna for actual nulls, then classify documented sentinels/status annotations separately (e.g. unavailable, suppressed, insufficient sample, not applicable). Keep valid numeric zero as observed. Report distinct statuses, counts and denominators per field and useful strata; preserve original values and annotations in audit outputs.",
+      "limits": "Census codes and meanings vary by program, table, vintage and download format; the cited ACS conventions apply only where the corresponding ACS documentation confirms them. Do not convert sentinels to NaN before recording reason; don't impute or interpret unavailable as zero.",
+      "evidence": [
+        {
+          "source_id": "src_ce374e633dc83e0b",
+          "text_sha256": "8f342f3d59cf28bcdbfdae61a35218e6c0480863903ba398a14d3c6d0382cf3c",
+          "quote": "The estimate or margin of error is not applicable or not available.",
+          "url": "https://www.census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html",
+          "title": "https://www.census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html"
+        }
+      ],
+      "verification": "Compare raw source values and status/annotation columns to release-specific documentation; manually inspect examples for zero, null, sentinel and annotation combinations. Check that observed + classified non-observed + unrecognized codes equals eligible field denominator."
+    },
+    "geometry-diagnostic-separate": {
+      "id": "geometry-diagnostic-separate",
+      "decision_id": "spatial",
+      "trigger": "When deliverable includes spatial features or geometry is used to infer coverage, draw maps, or conduct spatial joins.",
+      "action": "Check declared CRS, null geometry, empty geometry and validity separately; summarize each against row denominator and inspect invalid examples before any repair. Check geographic extents and IDs/relationships against the intended reference geography. Use full-detail/reference boundaries for coverage validation where possible; cartographic boundaries are for small-scale thematic mapping, not precise area relationships.",
+      "limits": "Geometry validity does not establish complete census records; spatial gap/overlap tests depend on geography type and topology and holes may be intentional. Do not silently call make_valid, reproject by assigning CRS, or interpret a map visually as proof of omissions. Cartographic boundary files may exclude areas and vary across years.",
+      "evidence": [
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "Empty geometries are actual geometry objects but that have no coordinates",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_1fd643d2ae58b189",
+          "text_sha256": "aa746d8f03193c8da56e2a35fe6b2d7b0a98ab852b5f6f2609739720add1db0a",
+          "quote": "Some small geographic areas are excluded from these files.",
+          "url": "https://census.gov/programs-surveys/geography/technical-documentation/naming-convention/cartographic-boundary-file.html",
+          "title": "Cartographic Boundary File Description"
+        }
+      ],
+      "verification": "Confirm CRS is known and transformations are explicit; independently count null, empty, invalid and valid geometries. Examine repair diffs and resulting geometry types/area if repair is justified. Compare expected IDs and boundary vintage; if asserting topological coverage, report tests/tolerances and inspect mapped residuals."
+    },
+    "validate-key-joins": {
+      "id": "validate-key-joins",
+      "decision_id": "integration",
+      "trigger": "Before or immediately after joining census values to geographic features, or aggregating/crosswalking across geographic units.",
+      "action": "Normalize identifiers without losing leading zeros; establish intended key uniqueness/cardinality before merging. Use pandas merge(validate='one_to_one' or 'many_to_one' as appropriate, indicator=True, how='outer' for audit), then quantify left-only/right-only keys and duplicates. For one-to-many crosswalks, encode the intended relationship explicitly and reconcile weighted/unweighted totals and allocation method.",
+      "limits": "Many-to-many merges are allowed by pandas but not automatically checked; row counts can inflate silently. Crosswalks between changed boundaries are not simple key joins; do not claim population conservation unless the chosen weights and universe support it. Avoid guessing key formats from numeric coercion.",
+      "evidence": [
+        {
+          "source_id": "src_6eb2067bf59189e1",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "\u201cmany_to_one\u201d or \u201cm:1\u201d: check if merge keys are unique in right dataset.",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html"
+        },
+        {
+          "source_id": "src_6eb2067bf59189e1",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "adds a column to the output DataFrame called \u201c_merge\u201d",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html"
+        }
+      ],
+      "verification": "Assert key null/duplicate expectations before merge; compare row counts and unique key counts before/after; inspect unmatched keys on both sides; test that a known set of sample geography/value pairs is preserved. For crosswalks, recompute source and target totals under stated allocation and reconcile discrepancies."
+    },
+    "report-metrics-and-scope": {
+      "id": "report-metrics-and-scope",
+      "decision_id": "report",
+      "trigger": "When summarizing a completeness audit, publishing a map/table, or assigning a quality rating.",
+      "action": "Report separate measures rather than one opaque score: expected-geography record coverage; attribute availability by field and status; geometry missing/empty/invalid rates if relevant; and join match rates. For every metric state numerator, denominator, unit, scope, period/vintage, exclusions, source and classification rules. Stratify where meaningful; provide gap lists and a reproducible sample or code. Call findings descriptive completeness, not accuracy or undercount.",
+      "limits": "No threshold or universal pass/fail follows from these sources; use stakeholder/program requirements only when supplied and disclose them. Mapping boundaries and ACS sentinel semantics are product-specific; don't transfer them to unrelated census products. Completeness audit cannot establish factual correctness of populated values.",
+      "evidence": [
+        {
+          "source_id": "src_ce374e633dc83e0b",
+          "text_sha256": "8f342f3d59cf28bcdbfdae61a35218e6c0480863903ba398a14d3c6d0382cf3c",
+          "quote": "A null value in the estimate means there is no data available for the requested geography.",
+          "url": "https://www.census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html",
+          "title": "https://www.census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html"
+        }
+      ],
+      "verification": "Recalculate each reported numerator/denominator from saved intermediate tables; independently compare at least one geography and field against the source and release documentation. Check that percentages are within 0\u2013100%, denominators are nonzero and explicit, status categories reconcile, and map legend/labels match underlying measures."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

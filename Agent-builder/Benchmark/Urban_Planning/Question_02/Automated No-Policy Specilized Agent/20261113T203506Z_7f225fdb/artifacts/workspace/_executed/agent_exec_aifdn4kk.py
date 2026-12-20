@@ -1,0 +1,20 @@
+import os,json
+W=os.environ['AGENT_WORKSPACE']
+state={
+ "objective":"Compare Bronx distribution of 12,000 hypothetical housing units under supplied population-proportional and equal-per-2020-NTA allocation scenarios; explain geographic implications.",
+ "definitions":{"study_area":"Bronx, New York; 50 2020 Neighborhood Tabulation Areas (NTAs)","unit":"hypothetical housing units; scenario outputs are fractional in population-proportional file","population":"estimated_residents field described by scenario as area-weighted 2024 ACS estimated population; no finer vintage/source metadata supplied","comparison":"Equal allocation = 12,000/50 = 240 per NTA; population-proportional = 12,000 * NTA estimated residents / Bronx total estimated residents."},
+ "method":"One-to-one join by nta2020 across provided scenario GeoPackages and NTA boundary GeoPackage; compute neighborhood differences, distribution summaries, and population-group totals. No spatial overlay or reallocation performed.",
+ "inputs":[
+  {"path":"data/bronx_housing_allocation_scenarios.csv","date":"scenario metadata; says population 2024 ACS and NTA boundaries 2020","units":"12,000 units per scenario","provenance":"user-supplied; provenance of underlying ACS estimates not specified"},
+  {"path":"data/bronx_housing_population_allocated.gpkg","date":"2024 ACS estimated population as labeled; boundaries keyed to nta2020","units":"residents and hypothetical units","provenance":"user-supplied; EPSG:4326"},
+  {"path":"data/bronx_housing_equal_nta_allocated.gpkg","date":"2020 NTA geography","units":"240 hypothetical units per NTA","provenance":"user-supplied; EPSG:4326"},
+  {"path":"data/nta_bronx.gpkg","date":"2020 NTA geography","units":"polygons","provenance":"user-supplied; EPSG:4326"}],
+ "verified_evidence":{"rows":50,"unique_keys":50,"scenario_key_match":"complete; no unmatched NTA keys","geometry":"50/50 valid geometries; no empty geometries in population allocation file","population_total":1404779,"scenario_totals":{"population_proportional":12000,"equal_per_NTA":12000},"zero_estimated_population_NTAs":8,"comparison_csv":"workspace/bronx_allocation_comparison.csv"},
+ "completed_operations":["Inspected supplied scenario metadata and GeoPackage schemas","Validated unique NTA key counts and exact cross-file join","Checked geometry validity and scenario totals","Calculated allocation differences and population group totals","Saved joined neighborhood comparison table"],
+ "key_results":{"equal_units_per_NTA":240,"population_allocation_range":[0,579.755249758147],"population_allocation_sd":173.8765086682832,"equal_allocation_sd":0,"under_mean_population_NTA_count":20,"under_mean_population":140453,"under_mean_equal_units":4800,"under_mean_population_proportional_units":1199.7872975037355,"zero_population_NTA_equal_units":1920,"total_units_shifted_between_groups":3600.2127024962647},
+ "assumptions_and_gaps":["No source citation or detailed methodology for 2024 ACS area-weighted population estimates was supplied; use as given, not independently validated.","Scenarios are explicitly illustrative—not forecasts, zoning analysis, or parcel-capacity estimates.","Equal-per-NTA scenario mechanically allocates units to zero-estimated-resident NTAs; this is a result of rule, not evidence of suitable housing sites.","Fractional unit outputs are retained from supplied population-proportional scenario; implementation would require an integer rounding rule.","No land capacity, infrastructure, accessibility, displacement, affordability, or parcel constraints assessed."],
+ "validation_gates":{"scenario totals reconcile":True,"unique one-to-one spatial keys":True,"geometry validity":True,"underlying ACS provenance independently verified":False,"capacity or legal feasibility assessed":False},
+ "next_action":"Communicate the sensitivity as a scenario comparison with the special-purpose/zero-population NTA caveat and provide the joined CSV artifact."
+}
+with open(os.path.join(W,'skill_task_state.json'),'w') as f: json.dump(state,f,indent=2)
+print('saved skill_task_state.json')

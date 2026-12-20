@@ -1,0 +1,2 @@
+import os,pandas as pd,numpy as np
+acs=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'acs_fl.csv'),dtype={'GEOID':str,'county':str}); d=acs[acs.county=='086']; v=d.median_household_income_usd_est; print(v.describe(percentiles=[.1,.2,.25,.4,.5,.6,.75,.8,.9]).to_string());print('missing',v.isna().sum(),'zero',sum(v==0),'min',v.min(),'max',v.max());print(v.quantile([0,.2,.4,.6,.8,1]).tolist())

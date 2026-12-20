@@ -1,0 +1,289 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_loqjsmh8/skills/python-hospital-proximity-gis_r001/SKILL.md",
+    "skill_sha256": "5679cf3439f49adfadc7b9abaf3b3662635112bb58736dd94f71d2057e3cc829",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "ea8167b6c1eddbff9c9ba75e198bf7c935939e2a398f17f088e8c845118d2035",
+      "accessibility.py": "c1de5a6085602094249a9a84cc454ea2b6c2c0fadb9ad2257ea705644ae15e31",
+      "cases.json": "568e626e4a275a4dddc1aeff8d10d66af0d6feda9466490714bf5505e9c060b8"
+    },
+    "goal_sha256": "5135f0f16b1d33a05a03eae4c2484915a2e236bf9a4fcf0abdfbec46309c9abe",
+    "rule_sha256": "54b79324245233068b04b76469b07d0d90cae50442144753a47a3507f1938eac",
+    "limitations": [
+      "Self-authored executable checks cover the pure-Python 2SFCA calculator only; they do not independently verify GeoPandas behavior against a live installation or any real-world hospital dataset.",
+      "No independently supplied reference suite or external domain review was available; passing checks establish only the tested examples, not general correctness or improved performance.",
+      "Network routing, raster accessibility, facility-data completeness and jurisdiction-specific hospital/population definitions are intentionally not implemented; users must select and validate appropriate data, cost models and methods.",
+      "The cited GeoPandas API pages span documentation versions and current installed APIs must be checked. The cited FCA article is methodological context, not a universal prescription."
+    ],
+    "export_hashes": {
+      "SKILL.md": "5679cf3439f49adfadc7b9abaf3b3662635112bb58736dd94f71d2057e3cc829",
+      "accessibility.py": "c1de5a6085602094249a9a84cc454ea2b6c2c0fadb9ad2257ea705644ae15e31",
+      "cases.json": "568e626e4a275a4dddc1aeff8d10d66af0d6feda9466490714bf5505e9c060b8"
+    }
+  },
+  "goal": {
+    "title": "Python GIS hospital proximity indicators",
+    "purpose": "Equip a Python-based GIS agent to produce defensible, reproducible hospital proximity indicators from spatial inputs, choosing methods appropriate to the question and verifying inputs, computation, and outputs.",
+    "intended_tasks": [
+      "Clarify a hospital proximity question and define indicator semantics",
+      "Inspect, validate, transform, and align spatial datasets using Python GIS tools",
+      "Compute and interpret hospital distance, nearest-facility, coverage, or accessibility indicators as appropriate",
+      "Validate results and communicate limitations"
+    ],
+    "context": "The request is for reusable GIS capability rather than one specified study. No input schema, geography, CRS, definition of hospital, population denominator, or intended indicator is supplied. Assume common vector point/polygon data and Python ecosystem (GeoPandas, Shapely, pyproj; optionally rasterio/network tools), and teach conditional method selection rather than assume a single workflow.",
+    "limits": [
+      "Do not prescribe a specific jurisdiction, hospital definition, travel mode, distance threshold, or population dataset absent user requirements.",
+      "Distinguish geometric proximity from travel time and healthcare access; do not claim distance measures care quality, capacity, or realized use.",
+      "Do not invent input fields or claim a helper can run on arbitrary data; describe adaptable implementation patterns and validate schemas.",
+      "For network routing, raster processing, or advanced spatial statistics, state prerequisites and uncertainty; avoid unsupported precision."
+    ],
+    "decisions": [
+      {
+        "id": "indicator",
+        "question": "Which proximity/accessibility indicator and geographic unit answer the stated policy or analytic question?",
+        "why_it_matters": "Straight-line distance, network travel time, threshold coverage, and capacity-weighted accessibility answer different questions and can rank places differently.",
+        "verification": "Confirm indicator definition, units, population/facility universe, thresholds and aggregation with the task specification; use a small hand-checkable example."
+      },
+      {
+        "id": "data",
+        "question": "Are facility and population/geography inputs fit for the chosen calculation, including CRS, geometry, temporal validity, definitions and completeness?",
+        "why_it_matters": "Bad coordinates, inconsistent dates, duplicate or misclassified hospitals, and mismatched spatial units systematically distort results.",
+        "verification": "Inspect schema, CRS, validity, nulls, duplicates, extent, dates and counts; map or sample records against authoritative context; record exclusions."
+      },
+      {
+        "id": "method",
+        "question": "Should proximity use planar/geodesic distance, network travel cost, threshold catchments, or a capacity/population-weighted method?",
+        "why_it_matters": "The distance metric, barriers, mode, and weighting determine what the indicator means and what assumptions are defensible.",
+        "verification": "Check CRS/units or routing configuration; compare selected cases to independent measurement or route; test boundary/threshold behavior and sensitivity."
+      },
+      {
+        "id": "implementation",
+        "question": "How should computation be implemented robustly and at suitable scale with Python GIS libraries?",
+        "why_it_matters": "CRS errors, invalid geometries, nearest-neighbor tie handling, wrong spatial joins, and inefficient all-pairs calculations create errors or infeasible work.",
+        "verification": "Use explicit CRS and units, known library APIs, deterministic tie/aggregation rules, conservation/count checks, and a toy dataset with expected results."
+      },
+      {
+        "id": "interpretation",
+        "question": "What conclusions and uncertainty can the output support, and how should correctness be reported?",
+        "why_it_matters": "Proximity is not equivalent to access or quality; coverage metrics depend on thresholds and denominator definitions and may hide within-area variation.",
+        "verification": "Report method, date, units, thresholds, denominator, exclusions, limitations, and diagnostics; inspect maps/distributions and compare plausible alternative assumptions."
+      }
+    ]
+  },
+  "rules": {
+    "choose_indicator_by_question": {
+      "id": "choose_indicator_by_question",
+      "decision_id": "indicator",
+      "trigger": "The intended metric is ambiguous or could refer to geometric closeness, catchment coverage, or potential spatial accessibility.",
+      "action": "Define target quantity, origin unit/location, eligible hospitals, travel mode/cost, population denominator, threshold/decay, date, and units. Use nearest distance for pure geometric closeness; threshold coverage for stated catchment questions; capacity/demand-weighted FCA/2SFCA when relative potential spatial access is intended.",
+      "limits": "These answer different questions. Do not invent thresholds or hospital universe. Nearest distance ignores capacity and competition; coverage depends on denominator/catchment. Proximity alone does not establish realized access.",
+      "evidence": [
+        {
+          "source_id": "src_6423952d1c9d3d58",
+          "text_sha256": "c4fd2edcd1bda6d119b8b996dae9ea7f7a4f63af0dea00d99f659d532c9ad8e3",
+          "quote": "the two step floating catchment area (2SFCA) method",
+          "url": "https://doi.org/10.1371/journal.pone.0159148",
+          "title": "Measuring Spatial Accessibility of Health Care Providers \u2013 Introduction of a Variable Distance Decay Function within the Floating Catchment Area (FCA) Method"
+        }
+      ],
+      "verification": "Specify metric mathematically or unambiguously, verify denominator, mode, units, threshold/decay and dates against task specification; hand-check a tiny example."
+    },
+    "validate_data_and_crs": {
+      "id": "validate_data_and_crs",
+      "decision_id": "data",
+      "trigger": "Inputs have unknown or mixed CRS, unexplained extents, invalid/missing geometries, multiple records per facility, or conflicting date/definition metadata.",
+      "action": "Audit CRS, bounds, geometry type/validity, nulls, duplicate IDs, coordinate plausibility, timestamps, facility inclusion, population schema and denominator completeness; resolve source CRS metadata before transformation. Transform both layers to a suitable local projected CRS for planar distances, retaining originals and recording exclusions.",
+      "limits": "Never assign a CRS merely to silence errors: set_crs labels existing coordinates, while to_crs transforms them. A projected CRS does not make bad coordinates correct; for very large/multi-zone areas choose a suitable method or geodesic calculation. Validate hospital categories and dates against authoritative data where possible.",
+      "evidence": [
+        {
+          "source_id": "src_cf916556a9883ede",
+          "text_sha256": "e5910d09d4b0f8d67afe53bb8928adc6e55af8d096a46348564c399bc866976f",
+          "quote": "Transform geometries to a new coordinate reference system.",
+          "url": "https://geopandas.org/en/v0.10.1/docs/reference/api/geopandas.GeoDataFrame.to_crs.html",
+          "title": "GeoPandas 0.10.1+0.gf9e1681.dirty documentation"
+        }
+      ],
+      "verification": "Log source/target CRS and units; compare extents before/after reprojection; inspect map/sample points and invalid/null/duplicate counts; ensure retained and excluded records reconcile."
+    },
+    "select_distance_method": {
+      "id": "select_distance_method",
+      "decision_id": "method",
+      "trigger": "The task asks for closeness or catchment access and the travel-cost semantics, spatial extent, and barriers can be established.",
+      "action": "Choose straight-line point-to-point distance only for geometric proximity; use point-on-surface/interior-representative origins for polygons when justified and disclose representation. For actual travel use routable network travel time/distance with specified mode, direction, speeds, barriers and access points. For threshold counts test inclusive/exclusive boundary policy. Use one consistent cost matrix for both FCA steps.",
+      "limits": "Planar nearest distance is not network travel; network results depend on graph coverage and impedance assumptions. Do not calculate distance in geographic degrees. sjoin_nearest may return multiple equidistant ties, and geometric nearest is nearest geometry not necessarily clinically appropriate destination. Do not use arbitrary thresholds or claim network travel from buffers.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Since this join relies on distances, results will be inaccurate if your geometries are in a geographic CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record where there are multiple equidistant nearest",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check CRS units and known-distance toy points; verify route mode, disconnected origins, snap/access rules and sample routes; test exact-on-threshold and equidistant facility cases."
+    },
+    "implement_and_check": {
+      "id": "implement_and_check",
+      "decision_id": "implementation",
+      "trigger": "A repeatable Python workflow must compute facility proximity or capacity/demand-weighted indicators over multiple origins.",
+      "action": "Keep stable origin and facility IDs; project to suitable CRS; for nearest distance use GeoPandas sjoin_nearest with distance_col, preserve unmatched origins with how='left', and explicitly resolve/retain ties. For threshold indicators count eligible unique facilities per origin. For 2SFCA construct origin-facility cost pairs within catchment: facility ratio Rj = supply_j / sum(pop_i * weight_ij); origin score Ai = sum(Rj * weight_ij). Retain zero-supply/zero-demand cases as defined missing/zero, not accidental divide-by-zero. Use spatial indexes or sparse OD pairs, not dense all-pairs where scale is large.",
+      "limits": "GeoPandas API/version and spatial-index dependencies matter. A nearest join can duplicate origins for ties; aggregate only after choosing tie semantics. Do not silently sum capacity values for duplicate facility records or count duplicated facilities twice. 2SFCA score is potential access and its scale depends on supply and population definitions, weights and catchments; these must be specified.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Distance is calculated in CRS units and can be returned using the distance_col parameter.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Hand-check toy setup with one origin and one facility then two competing origins; assert origin coverage/cardinality, distances and units; confirm ties, no-hospital, zero denominator and exact catchment cases; reconcile output counts."
+    },
+    "report_interpretation_uncertainty": {
+      "id": "report_interpretation_uncertainty",
+      "decision_id": "interpretation",
+      "trigger": "Presenting maps, rankings, access scores, or policy conclusions derived from hospital proximity.",
+      "action": "Describe output as geometric proximity, modeled travel impedance, catchment coverage, or potential spatial accessibility as actually computed. Report origins, facility definition/date, population/capacity, CRS/method, mode, thresholds/decay, missingness, exclusions, and known uncertainty. Show distributions and map diagnostics; perform reasonable sensitivity comparisons for consequential assumptions.",
+      "limits": "Do not equate proximity with realized access, affordability, quality, capacity adequacy, utilization, or health outcomes. Scores are relative to modeled population, providers, competition and impedance; area aggregation conceals within-area variation. Avoid false precision and unsourced equity claims.",
+      "evidence": [
+        {
+          "source_id": "src_6423952d1c9d3d58",
+          "text_sha256": "c4fd2edcd1bda6d119b8b996dae9ea7f7a4f63af0dea00d99f659d532c9ad8e3",
+          "quote": "barriers can impede potential access",
+          "url": "https://doi.org/10.1371/journal.pone.0159148",
+          "title": "Measuring Spatial Accessibility of Health Care Providers \u2013 Introduction of a Variable Distance Decay Function within the Floating Catchment Area (FCA) Method"
+        }
+      ],
+      "verification": "Reproduce a selected row from inputs; review maps/extremes/unmatched records and summary quantiles; compare alternatives (e.g., projected Euclidean vs network, threshold/decay) when decisions may change; ensure narrative matches computed indicator."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "basic_shared_supply",
+          "reference": "Hand calculation: total catchment demand 5, supply 10, ratio 2; each origin has one eligible facility.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "a": 2.0,
+              "b": 2.0
+            },
+            {
+              "h": 2.0
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "a": 2.0,
+              "b": 2.0
+            },
+            {
+              "h": 2.0
+            }
+          ]
+        },
+        {
+          "id": "weighted_and_inclusive_boundary",
+          "reference": "Hand calculation using pair weights: weighted demand 2 + 2 = 4; cost 5 is included at a catchment of 5; ratio 12/4=3 and scores multiply by origin pair weight.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "a": 3.0,
+              "b": 1.5
+            },
+            {
+              "h": 3.0
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "a": 3.0,
+              "b": 1.5
+            },
+            {
+              "h": 3.0
+            }
+          ]
+        },
+        {
+          "id": "no_reachable_hospital",
+          "reference": "No eligible OD pairs within catchment; origin score is defined as zero and facility ratio is undefined (no catchment demand).",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "a": 0.0
+            },
+            {
+              "h": null
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "a": 0.0
+            },
+            {
+              "h": null
+            }
+          ]
+        },
+        {
+          "id": "zero_supply",
+          "reference": "One positive-demand origin and zero facility supply gives ratio and access score zero.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "a": 0.0
+            },
+            {
+              "h": 0.0
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "a": 0.0
+            },
+            {
+              "h": 0.0
+            }
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/accessibility.py": "c1de5a6085602094249a9a84cc454ea2b6c2c0fadb9ad2257ea705644ae15e31"
+      },
+      "suite_sha256": "6eb302727cf2fc674ce79dda5b7757ccb64bd63eb5d86737ff075ddbab96c288",
+      "draft_sha256": "ea8167b6c1eddbff9c9ba75e198bf7c935939e2a398f17f088e8c845118d2035",
+      "asset_hashes": {
+        "SKILL.md": "ea8167b6c1eddbff9c9ba75e198bf7c935939e2a398f17f088e8c845118d2035",
+        "accessibility.py": "c1de5a6085602094249a9a84cc454ea2b6c2c0fadb9ad2257ea705644ae15e31",
+        "cases.json": "568e626e4a275a4dddc1aeff8d10d66af0d6feda9466490714bf5505e9c060b8"
+      },
+      "goal_sha256": "5135f0f16b1d33a05a03eae4c2484915a2e236bf9a4fcf0abdfbec46309c9abe",
+      "rule_sha256": "54b79324245233068b04b76469b07d0d90cae50442144753a47a3507f1938eac"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

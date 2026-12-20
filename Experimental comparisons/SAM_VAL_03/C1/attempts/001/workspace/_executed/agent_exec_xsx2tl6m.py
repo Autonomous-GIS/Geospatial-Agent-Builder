@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; d=pd.read_csv(os.path.join(w,'results.csv')); print(d.shape, d.loc[0,['tracts_in_county','tracts_analyzed','global_moran_I','monte_carlo_p_upper_plus1','conclusion_at_0_05']].to_dict()); print([os.path.isfile(os.path.join(w,n)) for n in ['results.csv','decision_note.md','analysis.py']])

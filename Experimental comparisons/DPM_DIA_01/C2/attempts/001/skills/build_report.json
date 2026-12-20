@@ -1,0 +1,321 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_4r4al1p4/skills/python-gis-road-data-quality_r001/SKILL.md",
+    "skill_sha256": "3e2c705adc093c503d37b0041f9fe7cbdc9c9d9d02f6a254e701a58da8e29883",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "cedd4576d934f8274b2cc64729fe95d255838d0a411cf1032b4cd7e522bb54c6",
+      "road_qa.py": "a9d6b1770e8fd3a4ab97fe21d8b745ef916776c0a1a2d444529f3c25abd3eab6",
+      "road_qa_cases.json": "7332f442ac42269be8e737ff697d8960468f8b472e3e3c86530925806ef64325"
+    },
+    "goal_sha256": "c83c45578e24c03f399c0028b8c8ec5ba2fd8379ddff80d7c4ac0c9531ae9ddc",
+    "rule_sha256": "4884fa446ba3ff70633f01dd2a1abb6e05a4393c5039a2eafa384b7c8bbe61db",
+    "limitations": [
+      "The helper was checked only with builder-authored WKT test cases; no independently supplied test/reference suite was available.",
+      "No road-data benchmark or external evaluator verified the skill's semantic accuracy or improvement over a baseline.",
+      "No universal road schema, tolerance, accuracy/completeness threshold, or severity scale is prescribed; reference assessments remain dataset- and purpose-dependent.",
+      "The cited ISO 19157-1:2023 text came from a third-party preview host and is used as orientation only; this package does not claim ISO conformance.",
+      "The helper is a narrow non-repairing geometry diagnostic for WKT with Shapely 2.x; it does not assess CRS, road-network topology, attributes, reference matching, or positional accuracy."
+    ],
+    "export_hashes": {
+      "SKILL.md": "3e2c705adc093c503d37b0041f9fe7cbdc9c9d9d02f6a254e701a58da8e29883",
+      "road_qa.py": "a9d6b1770e8fd3a4ab97fe21d8b745ef916776c0a1a2d444529f3c25abd3eab6",
+      "road_qa_cases.json": "7332f442ac42269be8e737ff697d8960468f8b472e3e3c86530925806ef64325"
+    }
+  },
+  "goal": {
+    "title": "Python GIS road data quality assessment",
+    "purpose": "Equip a GIS agent to diagnose and assess road datasets with reproducible Python workflows, selecting checks appropriate to the data, intended use, and available reference evidence rather than treating one checklist or score as universally valid.",
+    "intended_tasks": [
+      "Profile road layers and their metadata, geometry, attributes, and spatial coverage",
+      "Identify geometry defects, duplicates, network-topology problems, attribute inconsistencies, and plausible omissions",
+      "Compare road data against a justified reference or specification when available",
+      "Produce interpretable findings with severity, evidence, caveats, and reproducible verification"
+    ],
+    "context": "Assume vector road features accessible through common Python GIS tooling (GeoPandas/Shapely; optional Pyogrio, PyProj, SciPy, NetworkX). Inputs and schemas are not specified; future agent must inspect them rather than assume an OSM schema, a CRS, a single feature per road, or a universal quality threshold. Assessment may be descriptive or fit-for-purpose; no reference dataset may be available.",
+    "limits": [
+      "Do not claim absolute completeness, positional accuracy, or correctness without suitable independent reference data or authoritative requirements.",
+      "Avoid universal thresholds, automatic repairs, and one composite score unless explicitly justified by intended use and documented method.",
+      "Do not silently conflate segment-level representation with named roads, carriageways, or routable graph edges.",
+      "This is assessment guidance, not a replacement for domain/transport engineering review, legal data specifications, or safety-critical validation."
+    ],
+    "decisions": [
+      {
+        "id": "inspect",
+        "question": "What does the dataset contain, and which assumptions (CRS, schema, geometry type, units, feature model, intended use) must be established before testing?",
+        "why_it_matters": "Incorrect layer selection, units, CRS, or feature semantics invalidate spatial checks and interpretation.",
+        "verification": "Inspect file/layer metadata, CRS, geometry types, bounds, counts, nulls, representative features, schema, and declared data model; explicitly report unknowns."
+      },
+      {
+        "id": "geometry",
+        "question": "Which geometry checks and repairs are warranted, and how do we avoid changing valid road representations?",
+        "why_it_matters": "Invalid, empty, non-linear, or degenerate geometry impairs overlay, length, and routing, while naive repair or snapping can alter source meaning.",
+        "verification": "Use validity/type/emptiness/length diagnostics; retain original geometry; compare before/after counts, validity, lengths, components, and spatial displacement for any proposed repair."
+      },
+      {
+        "id": "network",
+        "question": "How should connectivity, intersections, dangling ends, overlaps, and duplicate/redundant roads be tested given the feature model and tolerance?",
+        "why_it_matters": "Road data can be geometrically plausible but topologically disconnected, or apparent defects may be grade-separated crossings, divided roads, cul-de-sacs, or intentional overlaps.",
+        "verification": "Make graph construction and precision/tolerance explicit; inspect candidate defects in context, use attributes/elevation/bridge/tunnel where available, and validate representative cases against map or source evidence."
+      },
+      {
+        "id": "attributes",
+        "question": "How to assess attribute validity, consistency, and domain-specific plausibility without imposing the wrong schema?",
+        "why_it_matters": "Nulls, invalid codes, contradictory classifications, or implausible values affect analyses, yet field names and domains vary by source and use.",
+        "verification": "Profile field distributions and missingness; validate only documented domains and cross-field rules; sample flagged records and report applicable denominators."
+      },
+      {
+        "id": "reference",
+        "question": "When and how to compare road data to a reference to assess positional agreement, completeness, or thematic accuracy?",
+        "why_it_matters": "Quality claims need a fit-for-purpose independent reference and matched concepts; naive geometric difference confounds coverage, representation, date, and positional error.",
+        "verification": "Check reference authority, date, CRS, scope, scale/model, and independence; specify matching/tolerance and metric; inspect unmatched and matched samples and sensitivity to parameters."
+      },
+      {
+        "id": "report",
+        "question": "How should findings be prioritized, communicated, and verified without overclaiming?",
+        "why_it_matters": "A long list or aggregate score can obscure consequential defects and uncertainty; reproducibility and actionable evidence are needed.",
+        "verification": "Report method, parameters, counts/denominators, spatial/temporal scope, examples, severity rationale, limits, and reproducible checks; separate observed facts from inference."
+      }
+    ]
+  },
+  "rules": {
+    "inspect_crs_before_metrics": {
+      "id": "inspect_crs_before_metrics",
+      "decision_id": "inspect",
+      "trigger": "Before measuring length, distance, buffers, topology tolerances, or overlaying layers.",
+      "action": "Inspect CRS and coordinate ranges, establish the actual CRS from reliable metadata/control evidence, and transform with to_crs to a suitable local/projected CRS before planar metric operations. Never relabel coordinates merely to make them appear metric; record source and analysis CRS.",
+      "limits": "A CRS assignment alone does not establish coordinate truth, and a projected CRS may still distort over broad extents. The cited GeoPandas guide supports reprojection distinction, not selection of a universally best CRS.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Use 'GeoSeries.set_crs(crs, allow_override=True)' to overwrite CRS or 'GeoSeries.to_crs(crs)' to reproject geometries.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check transformed bounds against known region/control locations and verify CRS units; run a known-distance sanity check before adopting any tolerance."
+    },
+    "repair_geometry_conservatively": {
+      "id": "repair_geometry_conservatively",
+      "decision_id": "geometry",
+      "trigger": "When a road feature is invalid or a repair is being considered to enable a specified operation.",
+      "action": "Report validity and reasons first; retain immutable raw geometry. Apply make_valid only to a working copy when required, inspect resulting geometry type/components, and explicitly decide whether non-line components or collapsed parts meet the road schema before export.",
+      "limits": "Shapely documents alternative algorithms: linework aims to preserve input edges/vertices and can create complex results; structure assumes shell/hole classification is correct. Validity repair does not establish semantic correctness; avoid blind snapping or geometry replacement.",
+      "evidence": [
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "the \u2018linework\u2019 algorithm tries to preserve every edge and vertex in the input.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "When using make_valid on a Polygon, the result can be a GeometryCollection.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Compare pre/post validity, type, component count, length, endpoint displacement and spatial overlay; review every changed case or a justified sample and preserve before/after outputs."
+    },
+    "model_network_before_connectivity_claims": {
+      "id": "model_network_before_connectivity_claims",
+      "decision_id": "network",
+      "trigger": "When diagnosing apparent intersections, disconnected components, duplicate edges, or dangling endpoints, especially if the output is intended for routing.",
+      "action": "State how lines become graph nodes/edges and what snapping/noding tolerance and direction rules are used. Treat crossings as candidate intersections only; use bridge/tunnel/level and direction/access semantics where known, and investigate candidates before asserting a defect. Preserve parallel edges and reciprocal directed edges where the data model requires them.",
+      "limits": "OSMnx is a specific OSM modeling example, not a universal schema; 2D geometry alone cannot resolve grade separation. Dangling ends can be genuine termini, boundaries, ramps, private roads, or extraction artifacts.",
+      "evidence": [
+        {
+          "source_id": "src_eb040064fce26bd3",
+          "text_sha256": "5c6169a7028cffa5b6eab6e23674bcd9dad3812b891dd6addf0ca2fb292134c4",
+          "quote": "Because these graphs are nonplanar, they correctly model the topology of interchanges, bridges, and tunnels. That is, edge crossings in a two-dimensional plane are not intersections in an OSMnx model unless they represent true junctions in the three-dimensional real world.",
+          "url": "https://osmnx.readthedocs.io/en/stable/getting-started.html",
+          "title": "Getting Started - OSMnx 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_eb040064fce26bd3",
+          "text_sha256": "5c6169a7028cffa5b6eab6e23674bcd9dad3812b891dd6addf0ca2fb292134c4",
+          "quote": "Graph simplification cleans up the graph\u2019s topology so that nodes represent intersections or dead-ends and edges represent street segments.",
+          "url": "https://osmnx.readthedocs.io/en/stable/getting-started.html",
+          "title": "Getting Started - OSMnx 2.1.1 documentation"
+        }
+      ],
+      "verification": "Test a small hand-constructed network containing a true junction, a grade-separated crossing, a divided carriageway, and a cul-de-sac; inspect the graph and compare flagged locations against authoritative evidence."
+    },
+    "validate_attributes_against_spec": {
+      "id": "validate_attributes_against_spec",
+      "decision_id": "attributes",
+      "trigger": "When assessing nulls, invalid codes, domain values, cross-field contradictions, or attribute quality.",
+      "action": "Profile each field and validate only against a supplied data dictionary, product specification, or explicitly agreed use-specific rule set. Separate missingness from invalid values; report counts and applicable denominators, retain unknown/other values as unresolved rather than automatically invalid.",
+      "limits": "Field names and allowed values vary across road products. Presence or frequency of a value is not proof of correctness; requirements and ground truth are necessary for accuracy claims.",
+      "evidence": [
+        {
+          "source_id": "src_7f2a8d79383e800f",
+          "text_sha256": "779c26cca31de6e5074f91bbc1000bd732b5b088908f9528e1fbee42da6cbfee",
+          "quote": "8.3.3\tLogical consistency",
+          "url": "https://cdn.standards.iteh.ai/samples/78900/96ad08103cea4bb7bf4cac7990c7dd38/ISO-19157-1-2023.pdf",
+          "title": "ISO 19157-1:2023 - ISO 19157-1:2023"
+        }
+      ],
+      "verification": "For each flagged attribute rule, show its source specification/version, a reproducible predicate, counts, denominator, and examples; manually or independently confirm a sample."
+    },
+    "reference_comparison_fit_for_purpose": {
+      "id": "reference_comparison_fit_for_purpose",
+      "decision_id": "reference",
+      "trigger": "When making claims about positional agreement, road completeness, or thematic correctness using another dataset.",
+      "action": "Before comparison, establish reference authority, capture date, spatial coverage, feature model, scale/accuracy, and independence; align CRS and area of interest; define matching units and tolerances; report positional and completeness results separately. If no adequate independent reference exists, limit output to internal consistency/plausibility and state that external accuracy is unmeasured.",
+      "limits": "Nearest-neighbor distance alone does not identify corresponding road segments; offset divided carriageways and different segmentation can inflate apparent disagreement. A reference can itself be wrong, stale, or conceptually different. Do not call agreement accuracy unless reference is fit for that claim.",
+      "evidence": [
+        {
+          "source_id": "src_7f2a8d79383e800f",
+          "text_sha256": "779c26cca31de6e5074f91bbc1000bd732b5b088908f9528e1fbee42da6cbfee",
+          "quote": "8.3.4\tPositional accuracy",
+          "url": "https://cdn.standards.iteh.ai/samples/78900/96ad08103cea4bb7bf4cac7990c7dd38/ISO-19157-1-2023.pdf",
+          "title": "ISO 19157-1:2023 - ISO 19157-1:2023"
+        }
+      ],
+      "verification": "Inspect a stratified sample of matches, omissions, and apparent positional outliers against independent authoritative imagery or field/control data; rerun metrics across a justified tolerance range and report sensitivity."
+    },
+    "report_method_and_limits": {
+      "id": "report_method_and_limits",
+      "decision_id": "report",
+      "trigger": "At the end of any assessment or when summarizing results for a data user.",
+      "action": "Organize findings by quality dimension and state scope, data versions/dates, software versions, CRS, assumptions, method/parameters/tolerance, counts with denominators, severity rationale, examples, and limitations. Separate observations, inferred likely causes, and recommended fixes; report measures individually rather than collapsing to a score unless aggregation is explicitly defined and justified.",
+      "limits": "ISO 19157-1:2023 offers a data-quality reporting framework, but this assessment does not assert formal conformance. Do not imply a precision or confidence level not measured by the method.",
+      "evidence": [
+        {
+          "source_id": "src_7f2a8d79383e800f",
+          "text_sha256": "779c26cca31de6e5074f91bbc1000bd732b5b088908f9528e1fbee42da6cbfee",
+          "quote": "8.5.3\tEvaluation method",
+          "url": "https://cdn.standards.iteh.ai/samples/78900/96ad08103cea4bb7bf4cac7990c7dd38/ISO-19157-1-2023.pdf",
+          "title": "ISO 19157-1:2023 - ISO 19157-1:2023"
+        }
+      ],
+      "verification": "A reviewer should be able to reproduce a sample of every reported metric from preserved inputs and parameters; confirm totals reconcile with denominators and all caveats are visible."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "empty_input",
+          "reference": "Self-authored invariant: an empty collection produces no flagged row positions.",
+          "origin": "builder_authored",
+          "expected": {
+            "null": [],
+            "parse_error": [],
+            "empty": [],
+            "wrong_type": [],
+            "zero_length": [],
+            "invalid_nonempty": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "null": [],
+            "parse_error": [],
+            "empty": [],
+            "wrong_type": [],
+            "zero_length": [],
+            "invalid_nonempty": []
+          }
+        },
+        {
+          "id": "mixed_geometry_edge_cases",
+          "reference": "Self-authored expected indices from supplied WKT: valid line at 0; missing at 1; empty line at 2; point at 3; collapsed invalid line at 4; self-crossing invalid polygon at 5; malformed WKT at 6. Issue categories may overlap.",
+          "origin": "builder_authored",
+          "expected": {
+            "null": [
+              1
+            ],
+            "parse_error": [
+              6
+            ],
+            "empty": [
+              2
+            ],
+            "wrong_type": [
+              3,
+              5
+            ],
+            "zero_length": [
+              4
+            ],
+            "invalid_nonempty": [
+              4,
+              5
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "null": [
+              1
+            ],
+            "parse_error": [
+              6
+            ],
+            "empty": [
+              2
+            ],
+            "wrong_type": [
+              3,
+              5
+            ],
+            "zero_length": [
+              4
+            ],
+            "invalid_nonempty": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "nonroad_expected_type_override",
+          "reference": "Self-authored counterexample: a point is not wrong type when the caller explicitly supplies Point as expected type.",
+          "origin": "builder_authored",
+          "expected": {
+            "null": [],
+            "parse_error": [],
+            "empty": [],
+            "wrong_type": [],
+            "zero_length": [],
+            "invalid_nonempty": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "null": [],
+            "parse_error": [],
+            "empty": [],
+            "wrong_type": [],
+            "zero_length": [],
+            "invalid_nonempty": []
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/road_qa.py": "a9d6b1770e8fd3a4ab97fe21d8b745ef916776c0a1a2d444529f3c25abd3eab6"
+      },
+      "suite_sha256": "50684850cee031e2cd75e0e2f6d2d9e18f808d37b1a88996ffabc9f0471a4230",
+      "draft_sha256": "cedd4576d934f8274b2cc64729fe95d255838d0a411cf1032b4cd7e522bb54c6",
+      "asset_hashes": {
+        "SKILL.md": "cedd4576d934f8274b2cc64729fe95d255838d0a411cf1032b4cd7e522bb54c6",
+        "road_qa.py": "a9d6b1770e8fd3a4ab97fe21d8b745ef916776c0a1a2d444529f3c25abd3eab6",
+        "road_qa_cases.json": "7332f442ac42269be8e737ff697d8960468f8b472e3e3c86530925806ef64325"
+      },
+      "goal_sha256": "c83c45578e24c03f399c0028b8c8ec5ba2fd8379ddff80d7c4ac0c9531ae9ddc",
+      "rule_sha256": "4884fa446ba3ff70633f01dd2a1abb6e05a4393c5039a2eafa384b7c8bbe61db"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

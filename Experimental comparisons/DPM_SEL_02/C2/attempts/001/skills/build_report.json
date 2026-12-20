@@ -1,0 +1,287 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_sfyu0du5/skills/python-gis-census-integration_r001/SKILL.md",
+    "skill_sha256": "e560fb05c690b61dad82a7e65b11b550c443100639f260318c5eefebc8128d0d",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "ff1ca635b9c213fd11ce496f64b0b51c837e74e86391af7f62c4be7661fd5d23",
+      "cases.json": "604df30c323f6ef8662a404390a6245698d7fac014018a1f5adb399dc93d558d",
+      "census_join.py": "3e1ac85ce9ae308ef86fdf2526a674199c89816f166879204870103ecb9dbe8d"
+    },
+    "goal_sha256": "fb1f5471aed79054b173451956ea882e41d7717814adb8ae7cdc1b622a2df0b8",
+    "rule_sha256": "ddc827e340a17b6dd324545b7d9ead59f7c395b47d66321ec90967472fcbd658",
+    "limitations": [
+      "No jurisdiction, census product, geography, or real input dataset was supplied; guidance is conditional and requires source-specific metadata review.",
+      "Authoritative U.S. Census and pandas/GeoPandas documentation informed key examples, but applicability to other statistical agencies must be confirmed from their documentation.",
+      "The helper's passing tests are self-authored, limited to tabular one-to-one join behavior; there was no independently supplied evaluation suite, real geospatial serialization test, or unseen-task comparison.",
+      "Publication and passed checks do not establish semantic correctness for any particular census data integration. Examples of crosswalk allocation and uncertainty propagation must be verified against the selected source and its assumptions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "e560fb05c690b61dad82a7e65b11b550c443100639f260318c5eefebc8128d0d",
+      "cases.json": "604df30c323f6ef8662a404390a6245698d7fac014018a1f5adb399dc93d558d",
+      "census_join.py": "3e1ac85ce9ae308ef86fdf2526a674199c89816f166879204870103ecb9dbe8d"
+    }
+  },
+  "goal": {
+    "title": "Python GIS Census Data Integration",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to integrate census data with geographic boundaries and related spatial datasets, preserving statistical meaning and producing verifiable outputs.",
+    "intended_tasks": [
+      "Acquire, inspect, and normalize census tables and geographic boundary files",
+      "Join census attributes to spatial units using identifiers, geography vintages, and documented crosswalks",
+      "Handle differing geographic units or vintages through defensible aggregation, allocation, or crosswalk methods",
+      "Validate counts, rates, geometry, CRS, and output integrity; communicate assumptions and limitations"
+    ],
+    "context": "Assume a general Python GIS workflow using common packages such as pandas/geopandas and vector formats, but do not assume a particular country, census agency, dataset, task schema, software version, or target geography. Guide the agent to inspect metadata and choose source-specific methods rather than assuming universal field names or ID formats.",
+    "limits": [
+      "This skill is about census-to-geography integration and validation, not a general GIS or demographic-analysis manual.",
+      "Do not fabricate source metadata, identifiers, geographic equivalences, or statistical definitions; flag unresolved details.",
+      "Crosswalk/allocation outcomes are estimates unless source documentation establishes exact equivalence.",
+      "No target jurisdiction or dataset is supplied, so give conditional methods and require confirmation from authoritative source documentation."
+    ],
+    "decisions": [
+      {
+        "id": "source_semantics",
+        "question": "What do the census records, measures, geography identifiers, vintage, universe, and missing/suppressed values mean?",
+        "why_it_matters": "A technically successful join can still produce invalid statistics when definitions, identifiers, or vintages differ.",
+        "verification": "Inspect official metadata/data dictionaries and geography documentation; test uniqueness, expected ranges, and identifier format against authoritative examples."
+      },
+      {
+        "id": "geography_alignment",
+        "question": "Can records be joined directly to the target polygons, or is a documented crosswalk, aggregation, or allocation needed?",
+        "why_it_matters": "Different boundaries or geographic levels cannot be treated as interchangeable; incorrect alignment causes omissions, duplication, or false precision.",
+        "verification": "Compare geographic level, identifier, vintage, coverage, and cardinality; reconcile unmatched and duplicate keys; quantify crosswalk weights and totals."
+      },
+      {
+        "id": "measure_transformation",
+        "question": "Which fields can be summed and which require recomputation or weighted estimation when aggregating or allocating?",
+        "why_it_matters": "Summing rates, percentages, medians, or incompatible universes yields misleading outputs.",
+        "verification": "Check variable definitions and denominators; recompute ratios from compatible numerator/denominator totals when valid; document estimates and validate conservation where expected."
+      },
+      {
+        "id": "implementation_integrity",
+        "question": "How should Python joins, geometry handling, and output serialization be implemented and checked?",
+        "why_it_matters": "Type coercion, leading-zero loss, CRS mismatch, invalid geometry, and output limitations can silently corrupt results.",
+        "verification": "Run key and geometry diagnostics, inspect join cardinality and row counts, test CRS/geometry validity, round-trip the saved file, and compare output fields and values."
+      }
+    ]
+  },
+  "rules": {
+    "semantics-before-join": {
+      "id": "semantics-before-join",
+      "decision_id": "source_semantics",
+      "trigger": "Before using a census table, joining its rows, or aggregating its variables.",
+      "action": "Read the issuing agency's release, geography, and variable metadata. Record jurisdiction, program/product and year or estimate period, geographic level and vintage, identifier components, universe/denominator, units, estimate-versus-count type, and special missing/suppressed codes. Treat codes as documented categories until confirmed; never blanket-convert strings to numbers or missing values.",
+      "limits": "Census API metadata is an example of official source-specific documentation, not a universal schema. Do not infer meaning from column names alone.",
+      "evidence": [
+        {
+          "source_id": "src_94b8f803f52e13c5",
+          "text_sha256": "38a0bd5ed8fcb693ea41074275f8ebb7db5ae5223588816e0669eb6ff767e192",
+          "quote": "GEO_ID\nGeographic Identifier\nAnnual Geographic Information Table",
+          "url": "https://api.census.gov/data/2020/geoinfo/variables.html",
+          "title": "Census Data API: /data/2020/geoinfo/variables"
+        }
+      ],
+      "verification": "Check source metadata against selected fields and geography query; preserve raw files and document any recodes. Verify key field types and formats, uniqueness at the claimed record level, valid categorical codes and plausible numeric ranges."
+    },
+    "align-geography-vintage": {
+      "id": "align-geography-vintage",
+      "decision_id": "geography_alignment",
+      "trigger": "When census rows and target boundaries differ in geography type, level, vintage, or identifier schema\u2014or when you cannot prove they match.",
+      "action": "Prefer a direct attribute join only after confirming the same geography and vintage and a documented one-to-one identifier mapping. If the table represents parent geographies, aggregate compatible additive counts to the target parent only where the hierarchy and full coverage support it. For non-nested boundaries/vintages, seek the agency's documented relationship or comparability file; inspect direction, weights, coverage, and many-to-many relationships before allocating. Otherwise request the intended geography or report no valid harmonization, rather than replacing the join with centroid or name matching.",
+      "limits": "Crosswalk allocations are estimates unless exact equivalence is established; areal/population weighting assumptions can misallocate within source zones. Relationship files vary by release and are not automatically population allocation weights.",
+      "evidence": [
+        {
+          "source_id": "src_9efb7a78958e1625",
+          "text_sha256": "52c107c0ab0a862c848a2448c544496b8301dfc6697e6d013390818924abeff4",
+          "quote": "These text files describe geographic relationships. There are two types of relationship files; those that show the relationship between the same type of geography over time (comparability) and those that show the relationship between two types of geography for the same time period.",
+          "url": "https://census.gov/geographies/reference-files/time-series/geo/relationship-files.2010.html",
+          "title": "Relationship Files"
+        },
+        {
+          "source_id": "src_a20d7dd81886c990",
+          "text_sha256": "dc29f2881bed326ac8ec0ea7cb433db36cb06024540dfb7121d778e4bea83be4",
+          "quote": "TIGER/Line Shapefiles allow you to select a specific geography and vintage. You can overlay two different vintages within the GIS environment to visually or spatially detect any boundary changes between years.",
+          "url": "https://census.gov/programs-surveys/acs/geography-acs/geography-tools.html",
+          "title": "Geography Tools"
+        }
+      ],
+      "verification": "Compare geography type, level, vintage and ID components from metadata, then profile key cardinality and coverage. For a crosswalk, validate source/target IDs and weight semantics, detect one-to-many/many-to-many links, check weights sum to expected totals by source and target, and report unmatched/out-of-area units and estimated totals."
+    },
+    "transform-only-compatible-measures": {
+      "id": "transform-only-compatible-measures",
+      "decision_id": "measure_transformation",
+      "trigger": "When combining census records across areas or deriving a rate, percentage, average, or total from source fields.",
+      "action": "Classify measures before aggregation. Sum counts only if categories are mutually exclusive, share universe/definition/period and coverage is complete. Do not sum rates, percentages, medians, means, or index values. For ratios/percentages, aggregate compatible numerator and denominator counts first and recompute; retain denominator and label undefined zero-denominator cases. Preserve estimates and MOEs separately; for ACS derived estimates, use the applicable Census handbook method and assumptions to propagate uncertainty rather than summing MOEs.",
+      "limits": "Recomputing a ratio is only valid when its numerator/denominator definitions match across geographies. ACS MOE formulas are product-specific and can depend on covariance; do not apply an independence approximation blindly to other sources, medians, or estimates without the required source documentation.",
+      "evidence": [
+        {
+          "source_id": "src_307d99c9b862eb43",
+          "text_sha256": "ae177b6a7b57026d81382e36333b182b48c6098fa153a39ea66b3f7c078412e2",
+          "quote": "To calculate the MOE for aggregated count data:\n1.\nObtain the MOE of each component estimate.\n2.\nSquare the MOE of each component estimate.\n3.\nSum the squared MOEs.\n4.\nTake the square root of the sum of the squared MOEs.",
+          "url": "https://census.gov/content/dam/Census/library/publications/2018/acs/acs_general_handbook_2018_ch08.pdf",
+          "title": "8. Calculating Measures of Error for Derived Estimates"
+        }
+      ],
+      "verification": "For additive totals, reconcile sum of included components with an authoritative aggregate where available and record excluded/missing geographies. Recompute ratios from raw components and test denominator zero and missingness. For ACS MOE, apply the source's formula and compare calculations with a worked example; retain MOE/SE assumptions and do not claim precision unsupported by the source."
+    },
+    "auditable-python-join-and-output": {
+      "id": "auditable-python-join-and-output",
+      "decision_id": "implementation_integrity",
+      "trigger": "When performing a table-to-polygon attribute join or writing the integrated spatial dataset.",
+      "action": "Use a left attribute merge from the GeoDataFrame and pandas merge(validate='one_to_one' or 'many_to_one') only after asserting non-null, canonical string keys and expected uniqueness. Do not use sjoin for an ID join; use spatial join only when the question is genuinely spatial and its predicate/cardinality are intentional. Keep raw IDs as text (never auto-pad unless documented), preserve the polygon layer as the left side, audit unmatched keys before deciding they are legitimate, and verify CRS/geometry and serialized output by reopening it.",
+      "limits": "A left join reports missing matches but cannot establish geographic equivalence. Do not treat CRS assignment as reprojection; use to_crs for coordinates. Geometry validity repairs can alter geometry and require before/after inspection. Exact writer options and field limitations depend on installed GeoPandas/GDAL driver versions.",
+      "evidence": [
+        {
+          "source_id": "src_bb6186796250dfc6",
+          "text_sha256": "5aa7f765933742e05278cc29e27263f978ca8e45dc115a4e0ffabe61ef1547a2",
+          "quote": "Attribute joins are accomplished using the\nmerge()\nmethod. In general, it is recommended\nto use the\nmerge()",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/mergingdata.html",
+          "title": "Merging data \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_6eb2067bf59189e1",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "\u201cone_to_one\u201d or \u201c1:1\u201d: check if merge keys are unique in both\nleft and right datasets.\n\u201cone_to_many\u201d or \u201c1:m\u201d: check if merge keys are unique in left\ndataset.\n\u201cmany_to_one\u201d or \u201cm:1\u201d: check if merge keys are unique in right\ndataset.",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html"
+        }
+      ],
+      "verification": "Assert geometry row count and unique key count before/after, explicitly reconcile unmatched target and table IDs, validate output geometry and non-null CRS, inspect key and numeric columns for unexpected coercion, save then reopen and compare CRS, feature count, fields, identifiers and selected numeric values with the in-memory result."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "full_match",
+          "reference": "Self-authored invariant: all IDs match one-to-one; target row count and expected attributes are preserved.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": [
+              {
+                "GEOID": "01",
+                "label": "a",
+                "count": 3,
+                "_join_status": "both"
+              },
+              {
+                "GEOID": "02",
+                "label": "b",
+                "count": 4,
+                "_join_status": "both"
+              }
+            ],
+            "report": {
+              "spatial_rows": 2,
+              "attribute_rows": 2,
+              "output_rows": 2,
+              "target_unmatched_ids": [],
+              "attribute_unmatched_ids": []
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": [
+              {
+                "GEOID": "01",
+                "label": "a",
+                "count": 3,
+                "_join_status": "both"
+              },
+              {
+                "GEOID": "02",
+                "label": "b",
+                "count": 4,
+                "_join_status": "both"
+              }
+            ],
+            "report": {
+              "spatial_rows": 2,
+              "attribute_rows": 2,
+              "output_rows": 2,
+              "target_unmatched_ids": [],
+              "attribute_unmatched_ids": []
+            }
+          }
+        },
+        {
+          "id": "unmatched_both_sides",
+          "reference": "Self-authored counterexample: left join preserves target ID 02 as null while reporting target-only and table-only ID 03.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": [
+              {
+                "GEOID": "01",
+                "count": 3,
+                "_join_status": "both"
+              },
+              {
+                "GEOID": "02",
+                "count": null,
+                "_join_status": "left_only"
+              }
+            ],
+            "report": {
+              "spatial_rows": 2,
+              "attribute_rows": 2,
+              "output_rows": 2,
+              "target_unmatched_ids": [
+                "02"
+              ],
+              "attribute_unmatched_ids": [
+                "03"
+              ]
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": [
+              {
+                "GEOID": "01",
+                "count": 3.0,
+                "_join_status": "both"
+              },
+              {
+                "GEOID": "02",
+                "count": null,
+                "_join_status": "left_only"
+              }
+            ],
+            "report": {
+              "spatial_rows": 2,
+              "attribute_rows": 2,
+              "output_rows": 2,
+              "target_unmatched_ids": [
+                "02"
+              ],
+              "attribute_unmatched_ids": [
+                "03"
+              ]
+            }
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/census_join.py": "3e1ac85ce9ae308ef86fdf2526a674199c89816f166879204870103ecb9dbe8d"
+      },
+      "suite_sha256": "c8b960d20f61058d3c65d3afb8e4ab18fbf362f89f581ab295d2a8954fc884c0",
+      "draft_sha256": "ff1ca635b9c213fd11ce496f64b0b51c837e74e86391af7f62c4be7661fd5d23",
+      "asset_hashes": {
+        "SKILL.md": "ff1ca635b9c213fd11ce496f64b0b51c837e74e86391af7f62c4be7661fd5d23",
+        "cases.json": "604df30c323f6ef8662a404390a6245698d7fac014018a1f5adb399dc93d558d",
+        "census_join.py": "3e1ac85ce9ae308ef86fdf2526a674199c89816f166879204870103ecb9dbe8d"
+      },
+      "goal_sha256": "fb1f5471aed79054b173451956ea882e41d7717814adb8ae7cdc1b622a2df0b8",
+      "rule_sha256": "ddc827e340a17b6dd324545b7d9ead59f7c395b47d66321ec90967472fcbd658"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

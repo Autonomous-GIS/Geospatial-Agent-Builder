@@ -1,0 +1,4 @@
+import pandas as pd, os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'acs_pa.csv'); a=pd.read_csv(p,dtype={'GEOID':str}); a['county']=a.county.astype(str).str.zfill(3); x=a[(a.state.astype(str).str.zfill(2)=='42')&(a.county=='027')].copy(); x['rate']=100*x.below_poverty_est/x.poverty_universe_est
+print(x[x.rate.isna() | (x.rate>40)][['NAME','GEOID','total_population_est','poverty_universe_est','below_poverty_est','rate']].to_string(index=False));
+print('zero/invalid',x[(x.poverty_universe_est<=0)|x.below_poverty_est.isna()][['NAME','GEOID','poverty_universe_est','below_poverty_est']].to_string(index=False)); print(x.sort_values('rate').tail(10)[['NAME','GEOID','poverty_universe_est','below_poverty_est','rate']].to_string(index=False))

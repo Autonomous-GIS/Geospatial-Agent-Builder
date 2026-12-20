@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+c=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'counties.geojson'));c=c[c.STATEFP=='42']; print(c.CENSUSAREA.sum(), 'sqmi', c.CENSUSAREA.sum()*2.58999); print(c.geometry.area.sum());

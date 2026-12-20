@@ -1,0 +1,3 @@
+import os,pandas as pd,geopandas as gpd
+base=os.environ['AGENT_DATA_DIR']; acs=pd.read_csv(os.path.join(base,'acs_fl.csv'),dtype={'GEOID':str,'state':str,'county':str,'tract':str}); print(acs.shape,acs.dtypes.to_dict()); print(acs[acs.county.astype(str).str.zfill(3)=='086'].shape); print(acs[acs.county.astype(str).str.zfill(3)=='086'].head(3).to_string(index=False)); print('missing/inconsistent',acs.GEOID.isna().sum(),acs.duplicated('GEOID').sum())
+g=gpd.read_file(os.path.join(base,'tracts_fl.gpkg')); print(g.shape,g.GEOID.dtype); print(g[g.COUNTYFP=='086'].shape); print(g[g.COUNTYFP=='086'].head(1)[['GEOID','NAME','geometry']].to_string(index=False))

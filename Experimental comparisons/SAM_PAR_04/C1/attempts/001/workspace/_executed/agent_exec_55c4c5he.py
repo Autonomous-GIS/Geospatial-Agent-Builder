@@ -1,0 +1,3 @@
+import os, geopandas as gpd, pandas as pd
+r=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/roads_pa.gpkg',where="county_geoid = '42027'")
+r['wkb']=r.geometry.to_wkb(); d=r[r.wkb.duplicated(False)].sort_values('wkb'); print(d[['LINEARID','FULLNAME','RTTYP','MTFCC','wkb']].head(15).drop(columns='wkb').to_string(index=False)); print('duplicate groups',d.groupby('wkb').size().value_counts().to_dict()); print('diff attrs per duplicate',d.groupby('wkb').agg(n=('LINEARID','size'),names=('FULLNAME','nunique'),types=('MTFCC','nunique'),rt=('RTTYP','nunique')).head(10).to_string())

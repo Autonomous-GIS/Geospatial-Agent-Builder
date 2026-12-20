@@ -1,0 +1,308 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_ag9u0p7s/skills/python-gis-air-quality-trends_r001/SKILL.md",
+    "skill_sha256": "0605b0f3c2f76a4ec48defe312b379a49260a8d6e0c5c6777a382c542b213bd0",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "a6e681a997118ea1d0d8863d3bb0b4c1f46c30bccb6f11ab8a547ee1c31ec6c1",
+      "cases.json": "aec3b3761cc2c81f025f5f368730f2cf34595620156362987d55e80ac692a0d1",
+      "trend_utils.py": "cd473199cce7e83593780a66a666d2623d63224e95465f85bd3b47979db872de"
+    },
+    "goal_sha256": "72369335f3d4c814118273becab9c6880d6876ba40248c6a49fd68a0ab08a150",
+    "rule_sha256": "78b1872a6a189e8c0800079a454b82e1279c4eca6388565fe472c7d8a041cf33",
+    "limitations": [
+      "General-purpose rather than pollutant- or jurisdiction-specific; regulatory metric definitions and completeness rules must be supplied from current governing guidance.",
+      "The included Theil\u2013Sen helper estimates only a median pairwise slope; it does not compute inference, confidence intervals, seasonal adjustment, serial-correlation correction, or spatial models.",
+      "The executable checks are self-authored arithmetic and edge-case checks only. No independently supplied suite, external expert review, or unseen-task evaluation was available.",
+      "Some cited GIS API references are latest/development or mirror docs; verify installed-version API behavior before production use."
+    ],
+    "export_hashes": {
+      "SKILL.md": "0605b0f3c2f76a4ec48defe312b379a49260a8d6e0c5c6777a382c542b213bd0",
+      "cases.json": "aec3b3761cc2c81f025f5f368730f2cf34595620156362987d55e80ac692a0d1",
+      "trend_utils.py": "cd473199cce7e83593780a66a666d2623d63224e95465f85bd3b47979db872de"
+    }
+  },
+  "goal": {
+    "title": "Python GIS air-quality trend analysis",
+    "purpose": "Equip a Python-based GIS agent to produce defensible spatial and temporal analyses of air-quality trends, including data preparation, trend estimation, significance and uncertainty, spatial interpretation, and reproducible validation.",
+    "intended_tasks": [
+      "Assess and prepare air-quality monitoring or gridded data for temporal trend analysis in a GIS workflow.",
+      "Choose and implement suitable temporal trend estimators and tests for station or spatially aggregated series.",
+      "Summarize and map trends while accounting for data quality, seasonality, dependence, spatial comparability, and multiple testing where relevant.",
+      "Explain assumptions, limitations, outputs, and validation checks in reproducible Python workflows."
+    ],
+    "context": "The request specifies a reusable capability, but no pollutant, jurisdiction, data source, spatial resolution, time interval, or inferential objective. Assume general-purpose Python GIS practice, spanning station and gridded observations, and require the future agent to select methods based on data design rather than presume a particular standard. Give priority to well-supported methods, software semantics, and explicit verification; do not provide regulatory compliance determinations unless applicable standards and records are separately identified.",
+    "limits": [
+      "Not a pollutant-specific regulatory or health-impact assessment; standards and interpretation are jurisdiction- and pollutant-specific.",
+      "No invented input schema, universal completeness threshold, fixed trend period, or one-size-fits-all significance correction.",
+      "A trend map cannot establish causal attribution; spatial interpolation, exposure inference, and representativeness require separate justification.",
+      "Describe missing metadata and uncertainty; use conditional descriptive analysis where justified, but do not assert unsupported inferential conclusions."
+    ],
+    "decisions": [
+      {
+        "id": "design",
+        "question": "What data, temporal aggregation, spatial unit, and estimand are appropriate for the trend question, and are records comparable over time?",
+        "why_it_matters": "Trend magnitude and interpretation can be artifacts of changing monitors, coverage, units, aggregation, or spatial support rather than atmospheric change.",
+        "verification": "Audit units, pollutant definitions, timestamps/time zones, station and instrument histories, geospatial reference, missingness, sampling coverage, and aggregation; document the estimand and compare coverage/support over time."
+      },
+      {
+        "id": "method",
+        "question": "Which temporal trend estimator and inferential procedure fit the series' seasonality, sampling, distribution, serial dependence, and objective?",
+        "why_it_matters": "Naive regression or rank tests can misstate slopes and uncertainty when observations are seasonal, autocorrelated, irregular, censored, or sparse.",
+        "verification": "Inspect time-series coverage and residuals/dependence; state estimator, interval and test assumptions; compare reasonable alternative specifications or resampling where warranted; verify units and interval interpretation."
+      },
+      {
+        "id": "spatial",
+        "question": "How should station-level or gridded trends be aggregated, compared, and mapped without implying unsupported spatial precision?",
+        "why_it_matters": "Unequal monitoring and spatial dependence can create misleading region summaries, interpolated surfaces, or maps of nominal significance.",
+        "verification": "Check coordinate reference and raster alignment, spatial support and station density; distinguish observation locations from modelled surfaces; document aggregation/weights and handle multiplicity or spatial dependence when making field-wide claims."
+      },
+      {
+        "id": "implementation",
+        "question": "How should the workflow be implemented reproducibly in Python GIS libraries and checked for analytical and geospatial correctness?",
+        "why_it_matters": "Datetime, CRS, resampling, joins, raster nodata, library defaults, and unit mistakes can silently alter results.",
+        "verification": "Use small explicit transformations, retain provenance and intermediate summaries; test known synthetic cases, invariants, edge conditions, CRS/alignment and output metadata; independently sanity-check signs, units, magnitudes and selected results."
+      }
+    ]
+  },
+  "rules": {
+    "theil-mk": {
+      "id": "theil-mk",
+      "decision_id": "method",
+      "trigger": "For one reasonably comparable series and a monotonic-trend question, consider rank-based Mann\u2013Kendall inference with Theil\u2013Sen slope. If seasonal patterns or serial dependence are present, use a method that addresses them; ordinary MK is not universally valid.",
+      "action": "Report slope per stated time unit, uncertainty, direction, test and assumptions; separate effect magnitude from evidence against a null.",
+      "limits": "The EPA example is dated and indicator-specific. MK assumptions remain important, and package variants need to be matched to the sampling design and validated.",
+      "evidence": [
+        {
+          "source_id": "src_258a262a527dcc8a",
+          "text_sha256": "4105c576befa03af8adfb0d6f019b0a13c8634c4baff9fce5f252690fafccf27",
+          "quote": "All possible pairs of data points",
+          "url": "https://19january2021snapshot.epa.gov/sites/static/files/2015-05/documents/appd.pdf",
+          "title": "APPd.QXD"
+        },
+        {
+          "source_id": "src_e66be3713418e908",
+          "text_sha256": "ed756193eec26d3a26080aed4bc4d2a462066f5818b6ffe734b46929b1f919dd",
+          "quote": "serial correlation or seasonality effects",
+          "url": "https://doi.org/10.21105/joss.01556",
+          "title": "pyMannKendall: a python package for non parametric Mann Kendall family of trend tests."
+        }
+      ],
+      "verification": "Check pairwise median slope on a small known series, state ties/missing-data/time-unit handling, inspect seasonality and dependence, and compare an appropriate alternative where needed."
+    },
+    "estimand": {
+      "id": "estimand",
+      "decision_id": "design",
+      "trigger": "Before calculating any trend, the research question or output must specify what summary is being trended, for which spatial population, and over what time basis; use annual indicator methods only when the target is genuinely annual summary statistics.",
+      "action": "Document pollutant/metric, units, temporal aggregation, study period, station/grid/area population, coverage and comparability; choose aggregation only after defining the estimand.",
+      "limits": "Do not impose a universal completeness rule or assume a station network is stable. Regulatory metrics and eligibility criteria must come from current jurisdiction-specific specifications.",
+      "evidence": [
+        {
+          "source_id": "src_4c0e4a4396f18ec0",
+          "text_sha256": "7e1c032bd00aa667eeebce2b49cb77cb773113034ab54b5da453324295ea6930",
+          "quote": "The detailed methods used depend upon the question of interest and the nature of the available databases.",
+          "url": "https://epa.gov/system/files/documents/2022-10/statcomparisonsairindicators-110510.pdf",
+          "title": "Memorandum Re: Statistical methods for testing for trends and year-to-year changes in air quality measures"
+        },
+        {
+          "source_id": "src_4c0e4a4396f18ec0",
+          "text_sha256": "7e1c032bd00aa667eeebce2b49cb77cb773113034ab54b5da453324295ea6930",
+          "quote": "annual summary statistics",
+          "url": "https://epa.gov/system/files/documents/2022-10/statcomparisonsairindicators-110510.pdf",
+          "title": "Memorandum Re: Statistical methods for testing for trends and year-to-year changes in air quality measures"
+        }
+      ],
+      "verification": "Review metadata and raw-to-summary audit tables for unit changes, timestamps, coverage by year/station, site histories and spatial support. Ensure the chosen aggregation corresponds to the stated question."
+    },
+    "spatial-support": {
+      "id": "spatial-support",
+      "decision_id": "spatial",
+      "trigger": "When combining vector layers or raster dates, assess CRS, coordinate units, grid transform/shape, nodata and spatial support before overlay, extraction, aggregation or pixelwise trend.",
+      "action": "Transform vector coordinates with a deliberate target CRS; align rasters to a documented common grid with explicit nodata and resampling suited to the variable, retaining provenance. Map station estimates as station estimates; interpolate only under a separately justified spatial model.",
+      "limits": "Reprojection does not make observations comparable; interpolated surfaces are model outputs with uncertainty, not observed values. Nearest/bilinear choice depends on data semantics; avoid resampling categorical values as continuous or vice versa.",
+      "evidence": [
+        {
+          "source_id": "src_592e7d8357dfdf2a",
+          "text_sha256": "d9f556acf671a036d4f2b54fe4203cdbef18f19b7b3231b5816827f7d7a0324d",
+          "quote": ">>> gdf = gdf . to_crs ( 3857 )",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoDataFrame.to_crs.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        },
+        {
+          "source_id": "src_705efc46721eaa66",
+          "text_sha256": "9d4e79622ff58cc04cc511fd69c4f45cf33209b95b9e04a7434ec4501ca2aab3",
+          "quote": "Source and destination coordinate reference systems",
+          "url": "https://rasterio-spestana.readthedocs.io/en/stable/api/rasterio.warp.html",
+          "title": "rasterio documentation"
+        }
+      ],
+      "verification": "Check CRS labels and expected coordinate magnitudes, raster CRS/transform/shape and nodata masks, and a few known vector locations or raster cells after transformation; verify mapped features spatially align with basemap/boundaries."
+    },
+    "implementation-validation": {
+      "id": "implementation-validation",
+      "decision_id": "implementation",
+      "trigger": "When preprocessing time series or combining geospatial inputs, make aggregation, CRS/grid and nodata decisions explicit rather than relying on defaults; check installed-version semantics before invoking APIs.",
+      "action": "Keep transformations auditable; test known synthetic trends and manual aggregates; verify coordinate transformations, raster alignment/nodata, units and metadata, and reopen outputs.",
+      "limits": "Acquired GIS docs include a latest/dev GeoPandas version and Rasterio mirror, so confirm exact behavior against installed official versions. No helper code in this package performs complete trend estimation automatically.",
+      "evidence": [
+        {
+          "source_id": "src_e66be3713418e908",
+          "text_sha256": "ed756193eec26d3a26080aed4bc4d2a462066f5818b6ffe734b46929b1f919dd",
+          "quote": "uses a vectorization approach",
+          "url": "https://doi.org/10.21105/joss.01556",
+          "title": "pyMannKendall: a python package for non parametric Mann Kendall family of trend tests."
+        },
+        {
+          "source_id": "src_592e7d8357dfdf2a",
+          "text_sha256": "d9f556acf671a036d4f2b54fe4203cdbef18f19b7b3231b5816827f7d7a0324d",
+          "quote": ">>> gdf = gdf . to_crs ( 3857 )",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoDataFrame.to_crs.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        }
+      ],
+      "verification": "Use synthetic known-slope, flat/tied, missing-period and seasonal cases; manually check selected aggregate bins and units; inspect software versions, CRS, grid transform/nodata, overlays and reopened outputs."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "linear",
+          "reference": "Self-authored arithmetic: all pairwise slopes equal 2.",
+          "origin": "builder_authored",
+          "expected": {
+            "slope": 2.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "slope": 2.0
+          }
+        },
+        {
+          "id": "outlier-resistant",
+          "reference": "Self-authored arithmetic: 10 pairwise slopes sorted as [-98,-48.5,-32,1,1,1,1,1,1,100], median is (1+1)/2 = 1.",
+          "origin": "builder_authored",
+          "expected": {
+            "slope": 1.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "slope": 1.0
+          }
+        },
+        {
+          "id": "skip-nan",
+          "reference": "Self-authored finite pair check leaves endpoints (0,0) and (2,4), slope 2.",
+          "origin": "builder_authored",
+          "expected": {
+            "slope": 2.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "slope": 2.0
+          }
+        },
+        {
+          "id": "negative",
+          "reference": "Self-authored arithmetic: pair slopes -2, -2, -2 per year.",
+          "origin": "builder_authored",
+          "expected": {
+            "slope": -2.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "slope": -2.0
+          }
+        },
+        {
+          "id": "mismatch",
+          "reference": "Self-authored input validation; unequal vector lengths are invalid.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "x and y must have equal length"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "x and y must have equal length"
+          }
+        },
+        {
+          "id": "duplicate-x",
+          "reference": "Self-authored design rule: duplicate time coordinates make slope denominator zero and are rejected.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "x values must be unique among finite observations"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "x values must be unique among finite observations"
+          }
+        },
+        {
+          "id": "single-observation",
+          "reference": "Self-authored mathematical boundary: a slope requires two observations.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "at least two finite observations required"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "at least two finite observations required"
+          }
+        },
+        {
+          "id": "all-missing",
+          "reference": "Self-authored boundary: no pair of finite observations exists.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "at least two finite observations required"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "at least two finite observations required"
+          }
+        },
+        {
+          "id": "malformed-value",
+          "reference": "Self-authored validation: malformed text is not treated as missing data.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "observations must be numeric or missing"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "observations must be numeric or missing"
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/trend_utils.py": "cd473199cce7e83593780a66a666d2623d63224e95465f85bd3b47979db872de"
+      },
+      "suite_sha256": "acfb3858a4cfca8f3d7039353f51d28f588ac4245f28c1a1b34548074ffdbc8e",
+      "draft_sha256": "a6e681a997118ea1d0d8863d3bb0b4c1f46c30bccb6f11ab8a547ee1c31ec6c1",
+      "asset_hashes": {
+        "SKILL.md": "a6e681a997118ea1d0d8863d3bb0b4c1f46c30bccb6f11ab8a547ee1c31ec6c1",
+        "cases.json": "aec3b3761cc2c81f025f5f368730f2cf34595620156362987d55e80ac692a0d1",
+        "trend_utils.py": "cd473199cce7e83593780a66a666d2623d63224e95465f85bd3b47979db872de"
+      },
+      "goal_sha256": "72369335f3d4c814118273becab9c6880d6876ba40248c6a49fd68a0ab08a150",
+      "rule_sha256": "78b1872a6a189e8c0800079a454b82e1279c4eca6388565fe472c7d8a041cf33"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

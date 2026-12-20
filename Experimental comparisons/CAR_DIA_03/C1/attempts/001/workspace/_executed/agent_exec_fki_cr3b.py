@@ -1,0 +1,2 @@
+import pandas as pd,os
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'map_data.csv'); d=pd.read_csv(p); print(d[d.location_group_size>1][['hospital_id','latitude','longitude','location_group_id','location_group_size']].to_string(index=False))

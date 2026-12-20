@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv')); a=x.loc[x.mapped_intersects,'in_county_clipped_length_km']; print(a.describe(percentiles=[0,.0001,.001,.01]).to_string()); print('tiny',a.nsmallest(5).to_list());

@@ -1,0 +1,2 @@
+import geopandas as gpd,pandas as pd,os
+p=os.environ['AGENT_DATA_DIR']; ac=pd.read_csv(p+'/acs_pa.csv',dtype={'GEOID':str}); print('county rows',len(ac[ac.county==27]),'dups',ac[ac.county==27].GEOID.duplicated().sum()); g=gpd.read_file(p+'/tracts_pa.gpkg'); co=g[(g.STATEFP=='42')&(g.COUNTYFP=='027')];print('geom',len(co),co.GEOID.dtype,co.GEOID.head().tolist()); print('join missing',set(co.GEOID)-set(ac[ac.county==27].GEOID)); print('acs missing',set(ac[ac.county==27].GEOID)-set(co.GEOID))

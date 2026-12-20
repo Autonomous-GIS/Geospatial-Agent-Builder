@@ -1,0 +1,220 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_zwb5zrg0/skills/python-gis-tiled-vector-processing_r001/SKILL.md",
+    "skill_sha256": "1532ab5e367bbcca9d57b0b3c2deb7a0bcec0cb041b4388f27890f106734d858",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "11d7e8d199c26bc8d692abd7dbeda0d7f97f5de4d95d479a96c92c9611b030f7"
+    },
+    "goal_sha256": "103bfebbb31242bc75dcd98435abfd9f692e3ad5f6d8fc5d642deca220c4f4f8",
+    "rule_sha256": "47ed8955de5fb650a0b7848801a42b29082275761c2f645ce6b9ce49561c3e82",
+    "limitations": [
+      "Provisional release only: no executable correctness checks were run. The independently supplied check suite was unavailable, and no self-authored executable cases were created because the skill contains guidance and illustrative patterns rather than a helper function.",
+      "No external review or unseen-task evaluation was available; source acceptance and structural checks do not establish semantic correctness or superiority to a baseline agent.",
+      "Code snippets are implementation patterns, not a complete tested pipeline. GeoPandas, Shapely, GEOS, GDAL/OGR and driver APIs vary by version; verify local signatures, predicate support, CRS behavior, and I/O semantics.",
+      "No concrete dataset, operation, CRS, tile scheme, benchmark, database or output driver was provided, so no workload-specific performance or spatial-equivalence claim is made."
+    ],
+    "export_hashes": {
+      "SKILL.md": "1532ab5e367bbcca9d57b0b3c2deb7a0bcec0cb041b4388f27890f106734d858"
+    }
+  },
+  "goal": {
+    "title": "Python GIS tiled vector processing",
+    "purpose": "Equip a Python-based GIS agent to design, implement, and validate tiled vector-processing workflows that scale beyond a single in-memory operation without changing spatial meaning unintentionally.",
+    "intended_tasks": [
+      "Choose a tile scheme and coordinate reference system for vector workloads",
+      "Partition, process, and recombine vector data using Python GIS libraries",
+      "Handle clipping, boundary features, halos, attributes, and geometry validity",
+      "Validate tiled outputs against source data and expected spatial invariants",
+      "Diagnose performance and correctness failures in tiled workflows"
+    ],
+    "context": "The request is broad and no particular dataset, operation, CRS, storage stack, or scale was specified. Assume common Python tooling (GeoPandas, Shapely, pyproj, and optionally GDAL/OGR or a spatial database), but teach the agent to inspect actual versions and data rather than assume an API or universal tile size. Distinguish tiling as a computational partition from a change to the analytical method.",
+    "limits": [
+      "Do not prescribe a fixed CRS, tile size, overlap, or output schema without workload metadata.",
+      "Do not silently equate assigning each feature to one tile with clipping geometries to tile boundaries.",
+      "Do not claim independent per-tile processing is equivalent for topology, neighborhood, or global operations unless dependencies and boundary effects are handled.",
+      "Avoid exhaustive GIS cookbook coverage unrelated to tiled vector correctness and scaling."
+    ],
+    "decisions": [
+      {
+        "id": "crs_units",
+        "question": "Is the data CRS and coordinate unit suitable for tile construction and the intended spatial operation?",
+        "why_it_matters": "Degree-based distances/areas, mismatched CRSs, and unsuitable projections can invalidate tile dimensions, predicates, and measurements.",
+        "verification": "Inspect CRS metadata and units; transform compatible inputs explicitly; check representative bounds and operation-specific measurement units."
+      },
+      {
+        "id": "partition_semantics",
+        "question": "Should features be assigned to tiles, clipped/split at tile boundaries, or processed with overlap/halo, and how are boundary cases owned?",
+        "why_it_matters": "Different partition semantics alter geometry, duplicate records, and can lose neighborhood or cross-boundary effects.",
+        "verification": "State ownership and boundary rules, test points/lines/polygons on edges and corners, and compare coverage/counts or operation-specific results to an untiled reference."
+      },
+      {
+        "id": "operation_locality",
+        "question": "Can the operation be safely computed independently per tile, or does it require halo data, global coordination, or a different decomposition?",
+        "why_it_matters": "Dissolves, connected components, buffers, joins, network/topological operations, and statistics may depend on data across tile edges.",
+        "verification": "Identify the operation's spatial dependency radius/global dependencies; test adversarial cross-edge features and compare tiled with baseline or known invariants."
+      },
+      {
+        "id": "implementation_stack",
+        "question": "Which Python/storage execution approach fits input size, geometry complexity, I/O constraints, and installed library versions?",
+        "why_it_matters": "In-memory GeoPandas loops, streaming GDAL/Arrow paths, and database-side spatial processing have different scalability, API semantics, and failure modes.",
+        "verification": "Inspect package and driver versions and input format; benchmark representative tiles including I/O; verify schema, CRS, and geometry after round-trip."
+      },
+      {
+        "id": "result_validation",
+        "question": "What independent checks establish that recombination is complete, nonduplicated where required, and spatially correct?",
+        "why_it_matters": "Successful code execution and plausible maps do not reveal gaps, duplication, invalid geometry, schema drift, or boundary artifacts.",
+        "verification": "Use explicit completeness/uniqueness checks, geometry and CRS checks, tile-edge tests, and comparison to baseline or conservation invariants appropriate to the operation."
+      }
+    ]
+  },
+  "rules": {
+    "crs_for_tiles": {
+      "id": "crs_for_tiles",
+      "decision_id": "crs_units",
+      "trigger": "Before creating metric tile grids, applying distance/buffer predicates, calculating area, or comparing/joining multiple layers.",
+      "action": "Confirm each layer's CRS and units; distinguish assigning CRS metadata from transforming coordinates. Transform inputs with an appropriate shared projected CRS for local metric work (or use a geodesic/appropriate global method where projection distortion is unacceptable). Construct/query tiles in a consistent CRS and record the output CRS.",
+      "limits": "Do not assume projected means suitable, meters, or distortion-free everywhere. Do not use set_crs to repair coordinates that are actually in another CRS. Reprojection transforms vertices and may require special care for long segments, antimeridian crossings, and global data.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Check .crs is defined and credible against known bounds; use pyproj.CRS axis units/is_geographic; assert inputs and tile geometry use matching CRS; test distance/area on a known example and inspect transformed bounds."
+    },
+    "partition_ownership": {
+      "id": "partition_ownership",
+      "decision_id": "partition_semantics",
+      "trigger": "When deciding whether a feature belongs to one tile or is spatially cut into tile pieces, especially for features touching or crossing grid edges.",
+      "action": "Make the partition semantics explicit. For candidate processing, select features whose bounds intersect a tile then apply exact predicate if needed; preserve immutable source IDs. For exclusive ownership, assign each feature to one deterministic tile via a task-appropriate rule. For geometry-by-tile output, actually intersect/clip against tile polygon and retain source ID plus tile ID; expect one source feature to yield multiple pieces. Deduplicate or reassemble only under explicit rules.",
+      "limits": "A bbox filter is candidate selection, not exact geometric clipping. Intersects can return a feature for multiple tiles, and edge touches are included; do not assume unique ownership or discard duplicates by arbitrary row order. Clipping can create multipart/empty/lower-dimensional results and alter representation.",
+      "evidence": [
+        {
+          "source_id": "src_639fdc64d209d301",
+          "text_sha256": "30b3011975f199a415184a06f12dc57fb0138e982b9ffd6b8fe314aa47b3d31f",
+          "quote": "Clip a vector dataset.",
+          "url": "https://gdal.org/en/stable/programs/gdal_vector_clip.html",
+          "title": "gdal vector clip \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_639fdc64d209d301",
+          "text_sha256": "30b3011975f199a415184a06f12dc57fb0138e982b9ffd6b8fe314aa47b3d31f",
+          "quote": "Clipping bounding box as xmin,ymin,xmax,ymax",
+          "url": "https://gdal.org/en/stable/programs/gdal_vector_clip.html",
+          "title": "gdal vector clip \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_639fdc64d209d301",
+          "text_sha256": "30b3011975f199a415184a06f12dc57fb0138e982b9ffd6b8fe314aa47b3d31f",
+          "quote": "CRS of clipping bounding box",
+          "url": "https://gdal.org/en/stable/programs/gdal_vector_clip.html",
+          "title": "gdal vector clip \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Test a point on an edge and corner, a line crossing two tiles, and a polygon crossing a tile boundary. Check expected tile IDs, intersection geometry, per-source piece counts, and unioned output coverage against source or reference."
+    },
+    "locality_and_halo": {
+      "id": "locality_and_halo",
+      "decision_id": "operation_locality",
+      "trigger": "Before running a spatial operation independently on each tile, especially buffers, distance joins, overlays, network/topology, dissolve, connected components, neighborhoods, or grouped statistics.",
+      "action": "Classify the operation as local, finite-radius, or global. For finite-radius operations, load a halo at least as wide as the maximum dependency distance in the operation CRS; run on core plus halo, then emit only core-owned results using deterministic ownership. For global operations, use global coordination/reduction or iterative boundary reconciliation (e.g. merge matching components across tile edges) rather than assuming tile outputs are final. Use the exact spatial predicate after bbox indexing, and ensure candidate features come from all relevant neighboring tiles.",
+      "limits": "No universal halo exists; it must derive from the algorithm and units. A buffer distance can define a local dependency but not make all downstream tasks local. Dissolve/connected components can have transitive dependencies across arbitrarily many tiles. GeoPandas operations are planar and 2D, so Z-aware or geodesic semantics require another method.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_1f908a37909cdd90",
+          "text_sha256": "b0252e65d1dfe5d2241dc7e744ee4b9db42548391452a6b94e6ccfb4634fa869",
+          "quote": "If a predicate is provided, the tree geometries are first queried based on the bounding box of the input geometry and then are further filtered to those that meet the predicate",
+          "url": "https://shapely.readthedocs.io/en/2.1.1/strtree.html",
+          "title": "STRtree \u2014 Shapely 2.1.1 documentation"
+        }
+      ],
+      "verification": "Build adversarial features whose only interaction is across a tile boundary, including beyond one tile for transitive cases. Compare tiled output against a small whole-dataset baseline and verify edge features/components are neither lost nor duplicated."
+    },
+    "choose_stack_and_scale": {
+      "id": "choose_stack_and_scale",
+      "decision_id": "implementation_stack",
+      "trigger": "When selecting implementation/storage approach or a spatial-index/API path for input too large or expensive to process as one whole in-memory dataset.",
+      "action": "Inspect package, GEOS/GDAL, driver, and file versions and CRS/schema first. Prefer indexed reads or database-side filtering for large storage-backed layers; use GeoPandas/pyogrio chunks or tile queries only when their behavior and memory profile are understood. Build/reuse a spatial index for repeated queries, retain index-to-feature ID alignment, then apply exact predicates after bbox candidate filtering. Benchmark representative dense, sparse, and complex-geometry tiles; tune tile sizes based on peak memory, skew, I/O, and task overhead rather than a universal threshold.",
+      "limits": "Shapely STRtree is query-only and indexes two-dimensional axis-aligned bounds; broad/complex multipart geometries can reduce selectivity. Specific APIs vary by versions. GDAL's `gdal vector clip` CLI shown here was added in 3.11; do not assume it's available in older installations. Avoid parallel writes to one output layer unless the driver/database supports safe coordination.",
+      "evidence": [
+        {
+          "source_id": "src_1f908a37909cdd90",
+          "text_sha256": "b0252e65d1dfe5d2241dc7e744ee4b9db42548391452a6b94e6ccfb4634fa869",
+          "quote": "The tree indexes the bounding boxes of each geometry.",
+          "url": "https://shapely.readthedocs.io/en/2.1.1/strtree.html",
+          "title": "STRtree \u2014 Shapely 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_1f908a37909cdd90",
+          "text_sha256": "b0252e65d1dfe5d2241dc7e744ee4b9db42548391452a6b94e6ccfb4634fa869",
+          "quote": "All operations return indices of the input geometries.",
+          "url": "https://shapely.readthedocs.io/en/2.1.1/strtree.html",
+          "title": "STRtree \u2014 Shapely 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_639fdc64d209d301",
+          "text_sha256": "30b3011975f199a415184a06f12dc57fb0138e982b9ffd6b8fe314aa47b3d31f",
+          "quote": "Added in version 3.11.",
+          "url": "https://gdal.org/en/stable/programs/gdal_vector_clip.html",
+          "title": "gdal vector clip \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Record versions and drivers, confirm indexed result IDs against source IDs, compare indexed and brute-force candidate results on a sample, and time/memory-profile end-to-end representative tiles including read/write and merge."
+    },
+    "validate_and_audit_outputs": {
+      "id": "validate_and_audit_outputs",
+      "decision_id": "result_validation",
+      "trigger": "After every tiled run and before publishing or consuming merged results, especially if clipping, repair, filtering, or file conversion occurred.",
+      "action": "Validate both structural and spatial semantics: count input/output/source-piece IDs; detect duplicate ownership and missing IDs where one-to-one results are expected; check CRS, schema, null/empty/invalid geometries, geometry types and extents; test tile edge/corner cases; and verify operation-specific invariants. Compare small datasets or sampled windows against an untiled baseline using topological equality/tolerances or symmetric difference, not just row order or WKT text. Preserve processing logs and error/repair counts.",
+      "limits": "Raw feature counts need not be conserved after clipping, splitting, dissolve, filtering, or spatial joins; choose invariants that match the operation. Geometry repair can change types or collapse dimensions. A visual check or successful write does not establish correctness.",
+      "evidence": [
+        {
+          "source_id": "src_ee6fc2a6968ab449",
+          "text_sha256": "e012aa77b05a48d7227cc6973818d5643dcc002cc836b8beae7df4506b2be0de",
+          "quote": "When using make_valid on a Polygon, the result can be a GeometryCollection.",
+          "url": "https://shapely.readthedocs.io/en/2.1.2/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_639fdc64d209d301",
+          "text_sha256": "30b3011975f199a415184a06f12dc57fb0138e982b9ffd6b8fe314aa47b3d31f",
+          "quote": "Clip a vector dataset.",
+          "url": "https://gdal.org/en/stable/programs/gdal_vector_clip.html",
+          "title": "gdal vector clip \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Run independently constructed tests for edge/corner ownership, crossing geometries, duplicate/missing IDs, invalid/empty inputs, differing CRSs, and cross-boundary interactions. Compare to a known small baseline; assert CRS/schema/type expectations, geometry validity policy, and area/length/count conservation only when mathematically appropriate."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

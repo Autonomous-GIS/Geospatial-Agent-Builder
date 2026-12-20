@@ -1,0 +1,15 @@
+import os, pathlib, pandas as pd, geopandas as gpd, json
+root=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+h=pd.read_csv(root/'hospitals.csv')
+print('hospital shape',h.shape,'columns',h.columns.tolist())
+print(h.head().to_string(index=False))
+print(h.dtypes.to_string())
+print('status', h.iloc[:, :].to_string(index=False)[:500])
+print('layers',gpd.list_layers(root/'tracts_wa.gpkg'))
+g=gpd.read_file(root/'tracts_wa.gpkg')
+print('tract shape',g.shape,'crs',g.crs,'geomtypes',g.geom_type.value_counts().to_dict())
+print(g.dtypes.to_string())
+print(g.head(2).drop(columns='geometry').to_string(index=False))
+print('bounds',g.total_bounds)
+import shapely, pyproj, geopandas
+print('versions', geopandas.__version__, shapely.__version__, pyproj.__version__)

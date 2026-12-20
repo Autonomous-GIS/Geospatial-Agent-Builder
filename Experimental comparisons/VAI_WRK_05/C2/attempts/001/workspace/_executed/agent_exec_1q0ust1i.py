@@ -1,0 +1,2 @@
+import os,json
+W=os.environ['AGENT_WORKSPACE']; p=W+'/skill_task_state.json'; d=json.load(open(p));d['unresolved_assumptions']=[x.replace('straigh-line','straight-line') for x in d['unresolved_assumptions']];open(p,'w').write(json.dumps(d,indent=2)); print('updated')

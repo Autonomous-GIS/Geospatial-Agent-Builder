@@ -1,0 +1,74 @@
+{
+  "objective": "Evaluate whether King County\u2019s county-level count of recorded OPEN hospitals represents tract-level geographic proximity; deliver results.csv, decision_note.md (<=400 words), and analysis.py.",
+  "definitions": {
+    "county": "King County, Washington, FIPS 53033",
+    "county_count": "Hospital inventory rows assigned county_fips 53033 and status OPEN (trimmed/case-normalized), all facility types",
+    "proximity": "WGS84 ellipsoidal straight-line miles from each tract Census internal point to nearest recorded OPEN site in supplied nationwide inventory; general acute care assessed separately",
+    "exceptions": "Descriptive distance screens >5, >10, >15, >20 miles; not clinical access thresholds"
+  },
+  "selected_method": "Join the 495 King County tracts to ACS tract population; nearest-neighbor candidate search with haversine BallTree then WGS84 Geod inverse distance; evaluate distribution and population-weighted tract flags; retain all facility types as main measure and general-acute sensitivity.",
+  "inputs": [
+    {
+      "path": "input/hospitals.csv",
+      "observed": "1,703 records; 1,604 OPEN overall; source field present but no source vintage supplied; no missing coordinates among OPEN records",
+      "units": "hospital records and decimal-degree coordinates",
+      "provenance": "provided local input; status/type/county fields"
+    },
+    {
+      "path": "input/tracts_wa.gpkg",
+      "observed": "1,784 WA tracts, 495 King County tracts",
+      "units": "tract polygons and Census internal point lat/lon, EPSG:4326",
+      "provenance": "provided local input; vintage not specified"
+    },
+    {
+      "path": "input/acs_wa.csv",
+      "observed": "1,784 WA tract records; all 495 King GEOIDs join one-to-one; King population estimate sum 2,287,171",
+      "units": "population estimate persons",
+      "provenance": "provided local input; vintage not specified"
+    },
+    {
+      "path": "input/counties.geojson",
+      "observed": "County boundaries used to verify all county-coded King OPEN points are located within King polygon",
+      "units": "polygons, EPSG:4326",
+      "provenance": "provided local input"
+    }
+  ],
+  "verified_evidence": {
+    "county_inventory": "32 records assigned King County: 29 OPEN, 3 CLOSED; among OPEN, 16 GENERAL ACUTE CARE.",
+    "tract_results": "495 tracts; nearest all-type OPEN distance median 1.996 mi, mean 2.570, p90 4.815, p95 5.865, max 23.352; >5 mi 48 tracts/237,780 tract population; >10 mi 5/21,255; >15 mi 3/10,378; >20 mi 1/2,365.",
+    "acute_sensitivity": "Nearest general acute care distance p50 2.612 mi, p90 5.434, max 28.755; >10 mi 12 tracts/57,280 tract population; >20 mi 3/10,378.",
+    "nearest_county": "487 tract origins nearest a King site; 8 nearest Snohomish sites.",
+    "artifacts": [
+      "Workspace/results.csv",
+      "Workspace/analysis.py",
+      "Workspace/decision_note.md"
+    ]
+  },
+  "completed_operations": [
+    "Normalized county FIPS/status and counted inventory by county/type/status",
+    "Matched King tract GEOIDs to ACS population and confirmed complete one-to-one join",
+    "Verified all 29 King OPEN facility points covered by King county polygon",
+    "Computed all-type and general-acute nearest distances and summary/exception thresholds",
+    "Ran analysis.py and validation assertions; generated deliverables; checked note word count"
+  ],
+  "assumptions_and_limits": [
+    "Tract Census internal points are tract representatives, not population-weighted resident locations.",
+    "Straight-line distances are not road travel time/distance and do not establish operational availability, capability, quality, or individual access.",
+    "All recorded OPEN facility types included in primary measure; separate general acute sensitivity limits but does not redefine the user's recorded OPEN inventory.",
+    "Distance thresholds are illustrative screening breaks, not externally established standards.",
+    "Dataset reference dates/vintages are not specified; no external evidence used."
+  ],
+  "validation": {
+    "passed": [
+      "495 unique King tracts in tract output",
+      "all ACS joins nonmissing and population sum matches",
+      "29 OPEN inventory rows, 16 acute rows; facility IDs unique",
+      "all county-coded OPEN King facility points inside King polygon",
+      "threshold flags monotonic",
+      "nearest-point and summary output generated",
+      "Exhaustive WGS84 geodesic distance comparison to every OPEN hospital confirms all 495 selected nearest-site IDs; candidate-search result agrees within floating precision (<0.1 m)."
+    ],
+    "unresolved": "Facility data completeness/currentness and population/tract vintages are not established by provided inputs; network travel/access remains unmeasured.",
+    "next_action": "Deliver artifacts with qualified interpretation."
+  }
+}

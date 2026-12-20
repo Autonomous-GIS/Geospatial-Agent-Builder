@@ -1,0 +1,15 @@
+import geopandas as gpd, os, numpy as np, pandas as pd, json
+D=os.environ['AGENT_DATA_DIR']; W=os.environ['AGENT_WORKSPACE']
+t=gpd.read_file(D+'/tracts_az.gpkg'); t=t[(t.STATEFP=='04')&(t.COUNTYFP=='013')].to_crs(26912)
+r=gpd.read_file(D+'/roads_az.gpkg').to_crs(26912)
+U=t.geometry.union_all(); ix=r.sindex.query(U,predicate='intersects')
+union_len=sum(r.geometry.iloc[i].intersection(U).length for i in ix)
+df=pd.read_csv(W+'/results.csv')
+print('sum tract clipped',df.clipped_road_km.sum(),'union lengths',union_len/1000,'double difference',df.clipped_road_km.sum()-union_len/1000,'percent', (df.clipped_road_km.sum()-union_len/1000)/df.clipped_road_km.sum()*100)
+print('dedup ranking')
+df['dedup_rank']=df.density_after_exact_geometry_dedup_sensitivity.rank(ascending=False,method='min')
+print(df.nsmallest(5,'dedup_rank')[['GEOID','clipped_density_km_per_km2','density_after_exact_geometry_dedup_sensitivity','tract_area_km2']].to_string(index=False))
+print('max raw ratio', (df.whole_feature_density_km_per_km2/df.clipped_density_km_per_km2).max())
+print('median raw/clipped ratio', (df.whole_feature_density_km_per_km2/df.clipped_density_km_per_km2).median())
+print('boundary top1 share',df.iloc[0].boundary_overlap_road_km/df.iloc[0].clipped_road_km)
+print('small bottom decile cutoff',df.tract_area_km2.quantile(.1))

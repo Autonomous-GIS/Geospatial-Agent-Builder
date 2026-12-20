@@ -1,0 +1,4 @@
+import os,hashlib,runpy,pathlib,pandas as pd,json, geopandas as gpd,numpy as np
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']); before=hashlib.sha256((ws/'results.csv').read_bytes()).hexdigest(); runpy.run_path(str(ws/'analysis.py'),run_name='__main__'); after=hashlib.sha256((ws/'results.csv').read_bytes()).hexdigest(); print('deterministic_csv',before==after,before)
+# denominator and data gates
+base=pathlib.Path(os.environ['AGENT_DATA_DIR']); a=pd.read_csv(base/'acs_pa.csv',dtype={'GEOID':str}); c=a[a.GEOID.str.startswith('42027')]; print('n county',len(c),'denom0',int((c.poverty_universe_est<=0).sum()),'valid rates',int((c.poverty_universe_est>0).sum()),'min denominator valid',int(c.loc[c.poverty_universe_est>0,'poverty_universe_est'].min()),'below>universe',int((c.below_poverty_est>c.poverty_universe_est).sum()))

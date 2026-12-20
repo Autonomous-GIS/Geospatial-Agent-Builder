@@ -1,0 +1,2 @@
+import json,os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'counties.geojson'); j=json.load(open(p)); print(j.keys(),len(j['features'])); print(j['features'][0].keys()); print(j['features'][0]['properties']); print(j['features'][0]['geometry']['type'])

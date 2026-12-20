@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; d=pd.read_csv(w+'/map_data.csv'); print(d.to_string(index=False)); print('files',[(f,os.path.getsize(w+'/'+f)) for f in ['map.png','map_data.csv','analysis.py','decision_note.md']]); print('wordcount',len(open(w+'/decision_note.md').read().split()),'rows',len(d),'unique',d.GEOID.nunique())

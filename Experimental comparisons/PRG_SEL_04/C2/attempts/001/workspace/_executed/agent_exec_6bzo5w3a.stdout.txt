@@ -1,0 +1,137 @@
+deliverables
+analysis.py True 4121
+results.csv True 599
+decision_note.md True 1878
+
+analysis source:
+#!/usr/bin/env python3
+"""Summarize categorical land-cover cell counts and shares for one county."""
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import rasterio
+from rasterio.mask import mask
+from shapely.geometry import mapping
+
+
+def summarize_landcover(
+    raster_path: str | Path,
+    zones_path: str | Path,
+    output_csv: str | Path,
+    county_name: str = "Centre",
+    state_fips: str = "42",
+    band: int = 1,
+) -> list[dict]:
+    """Write and return class counts and percentages for a named county.
+
+    Zone membership follows pixel-center inclusion (all_touched=False); each
+    included valid cell contributes once. Percentages use all valid included
+    cells as denominator. No semantic labels or area estimates are inferred.
+    """
+    zones = gpd.read_file(zones_path)
+    if zones.crs is None:
+        raise ValueError("County layer has no declared CRS")
+    required = {"NAME", "STATEFP"}
+    if not required.issubset(zones.columns):
+        raise ValueError(f"County layer must contain {sorted(required)}")
+    names = zones["NAME"].astype(str).str.casefold()
+    states = zones["STATEFP"].astype(str).str.zfill(2)
+    selected = zones.loc[(names == county_name.casefold()) & (states == str(state_fips).zfill(2))]
+    if len(selected) != 1:
+        raise ValueError(f"Expected exactly one {county_name} county in state {state_fips}; found {len(selected)}")
+    geom = selected.geometry.iloc[0]
+    if geom is None or geom.is_empty or not geom.is_valid:
+        raise ValueError("Selected county geometry is empty or invalid")
+
+    with rasterio.open(raster_path) as src:
+        if not 1 <= band <= src.count:
+            raise ValueError(f"Band {band} outside raster band range 1..{src.count}")
+        if src.crs is None:
+            raise ValueError("Raster has no CRS")
+        geom_raster_crs = gpd.GeoSeries([geom], crs=zones.crs).to_crs(src.crs).iloc[0]
+        try:
+            clipped, _ = mask(
+                src, [mapping(geom_raster_crs)], indexes=band, crop=True,
+                all_touched=False, filled=False,
+            )
+        except ValueError as exc:
+            raise ValueError("County geometry does not overlap raster") from exc
+
+    # Masked-array True means invalid. This combines outside-polygon and source
+    # NoData/mask support; legitimate numeric zero is not separately excluded.
+    invalid = np.ma.getmaskarray(clipped)
+    values = np.asarray(clipped.data)[~invalid]
+    codes, counts = np.unique(values, return_counts=True)
+    total = int(counts.sum())
+    rows = [
+        {"class_code": int(code), "count": int(count),
+         "percent": (100.0 * int(count) / total) if total else None,
+         "valid_cell_total": total}
+        for code, count in zip(codes, counts)
+    ]
+    if total and (sum(r["count"] for r in rows) != total or
+                  not np.isclose(sum(r["percent"] for r in rows), 100.0, atol=1e-10)):
+        raise AssertionError("Count/proportion reconciliation failed")
+
+    path = Path(output_csv)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["class_code", "count", "percent", "valid_cell_total"])
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("raster", type=Path)
+    parser.add_argument("counties", type=Path)
+    parser.add_argument("output_csv", type=Path)
+    parser.add_argument("--county", default="Centre")
+    parser.add_argument("--state-fips", default="42")
+    parser.add_argument("--band", type=int, default=1)
+    args = parser.parse_args()
+    rows = summarize_landcover(args.raster, args.counties, args.output_csv,
+                               args.county, args.state_fips, args.band)
+    print(f"Wrote {len(rows)} observed classes to {args.output_csv}; "
+          f"valid included cells={rows[0]['valid_cell_total'] if rows else 0}")
+
+
+if __name__ == "__main__":
+    main()
+
+
+CSV:
+class_code,count,percent,valid_cell_total
+11,12909,0.4019928681999632,3211251
+21,153602,4.783244909849775,3211251
+22,93144,2.9005518410114934,3211251
+23,33848,1.054044047008471,3211251
+24,6188,0.19269748767692094,3211251
+31,33057,1.0294119020904937,3211251
+41,1838439,57.24993156872509,3211251
+42,47430,1.4769944797214543,3211251
+43,438650,13.659785547750705,3211251
+52,26055,0.8113660377217476,3211251
+71,26241,0.8171581729363416,3211251
+81,293344,9.134882324676582,3211251
+82,197777,6.158877023315836,3211251
+90,9837,0.30632921562344395,3211251
+95,730,0.022732573691685888,3211251
+
+
+notes words 261
+
+independent_matches True valid 3211251 distinct 15
+tiny counts [(-3, 1), (0, 1), (5, 2), (7, 2)] N 6
+tiny CSV class_code,count,percent,valid_cell_total
+-3,1,16.666666666666668,6
+0,1,16.666666666666668,6
+5,2,33.333333333333336,6
+7,2,33.333333333333336,6
+

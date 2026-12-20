@@ -1,0 +1,3 @@
+import os, geopandas as gpd,pandas as pd, pathlib,numpy as np
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); d=pd.read_csv(w/'map_data.csv',dtype={'GEOID':str}); print(d.groupby('class_exact',dropna=False).poverty_rate_pct.agg(['count','min','median','max']).to_string()); print('extremes'); print(d.nlargest(8,'poverty_rate_pct')[['GEOID','tract_name','poverty_rate_pct']].to_string(index=False)); print('nearest30',d.assign(d30=(d.poverty_rate_pct-30).abs()).nsmallest(8,'d30')[['GEOID','poverty_rate_pct','class_exact','rate_rounded_pct']].to_string(index=False)); print('artifacts',[(x.name,x.stat().st_size) for x in [w/'map.png',w/'map_data.csv',w/'analysis.py']]); from PIL import Image
+im=Image.open(w/'map.png'); print('image',im.size,im.format)

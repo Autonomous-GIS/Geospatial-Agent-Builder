@@ -1,0 +1,328 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_oyrl0xiw/skills/python-gis-missing-data-assessment_r001/SKILL.md",
+    "skill_sha256": "1677e3de031346e5102aeb85522e9b7646da41a38603731c1752bcd26e365042",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "2d9e819de418f0a7ae554ac8d39b732a762ed74da839727470bed9a348175a50",
+      "cases.json": "1d056eeb3215e37e2ac369c88ba57cffe64eb01b31483df8ab9043e4a9b7b618",
+      "missingness.py": "fa2757010484fd2ca925ca023e907a67dd169c34a14a456a87ac60bca1b7ff3f"
+    },
+    "goal_sha256": "39a02ed9d1fed29061d67640cb1cad2692e712df779759284210c944a5c172ae",
+    "rule_sha256": "bf3a03c90095ef65837a039a1e3be6f7ec1cf8706d7c9ed235a4f3d121584ebd",
+    "limitations": [
+      "Executable helper is limited to pandas DataFrame column summaries with pandas-recognized NA plus caller-declared scalar sentinels; it does not assess geometry, raster bands, structural inapplicability, invalid values, group summaries, joins, or absent-feature coverage.",
+      "Four builder-authored JSON cases passed; no independently supplied reference suite or unseen-task evaluation was available.",
+      "GeoPandas missing-vs-empty behavior and Rasterio 1.4.4 mask polarity were separately checked with small in-memory examples, not a diverse set of real-world GIS formats/drivers.",
+      "Recommendations for spatial diagnostics depend on sampling design, CRS, spatial weights, temporal structure, and task-specific metadata; package does not implement spatial inference or imputation."
+    ],
+    "export_hashes": {
+      "SKILL.md": "1677e3de031346e5102aeb85522e9b7646da41a38603731c1752bcd26e365042",
+      "cases.json": "1d056eeb3215e37e2ac369c88ba57cffe64eb01b31483df8ab9043e4a9b7b618",
+      "missingness.py": "fa2757010484fd2ca925ca023e907a67dd169c34a14a456a87ac60bca1b7ff3f"
+    }
+  },
+  "goal": {
+    "title": "Python GIS missing-data assessment",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to assess, describe, diagnose, and communicate missingness in spatial datasets without overclaiming causes or automatically imputing data.",
+    "intended_tasks": [
+      "Inspect tabular or spatial datasets for missing, null, empty, nodata, invalid, and spatially absent values.",
+      "Summarize missingness by field, feature, spatial unit, time, and relevant groups.",
+      "Distinguish data-quality encodings from genuine missingness and assess spatial patterns or association with observed covariates.",
+      "Recommend defensible next steps, including when missingness mechanisms cannot be identified from observed data.",
+      "Implement reproducible checks using Python GIS/data tools and verify outputs."
+    ],
+    "context": "Assume local vector/tabular datasets accessible through common Python tooling (pandas, GeoPandas, NumPy, optionally rasterio/xarray) and that the intended analysis, schema, CRS, and missing-value conventions may be incompletely documented. The future task is general assessment, not a particular dataset or an automatic imputation pipeline.",
+    "limits": [
+      "Do not infer why data are missing solely from observed patterns or label MCAR/MAR/MNAR as established without defensible design/auxiliary evidence.",
+      "Do not silently convert legitimate zeros, empty strings, sentinel codes, invalid geometries, or raster nodata into nulls; establish semantics and retain provenance.",
+      "Do not treat spatial clustering or association as proof of a missingness mechanism or causal process.",
+      "Do not impute by default; assessment and recommendations only unless explicitly requested and assumptions are stated.",
+      "Avoid unsupported fixed thresholds and universal methods; account for scale, sampling design, spatial dependence, time, and intended use."
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "Which values and spatial states count as missing, and how should their encodings be normalized without destroying meaning?",
+        "why_it_matters": "GIS datasets use multiple representations (NaN/null, empty text, sentinels, raster masks/nodata, absent features, invalid records); incorrect normalization corrupts both rates and geometry/data interpretation.",
+        "verification": "Compare declared schema/metadata and raw value frequencies/masks before and after normalization; confirm legitimate zeros, categories, geometry and feature counts are preserved."
+      },
+      {
+        "id": "scope_metrics",
+        "question": "What are the correct units, denominators, and summaries for missingness in this dataset and task?",
+        "why_it_matters": "A field-level cell rate can conceal whole-feature, whole-area, time-specific, group-specific, or selection/coverage gaps; row/cell denominators and structural inapplicability differ.",
+        "verification": "Reconcile counts to dataset dimensions and per-field nonmissing+missing totals; explicitly report denominators, excluded/inapplicable records, and compare feature-, field-, and relevant spatial/time summaries."
+      },
+      {
+        "id": "patterns_mechanisms",
+        "question": "Which descriptive and inferential methods can characterize missingness patterns while respecting spatial/temporal structure, and what mechanism claims are justified?",
+        "why_it_matters": "Naive independence tests and mechanism labels can be misleading under spatial autocorrelation, selective coverage, or absent auxiliary data; observed patterns are not causal identification.",
+        "verification": "Check missingness indicator construction, maps/stratifications and model diagnostics; account for spatial/temporal dependence and sampling design, report uncertainty and assumptions, and state that MCAR/MAR/MNAR generally cannot be identified from observed data alone."
+      },
+      {
+        "id": "implementation_validation",
+        "question": "How should Python GIS workflows compute and validate missingness summaries reproducibly across vector, tabular, and raster inputs?",
+        "why_it_matters": "Library semantics and GIS metadata (CRS, geometry, masks, nodata, joins, duplicate keys) affect results; robust tests prevent silent errors and denominator mistakes.",
+        "verification": "Run small known-answer cases including NaN/null, sentinels, legitimate zero, empty geometry, nodata/mask, duplicates, and groups; independently reconcile to counts, dimensions, and spatial extents."
+      }
+    ]
+  },
+  "rules": {
+    "preserve_raw_missing_semantics": {
+      "id": "preserve_raw_missing_semantics",
+      "decision_id": "semantics",
+      "trigger": "Before calculating missingness on vector/tabular or raster data, whenever raw encodings, geometry state, or nodata conventions are not explicitly known.",
+      "action": "Inventory field types, value frequencies, schema/metadata, null markers and raster masks/nodata. Keep raw values; create explicit documented indicators for confirmed sentinel codes or whitespace-only strings rather than mutating inputs. Treat missing geometry (`isna`) separately from empty geometry (`is_empty`); for rasters prefer band/dataset masks or masked reads after verifying nodata metadata and mask polarity; do not classify zero as missing without source semantics.",
+      "limits": "Pandas isna does not mark empty strings or infinity as NA. Sentinels are domain-specific. Empty geometry may be meaningful/valid, distinct from unknown geometry. Raster mask/nodata metadata can conflict with actual values, particularly zero-valued integer rasters. Retain unresolved ambiguity as an explicit limitation.",
+      "evidence": [
+        {
+          "source_id": "src_36c8a72a7f4fc0fe",
+          "text_sha256": "2ec553d87a3f7a7fdfe177571058a38f6ea7e4b29ba7250484026d422bb7e862",
+          "quote": "Empty strings are not considered NA values. None is considered an NA value.",
+          "url": "https://pandas.pydata.org/pandas-docs/version/2.1/reference/api/pandas.Index.isna.html",
+          "title": "pandas 2.1.4 documentation"
+        },
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "Empty geometries are actual geometry objects but that have no coordinates",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "some of the valid data have values so low they\u2019ve been rounded during processing to zero.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Compare raw and normalized frequency counts, null/mask counts and geometry classifications. Confirm zeros/categories and feature counts are preserved and document any sentinel mapping. For raster, report each band's nodata value, mask flags and valid/masked counts; inspect representative known pixels."
+    },
+    "define_units_and_denominators": {
+      "id": "define_units_and_denominators",
+      "decision_id": "scope_metrics",
+      "trigger": "When summarizing missingness across fields, records, raster cells, or joined spatial/time units.",
+      "action": "Define analysis universe and unit first. For each field report observed count, missing count, eligible denominator and missing proportion; explicitly distinguish structurally inapplicable/excluded from unknown. Include whole-feature missingness and relevant subgroup/time summaries. For rasters calculate per band from the correct mask and report extent/grid/CRS and whether denominator is all grid cells or only area of interest. For spatial joins, test keys, duplicates and unmatched records before interpreting missingness.",
+      "limits": "Do not interpret row-wise counts as spatial area coverage unless a valid area-weighting/sampling design supports it. A missing feature in a layer is not equivalent to null attribute for a known feature; assess coverage against an independently defined expected universe. Percentages can be undefined when eligible denominator is zero.",
+      "evidence": [
+        {
+          "source_id": "src_f6d5694084b20f73",
+          "text_sha256": "c49bd1d9e24f2a32e2172b40282bdcb9f15c8ba4b9e5613ddb4d6d56e227de0e",
+          "quote": "We create a variable mean_pd1_miss which is a binary indicator of missingnesss in mean_pd1, i.e. mean_pd1_miss takes value 1 if mean_pd1 is observed, and 0 if mean_pd1 is missing.",
+          "url": "https://discovery.ucl.ac.uk/10150989/2/Pham_Missing%20data%2C%20part%202.%20Missing%20data%20mechanisms_AAM.pdf",
+          "title": "Microsoft Word - Pham_Missing data, part 2. Missing data mechanisms_AAM.docx"
+        }
+      ],
+      "verification": "Check missing+observed equals eligible denominator for every field/group/band, and total features/cells reconcile to dimensions. Test duplicate/unmatched join keys and zero-eligible groups; state excluded records and denominator for every percentage."
+    },
+    "describe_patterns_without_causal_overclaim": {
+      "id": "describe_patterns_without_causal_overclaim",
+      "decision_id": "patterns_mechanisms",
+      "trigger": "After constructing field-specific missingness indicators and establishing the data universe, when explaining observed missingness structure or recommending diagnostics.",
+      "action": "Summarize co-missingness (patterns/matrix), map indicators or rates in appropriate spatial units, stratify by credible observed covariates, time, source, acquisition/survey design, and model missingness indicators against observed auxiliary covariates when scientifically useful. For spatial clustering, use a defensible neighborhood/weights definition and spatially appropriate uncertainty (e.g. permutations respecting design, block/bootstrap or spatial model); report descriptive associations and uncertainty, not mechanism proof. Use MCAR/MAR/MNAR as assumptions about dependence of missingness on observed/unobserved values, not classifications established by a heatmap or non-significant test. Seek data-collection provenance and sensitivity analyses for MNAR scenarios if downstream inference depends on it.",
+      "limits": "Observed data cannot reveal dependence on the missing value itself without additional assumptions/design/auxiliary data; failure to detect association is not evidence of MCAR. Spatial autocorrelation violates naive independent-row inference. MCAR tests do not establish MAR; MAR/MNAR are generally not distinguishable by observed-data diagnostics alone. Do not infer causes from maps.",
+      "evidence": [
+        {
+          "source_id": "src_f6d5694084b20f73",
+          "text_sha256": "c49bd1d9e24f2a32e2172b40282bdcb9f15c8ba4b9e5613ddb4d6d56e227de0e",
+          "quote": "any analysis with missing data makes untestable assumptions about the missing values.",
+          "url": "https://discovery.ucl.ac.uk/10150989/2/Pham_Missing%20data%2C%20part%202.%20Missing%20data%20mechanisms_AAM.pdf",
+          "title": "Microsoft Word - Pham_Missing data, part 2. Missing data mechanisms_AAM.docx"
+        },
+        {
+          "source_id": "src_f6d5694084b20f73",
+          "text_sha256": "c49bd1d9e24f2a32e2172b40282bdcb9f15c8ba4b9e5613ddb4d6d56e227de0e",
+          "quote": "the chance of mean_pd1 being missing is independent of the (possibly missing) value of mean_pd1, after controlling for age25",
+          "url": "https://discovery.ucl.ac.uk/10150989/2/Pham_Missing%20data%2C%20part%202.%20Missing%20data%20mechanisms_AAM.pdf",
+          "title": "Microsoft Word - Pham_Missing data, part 2. Missing data mechanisms_AAM.docx"
+        },
+        {
+          "source_id": "src_f6d5694084b20f73",
+          "text_sha256": "c49bd1d9e24f2a32e2172b40282bdcb9f15c8ba4b9e5613ddb4d6d56e227de0e",
+          "quote": "the chance of mean_pd1 being missing still depends on the (possibly missing) value of mean_pd1, even after we have controlled for age25",
+          "url": "https://discovery.ucl.ac.uk/10150989/2/Pham_Missing%20data%2C%20part%202.%20Missing%20data%20mechanisms_AAM.pdf",
+          "title": "Microsoft Word - Pham_Missing data, part 2. Missing data mechanisms_AAM.docx"
+        }
+      ],
+      "verification": "Recompute indicator patterns from normalized source data; inspect maps for CRS/extent/denominator mismatches; audit covariates used and spatial/time dependence assumptions. If using a test/model, report specification, sample size, effect sizes and uncertainty; check sensitivity to neighborhood or strata choices. Phrase conclusions as observed patterns plus explicit unverified assumptions."
+    },
+    "compute_and_audit_python_summaries": {
+      "id": "compute_and_audit_python_summaries",
+      "decision_id": "implementation_validation",
+      "trigger": "When operationalizing assessment in Python for DataFrame/GeoDataFrame attributes or raster bands, especially if interpreting library null behavior or mask polarity.",
+      "action": "Use pandas isna as the baseline for supported NA scalars, but add only explicitly approved sentinel/token predicates; keep geometry separate from ordinary attributes. In GeoPandas report geometry missing and geometry empty independently. For rasterio use read_masks (nonzero valid) or read(masked=True) (True in masked-array mask means invalid), check mask/nodata metadata per band and avoid zero-value assumptions. Build non-mutating summaries and validate counts against known dimensions and independent raw frequencies.",
+      "limits": "Library and file-format behavior is version/driver-specific. A helper for pandas columns does not account for geometry missing/empty, raster masks, structural inapplicability, invalid values, or feature coverage gaps; those need separate checks. Do not apply table row-count logic to raster area coverage or spatial joins without harmonized units.",
+      "evidence": [
+        {
+          "source_id": "src_36c8a72a7f4fc0fe",
+          "text_sha256": "2ec553d87a3f7a7fdfe177571058a38f6ea7e4b29ba7250484026d422bb7e862",
+          "quote": "Empty strings are not considered NA values. None is considered an NA value.",
+          "url": "https://pandas.pydata.org/pandas-docs/version/2.1/reference/api/pandas.Index.isna.html",
+          "title": "pandas 2.1.4 documentation"
+        },
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "Missing geometries are unknown values in a GeoSeries.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "values in a masked array\u2019s mask indicate that the corresponding data elements are invalid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Run small known-answer and adversarial tests for NaN/None/pd.NA, empty string, legitimate zero, sentinels, empty/missing geometry, and raster mask polarity. Assert input frames remain unchanged and counts/rates reconcile. Record actual library versions and test unavailable GIS packages explicitly rather than extrapolating."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "nulls_blank_zero_preserved",
+          "reference": "Hand-counted: only pandas null is missing by default; blank string and numeric zero remain observed.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "column": "v",
+              "eligible": 3,
+              "missing": 1,
+              "observed": 2,
+              "missing_rate": 0.3333333333333333
+            },
+            {
+              "column": "z",
+              "eligible": 3,
+              "missing": 0,
+              "observed": 3,
+              "missing_rate": 0.0
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "column": "v",
+              "eligible": 3,
+              "missing": 1,
+              "observed": 2,
+              "missing_rate": 0.3333333333333333
+            },
+            {
+              "column": "z",
+              "eligible": 3,
+              "missing": 0,
+              "observed": 3,
+              "missing_rate": 0.0
+            }
+          ]
+        },
+        {
+          "id": "confirmed_sentinel_and_null",
+          "reference": "Hand-counted: explicit -9999 sentinel plus null are missing, 4 observed.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "column": "a",
+              "eligible": 3,
+              "missing": 2,
+              "observed": 1,
+              "missing_rate": 0.6666666666666666
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "column": "a",
+              "eligible": 3,
+              "missing": 2,
+              "observed": 1,
+              "missing_rate": 0.6666666666666666
+            }
+          ]
+        },
+        {
+          "id": "empty_input_undefined_rate",
+          "reference": "An empty analysis universe has zero eligible observations and undefined rate (None), not 0 percent.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "column": "value",
+              "eligible": 0,
+              "missing": 0,
+              "observed": 0,
+              "missing_rate": null
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "column": "value",
+              "eligible": 0,
+              "missing": 0,
+              "observed": 0,
+              "missing_rate": null
+            }
+          ]
+        },
+        {
+          "id": "all_missing",
+          "reference": "Hand-counted all-missing boundary case.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "column": "x",
+              "eligible": 2,
+              "missing": 2,
+              "observed": 0,
+              "missing_rate": 1.0
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "column": "x",
+              "eligible": 2,
+              "missing": 2,
+              "observed": 0,
+              "missing_rate": 1.0
+            }
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/missingness.py": "fa2757010484fd2ca925ca023e907a67dd169c34a14a456a87ac60bca1b7ff3f"
+      },
+      "suite_sha256": "d3b9d9182507cbd67b2209815855d0561cdeb40ae9d6f5d29488189d69733032",
+      "draft_sha256": "2d9e819de418f0a7ae554ac8d39b732a762ed74da839727470bed9a348175a50",
+      "asset_hashes": {
+        "SKILL.md": "2d9e819de418f0a7ae554ac8d39b732a762ed74da839727470bed9a348175a50",
+        "cases.json": "1d056eeb3215e37e2ac369c88ba57cffe64eb01b31483df8ab9043e4a9b7b618",
+        "missingness.py": "fa2757010484fd2ca925ca023e907a67dd169c34a14a456a87ac60bca1b7ff3f"
+      },
+      "goal_sha256": "39a02ed9d1fed29061d67640cb1cad2692e712df779759284210c944a5c172ae",
+      "rule_sha256": "bf3a03c90095ef65837a039a1e3be6f7ec1cf8706d7c9ed235a4f3d121584ebd"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,2 @@
+import os,pandas as pd
+D=os.environ['AGENT_DATA_DIR']; a=pd.read_csv(os.path.join(D,'acs_wa.csv'),dtype={'GEOID':str}); k=a[a.GEOID.str.startswith('53033')]; z=k[k.total_population_est<=0]; print('zero',len(z),z[['GEOID','NAME','total_population_est']].to_string(index=False))

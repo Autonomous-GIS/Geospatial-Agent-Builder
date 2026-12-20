@@ -1,0 +1,39 @@
+import os,json,warnings
+from pathlib import Path
+import geopandas as gpd, pandas as pd, numpy as np
+from libpysal.weights import Queen, Rook
+from esda.moran import Moran, Moran_Local
+from statsmodels.stats.multitest import multipletests
+root=Path(os.environ['AGENT_DATA_DIR']); ws=Path(os.environ['AGENT_WORKSPACE'])
+files=sorted(root.glob('nta_population_*.gpkg'))
+parts=[gpd.read_file(f) for f in files]
+allg=pd.concat(parts,ignore_index=True); valid=allg[allg.age65_share_pct.notna()].copy().reset_index(drop=True)
+
+def run(g, kind, label, keep=False):
+ w=kind.from_dataframe(g,silence_warnings=True,use_index=False); w.transform='r'
+ y=g.age65_share_pct.to_numpy()
+ np.random.seed(6192026)
+ m=Moran(y,w,permutations=9999,two_tailed=True)
+ lm=Moran_Local(y,w,permutations=9999,seed=6192026,n_jobs=1)
+ fdr=multipletests(lm.p_sim,method='fdr_bh')[0]
+ summary={'label':label,'weights':kind.__name__,'n':len(g),'moran_I':float(m.I),'expected_I':float(m.EI),'z_norm':float(m.z_norm),'p_norm':float(m.p_norm),'p_permutation':float(m.p_sim),'permutations':9999,'n_components':int(w.n_components),'island_n':len(w.islands),'mean_neighbors':float(np.mean(list(w.cardinalities.values()))),'local_HH_nominal_n':int(((lm.q==1)&(lm.p_sim<.05)).sum()),'local_HH_fdr_n':int(((lm.q==1)&fdr).sum()),'local_HH_fdr_names':g.loc[(lm.q==1)&fdr,'ntaname'].astype(str).tolist()}
+ local=pd.DataFrame({'analysis':label,'boroname':g.boroname,'nta2020':g.nta2020,'ntaname':g.ntaname,'age65_share_pct':g.age65_share_pct,'local_quadrant':lm.q,'local_moran_I':lm.Is,'local_z_sim':lm.z_sim,'local_p_sim':lm.p_sim,'local_p_fdr_reject':fdr})
+ if keep:return summary,local,w,m,lm
+ return summary
+summ=[]
+rs,loc,w,m,lm=run(valid,Queen,'Brooklyn + Queens pooled',True); summ.append(rs)
+for b in ('Brooklyn','Queens'):
+ summ.append(run(valid[valid.boroname==b].reset_index(drop=True),Queen,b))
+summ.append(run(valid,Rook,'Brooklyn + Queens rook sensitivity'))
+loc.to_csv(ws/'local_moran_results.csv',index=False)
+# Data coverage metrics
+coverage={}
+for b,g in allg.groupby('boroname'):
+ v=g.age65_share_pct.notna()
+ coverage[b]={'neighborhoods_total':int(len(g)),'neighborhoods_valid':int(v.sum()),'neighborhoods_missing':int((~v).sum()),'population_total_estimate':float(g.total_population_estimate.sum()),'population_valid_share_estimate':float(g.loc[v,'total_population_estimate'].sum()),'population_coverage':float(g.loc[v,'total_population_estimate'].sum()/g.total_population_estimate.sum())}
+coverage['all']={'neighborhoods_total':int(len(allg)),'neighborhoods_valid':int(allg.age65_share_pct.notna().sum()),'neighborhoods_missing':int(allg.age65_share_pct.isna().sum()),'population_total_estimate':float(allg.total_population_estimate.sum()),'population_valid_share_estimate':float(allg.loc[allg.age65_share_pct.notna(),'total_population_estimate'].sum()),'population_coverage':float(allg.loc[allg.age65_share_pct.notna(),'total_population_estimate'].sum()/allg.total_population_estimate.sum())}
+result={'dataset_files':[str(p) for p in files],'source_metadata':{p.stem:p.with_suffix('.metadata.json').read_text() for p in files},'crs':str(valid.crs),'share_definition':'age65_count_estimate / total_population_estimate, percent; persons aged 65+','period':'ACS 2020-2024 5-year estimates; 2020 NYC Neighborhood Tabulation Areas; tract-based NTA equivalency','coverage':coverage,'analyses':summ,'method':'Global Moran I on continuous neighborhood age65_share_pct using row-standardized polygon Queen contiguity; permutation inference 9,999; local Moran exploratory screen with BH-FDR; rook contiguity sensitivity; borough-specific Queen analyses. No ACS sampling MOEs propagated.'}
+(ws/'older_resident_spatial_analysis.json').write_text(json.dumps(result,indent=2))
+task={'objective':'Assess whether the neighborhood-level share of residents aged 65+ exhibits a meaningful geographic pattern and rate evidence strength.','definitions':{'older_residents':'Population aged 65+ per dataset age65_count_estimate.','measure':'age65_share_pct (estimated percent of total population), a share rather than older-resident count.','population_and_space':'NYC Neighborhood Tabulation Areas in Brooklyn and Queens only; 2020 NTA support.','time':'ACS 2020-2024 5-year estimates assigned from 2024 census tracts to 2020 NTAs via DCP tract-to-NTA equivalency; not official NTA ACS estimates.','inference':'Descriptive spatial autocorrelation, not causal inference.'},'selected_method':'Global Moran I of continuous share under row-standardized Queen contiguity, 9,999 random permutations; borough-specific repeats and Rook contiguity sensitivity; local Moran HH exploratory screen with BH-FDR correction.','inputs':[{'path':str(p),'provenance':'Local source file; metadata documents Census ACS 2024 ACS5, NYC DCP 2020 NTA boundaries and tract-to-NTA crosswalk.','valid_time':'ACS 2020-2024; 2020 NTA geography; 2024 TIGER/Line tracts','units':'share percent and estimated persons'} for p in files], 'verified_evidence':['Both GeoPackages read successfully; 151 NTA polygons total (69 Brooklyn, 82 Queens), 114 valid shares and 37 null shares.','Geometry validity check passed on all source polygons; CRS EPSG:4326. Polygon contiguity, not planar distance, used.','Valid share estimates cover ~99.997% of total estimated population in these files; nulls are concentrated in low/no-resident parks, cemeteries, airports and similar areas.','Global Queen Moran I is strongly positive in pooled and borough-specific results; pooled Rook sensitivity remains strongly positive.','Local HH evidence diminishes after multiple-testing correction; ACS sampling margins of error were not available/propagated.'],'artifacts':['Workspace/older_resident_spatial_analysis.json','Workspace/local_moran_results.csv'],'completed_operations':['Read source metadata and data.','Checked geometry validity, CRS, missingness, units, time support and population coverage.','Computed pooled, borough-specific and rook-sensitivity Moran statistics with 9,999 permutations.','Computed local Moran candidate HH results and BH-FDR adjustment.'],'unresolved_assumptions':['ACS sampling uncertainty not reflected; spatial permutation inference conditional on estimated shares.','The spatial randomization null assumes exchangeability of observed neighborhood shares over the fixed adjacency structure.','Areal estimates/crosswalk may mask within-neighborhood variability; aggregate association does not imply individual exposure or mechanism.','Missing polygon shares are excluded rather than imputed; although estimated population coverage is nearly complete, boundary support may be affected.','Only Brooklyn and Queens are observed; do not extrapolate to all NYC.'],'validation_gates':{'geometry_validity':'passed','CRS_recorded':'passed','missing_values_preserved_and_coverage_audited':'passed','alternative_spatial_weights':'passed; rook sensitivity positive (but has islands)','borough_subsets':'passed','permutation_count':'9999; p minimum resolution 0.0001','MOE_propagation':'unavailable; limits evidence strength/local confirmation'},'next_action':'Report strong conditional evidence of global positive spatial pattern in these two boroughs; qualify local clusters and sampling uncertainty.'}
+(ws/'skill_task_state.json').write_text(json.dumps(task,indent=2))
+print(json.dumps({'global_summary':summ,'coverage':coverage,'local_fdr_HH':loc.loc[(loc.local_quadrant==1)&loc.local_p_fdr_reject,['ntaname','age65_share_pct','local_p_sim']].to_dict('records'),'artifacts':[str(ws/'skill_task_state.json'),str(ws/'older_resident_spatial_analysis.json'),str(ws/'local_moran_results.csv')]},indent=2))

@@ -1,0 +1,308 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_bucvv669/skills/python-spatial-autocorrelation_r001/SKILL.md",
+    "skill_sha256": "36ebcf5985fd1897ca7d709163cef57d53553ecde24666014f8f399116a0983b",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "e9eeec4599c239b977a8b42330a9c46ca9053d988977af9a620cd5b575635f78",
+      "autocorr_checks.py": "fcc667dbf1e41f70d6eb40bfdea326014da9e9c33c73a5829a7d7c002fc0deea",
+      "autocorr_checks_cases.json": "dece6b93f7f1e556a584ce5fb30ae81f2159f46b60afc36ffb21111677d5f023"
+    },
+    "goal_sha256": "75cf478c0a21b03631519f20d272f1d30ed1273d865ffafb95c1b46e0d2b9180",
+    "rule_sha256": "779a87c61476319b6bed973294f001d12e978b2291d9402bbf399c1a0c83b496",
+    "limitations": [
+      "No independent reference suite or user dataset was supplied; the only executable checks were four self-authored cases for the dependency-free preflight helper, not validation of PySAL statistics.",
+      "The GeoPandas/libpysal/esda analysis snippet was not executed end-to-end in a pinned environment. Verify installed API signatures, quadrant coding, weight ID semantics, and random-number behavior before use.",
+      "Guidance is scoped to exploratory spatial autocorrelation for spatially indexed attributes; specialized point-process, causal, spatial regression, network, and spatiotemporal analyses require additional methods."
+    ],
+    "export_hashes": {
+      "SKILL.md": "36ebcf5985fd1897ca7d709163cef57d53553ecde24666014f8f399116a0983b",
+      "autocorr_checks.py": "fcc667dbf1e41f70d6eb40bfdea326014da9e9c33c73a5829a7d7c002fc0deea",
+      "autocorr_checks_cases.json": "dece6b93f7f1e556a584ce5fb30ae81f2159f46b60afc36ffb21111677d5f023"
+    }
+  },
+  "goal": {
+    "title": "Python spatial autocorrelation analysis",
+    "purpose": "Equip a Python-based GIS agent to choose, implement, interpret, and verify spatial autocorrelation analyses without treating one statistic or workflow as universally appropriate.",
+    "intended_tasks": [
+      "Design exploratory global spatial autocorrelation analyses for numeric spatial attributes",
+      "Identify and analyze local clusters, outliers, and spatially varying association",
+      "Select and document spatial weights appropriate to geometry, scale, and study design",
+      "Implement analyses with Python GIS/spatial statistics libraries and diagnose common pitfalls",
+      "Interpret statistical outputs, permutation inference, and sensitivity to modeling choices"
+    ],
+    "context": "Assume the future agent works with spatially indexed observations and Python geospatial data structures, but dataset geometry, CRS, measurement scale, sampling design, and software versions are not specified. Give bounded, decision-oriented guidance; distinguish descriptive spatial pattern assessment from causal inference and model residual diagnostics.",
+    "limits": [
+      "Do not assume a particular dataset, coordinate system, spatial scale, weights matrix, or hypothesis in advance.",
+      "Do not claim that Moran's I or any other single statistic is appropriate for every data type or spatial process.",
+      "Do not treat statistical significance as practical importance or causal explanation.",
+      "Provide runnable examples only when APIs and assumptions can be supported; otherwise label pseudocode and require version checks.",
+      "No independent evaluation cases or data are supplied; distinguish self-authored verification from external validation."
+    ],
+    "decisions": [
+      {
+        "id": "weights",
+        "question": "How should spatial weights be selected, built, standardized, and checked for the particular geometry and scale?",
+        "why_it_matters": "Weights encode the operational meaning of neighborhood and can change the statistic, inference, and islands; arbitrary or invalid weights undermine conclusions.",
+        "verification": "Inspect neighbor counts, islands/components, symmetry/direction, row sums and weight coding; map edges and compare plausible alternatives motivated by scale."
+      },
+      {
+        "id": "global",
+        "question": "When and how should global spatial autocorrelation statistics and their inferential assumptions be selected and interpreted?",
+        "why_it_matters": "Global statistics summarize different dependence structures, and significance depends on null model, permutation design, data properties, and weights.",
+        "verification": "Check data/weights alignment, statistic-specific assumptions and null, analytical versus permutation inference, reproducibility, and sensitivity to reasonable weights."
+      },
+      {
+        "id": "local",
+        "question": "When should local indicators or local association methods be used, and how should their results account for multiple testing and classification?",
+        "why_it_matters": "Local statistics identify spatially specific patterns but are not interchangeable with global tests and can generate many false discoveries or unstable labels.",
+        "verification": "Check local statistic and quadrant conventions, permutation settings, multiplicity treatment, map alignment, and stability under defensible alternatives."
+      },
+      {
+        "id": "implementation",
+        "question": "What Python implementation and data-quality safeguards prevent errors in spatial autocorrelation workflows?",
+        "why_it_matters": "CRS, geometry validity, row ordering, missing data, weights alignment, API/version differences, and numerical edge cases can silently invalidate outputs.",
+        "verification": "Use a reproducible minimal workflow with explicit alignment and assertions, inspect package versions/signatures, and validate output properties against independent calculations or known cases."
+      },
+      {
+        "id": "interpretation",
+        "question": "What conclusions can spatial autocorrelation analysis support, and how should uncertainty, practical meaning, and limitations be communicated?",
+        "why_it_matters": "Association statistics are descriptive/inferential summaries, not explanations of mechanisms or causal effects; scale and data construction constrain interpretation.",
+        "verification": "Ensure claims name variable, weights/scale, statistic, null/inference, effect direction/magnitude, uncertainty/multiplicity, and avoid causal language."
+      }
+    ]
+  },
+  "rules": {
+    "select-and-audit-weights": {
+      "id": "select-and-audit-weights",
+      "decision_id": "weights",
+      "trigger": "Before any autocorrelation statistic, when neighborhood relation is not already dictated by a network/design.",
+      "action": "Choose contiguity for areal contact (Rook for shared edges, Queen including shared vertices), distance/kNN for proximity or point data, or a domain-specific graph when interactions follow networks; justify scale and standardization. Audit islands, components, degree distribution, IDs/order, symmetry and mapped links; compare plausible alternatives as sensitivity checks.",
+      "limits": "No weights definition is universally correct. Project coordinates for metric distances. Do not silently remove islands or assume row-standardization repairs an unsuitable graph; KNN can be asymmetric, and islands need explicit treatment.",
+      "evidence": [
+        {
+          "source_id": "src_7f0767c37d4beb0c",
+          "text_sha256": "409623a8faf2d3825e7ba1012cf1748dbbf071b65ac88578c8b5330afdf241fd",
+          "quote": "Queen neighbors are based on a more inclusive condition that requires only a shared vertex between two states:",
+          "url": "https://pysal.org/libpysal/v4.14.1/user-guide/weights/weights.html",
+          "title": "Spatial Weights \u2014 libpysal v4.14.1 Manual"
+        },
+        {
+          "source_id": "src_7f0767c37d4beb0c",
+          "text_sha256": "409623a8faf2d3825e7ba1012cf1748dbbf071b65ac88578c8b5330afdf241fd",
+          "quote": "There are 29 disconnected observations",
+          "url": "https://pysal.org/libpysal/v4.14.1/user-guide/weights/weights.html",
+          "title": "Spatial Weights \u2014 libpysal v4.14.1 Manual"
+        }
+      ],
+      "verification": "Confirm weights ID order equals analysis row order, inspect w.n, w.islands, cardinalities and plot edges over geometry; test row sums when row-standardized and report graph connectivity/symmetry."
+    },
+    "choose-global-statistic-inference": {
+      "id": "choose-global-statistic-inference",
+      "decision_id": "global",
+      "trigger": "When testing whether a numeric attribute has overall spatial association, after defining units, outcome, null and weights.",
+      "action": "Use global Moran's I as a broad, signed summary of neighboring similarity; Geary's C emphasizes local differences, while Getis-Ord G tests concentration of high or low values and join-count statistics suit categorical attributes. Use a clearly stated analytical reference or permutation reference with a documented permutation count; choose one-/two-sided alternative from the hypothesis, not after seeing results. For reproducibility, check whether the installed global API supports a seed or requires an explicit library RNG setup.",
+      "limits": "I is not restricted to -1..1 under every weights configuration, and it is not a measure of mechanism. The null and inference (normality/free sampling vs randomization; permutation scheme) affect p-values. Permutation p-values have finite resolution; multiple weights/outcomes constitute analytical flexibility.",
+      "evidence": [
+        {
+          "source_id": "src_7a705bc4933685b8",
+          "text_sha256": "f591433fdce613ceb609cb2141e1f6ad265ec4f091f461369fc1b1d0cdf96cbf",
+          "quote": "(if permutations>0)\np-value based on permutations (one-tailed)\nnull: spatial randomness",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran.html",
+          "title": "esda"
+        },
+        {
+          "source_id": "src_55c8c5998bb403da",
+          "text_sha256": "4156d88c89085ea66d3ed9a7991620ec3281140a287076751f052966bfe5d768",
+          "quote": "compare the observed statistic to a permutation reference distribution",
+          "url": "https://pysal.org/esda/stable/user-guide/global_morans_i.html",
+          "title": "https://pysal.org/esda/stable/user-guide/global_morans_i.html"
+        }
+      ],
+      "verification": "Check package documentation for actual tail convention, seed API and p-value field; report I, null expectation/reference, p and inference type, permutation count; compare plausible justified weights and inspect scatterplot."
+    },
+    "interpret-local-statistics": {
+      "id": "interpret-local-statistics",
+      "decision_id": "local",
+      "trigger": "When question requires locating clusters/outliers or local variation rather than only an overall summary.",
+      "action": "Use local Moran for similar high-high/low-low clusters and dissimilar high-low/low-high spatial outliers; use Getis-Ord Gi* for local high/low concentration, local join counts for binary categories, or local Geary when local dissimilarity is the target. Use the intended local permutation null, map only interpretable results and account for many correlated tests with an explicit multiplicity strategy (e.g. FDR or conservative family-wise control).",
+      "limits": "Local statistics are not equivalent to the global test, local significance does not establish mechanism, and quadrant coding differs across software options. Do not label all significant positive local Moran values 'hotspots'; verify the high/low quadrant and field conventions.",
+      "evidence": [
+        {
+          "source_id": "src_e48020f554140b23",
+          "text_sha256": "b62eb874405f25b6147d80b896b15de1264bd1313680dc2dd2f20c16c37cbb64",
+          "quote": "The Moran scatterplot is a useful bridge between visualization and inference. It relates each neighborhood\u2019s value to the average value of its neighbors and organizes the observations into the familiar four quadrants of high-high, low-low, high-low, and low-high association.",
+          "url": "https://pysal.org/esda/stable/user-guide/local_spatial_autocorrelation.html",
+          "title": "https://pysal.org/esda/stable/user-guide/local_spatial_autocorrelation.html"
+        },
+        {
+          "source_id": "src_e48020f554140b23",
+          "text_sha256": "b62eb874405f25b6147d80b896b15de1264bd1313680dc2dd2f20c16c37cbb64",
+          "quote": "A separate statistical test is conducted for\nevery single location",
+          "url": "https://pysal.org/esda/stable/user-guide/local_spatial_autocorrelation.html",
+          "title": "https://pysal.org/esda/stable/user-guide/local_spatial_autocorrelation.html"
+        }
+      ],
+      "verification": "Cross-check quadrant IDs using documented geoda_quads setting, compare output length/order to geometry, map significant classes and adjusted p-values; rerun seed and plausible weights and note classification stability."
+    },
+    "data-alignment-validity": {
+      "id": "data-alignment-validity",
+      "decision_id": "implementation",
+      "trigger": "When preparing GeoDataFrame attributes and spatial weights for inference.",
+      "action": "Create one analysis table with unique stable IDs, explicitly handle missing/nonfinite values before constructing weights, apply identical row filtering/order to geometry, y and weights; verify CRS and valid/nonempty geometries before contiguity construction. Record PySAL versions and set a local permutation seed; inspect exact installed API and result fields before production use.",
+      "limits": "Dropping missing rows after creating weights invalidates alignment; arbitrary imputation changes the estimand. Coordinate reprojection is required for distance weights with metric thresholds. Coincident/duplicate geometries and slivers can alter topology; report repairs and ensure IDs are retained.",
+      "evidence": [
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "spatial weights instance as W or Graph aligned with y",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        },
+        {
+          "source_id": "src_7a705bc4933685b8",
+          "text_sha256": "f591433fdce613ceb609cb2141e1f6ad265ec4f091f461369fc1b1d0cdf96cbf",
+          "quote": "weights transformation, default is row-standardized \u201cr\u201d.",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran.html",
+          "title": "esda"
+        }
+      ],
+      "verification": "Assert unique row IDs; len(y)==w.n==len(geometry); compare w.id_order to IDs where supported; assert finite nonconstant y and inspect all dropped rows/islands. Test row-standardized lag scale and reproducibility under fixed seed."
+    },
+    "bounded-interpretation": {
+      "id": "bounded-interpretation",
+      "decision_id": "interpretation",
+      "trigger": "When presenting results, whether significant or not.",
+      "action": "State the attribute and spatial units, weights relationship/standardization/scale, statistic and observed magnitude, null/permutation or analytical inference, p-value and multiplicity handling, islands/missingness, and sensitivity. Describe evidence for positive/negative/weak association as an attribute pattern at the chosen scale; distinguish no evidence from proof of no association and avoid causal or mechanistic claims.",
+      "limits": "A p-value is not effect size or practical importance. Aggregation, spatial scale, uneven areal size/rates, spatial trends and the modifiable areal unit problem can drive patterns. Global null result can coexist with localized patterns; map-based exploration may be post hoc.",
+      "evidence": [
+        {
+          "source_id": "src_55c8c5998bb403da",
+          "text_sha256": "4156d88c89085ea66d3ed9a7991620ec3281140a287076751f052966bfe5d768",
+          "quote": "compare the observed statistic to a permutation reference distribution",
+          "url": "https://pysal.org/esda/stable/user-guide/global_morans_i.html",
+          "title": "https://pysal.org/esda/stable/user-guide/global_morans_i.html"
+        },
+        {
+          "source_id": "src_e48020f554140b23",
+          "text_sha256": "b62eb874405f25b6147d80b896b15de1264bd1313680dc2dd2f20c16c37cbb64",
+          "quote": "distinguish global evidence of autocorrelation from local patterns",
+          "url": "https://pysal.org/esda/stable/user-guide/local_spatial_autocorrelation.html",
+          "title": "https://pysal.org/esda/stable/user-guide/local_spatial_autocorrelation.html"
+        }
+      ],
+      "verification": "Audit each sentence against recorded analysis choices and confirm it does not infer causes, universal scale-invariant patterns, or certainty from nonsignificance; include sensitivity and a plain-language magnitude summary."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "aligned_valid_values",
+          "reference": "Self-authored invariant: same unique IDs/order, finite nonconstant values should pass.",
+          "origin": "builder_authored",
+          "expected": {
+            "ok": true,
+            "n": 3,
+            "issues": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "ok": true,
+            "n": 3,
+            "issues": []
+          }
+        },
+        {
+          "id": "catch_alignment_and_invalids",
+          "reference": "Self-authored counterexample: duplicate IDs, nonfinite attribute, and different weights order must be flagged.",
+          "origin": "builder_authored",
+          "expected": {
+            "ok": false,
+            "n": 3,
+            "issues": [
+              "duplicate_ids",
+              "nonfinite_or_nonnumeric_values",
+              "weights_id_order_mismatch"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "ok": false,
+            "n": 3,
+            "issues": [
+              "duplicate_ids",
+              "nonfinite_or_nonnumeric_values",
+              "weights_id_order_mismatch"
+            ]
+          }
+        },
+        {
+          "id": "reject_constant_attribute",
+          "reference": "Self-authored numerical edge case: a constant attribute has undefined/degenerate standardization for Moran analysis.",
+          "origin": "builder_authored",
+          "expected": {
+            "ok": false,
+            "n": 3,
+            "issues": [
+              "zero_variance"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "ok": false,
+            "n": 3,
+            "issues": [
+              "zero_variance"
+            ]
+          }
+        },
+        {
+          "id": "length_mismatch",
+          "reference": "Self-authored alignment invariant: IDs, values and weights ID lengths must agree.",
+          "origin": "builder_authored",
+          "expected": {
+            "ok": false,
+            "n": 2,
+            "issues": [
+              "id_value_length_mismatch",
+              "weights_length_mismatch"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "ok": false,
+            "n": 2,
+            "issues": [
+              "id_value_length_mismatch",
+              "weights_length_mismatch"
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/autocorr_checks.py": "fcc667dbf1e41f70d6eb40bfdea326014da9e9c33c73a5829a7d7c002fc0deea"
+      },
+      "suite_sha256": "fd46673205fbb3dd77c8b6dd23a3fdabebaf3f9cd46e40d3da01acc37defaaf3",
+      "draft_sha256": "e9eeec4599c239b977a8b42330a9c46ca9053d988977af9a620cd5b575635f78",
+      "asset_hashes": {
+        "SKILL.md": "e9eeec4599c239b977a8b42330a9c46ca9053d988977af9a620cd5b575635f78",
+        "autocorr_checks.py": "fcc667dbf1e41f70d6eb40bfdea326014da9e9c33c73a5829a7d7c002fc0deea",
+        "autocorr_checks_cases.json": "dece6b93f7f1e556a584ce5fb30ae81f2159f46b60afc36ffb21111677d5f023"
+      },
+      "goal_sha256": "75cf478c0a21b03631519f20d272f1d30ed1273d865ffafb95c1b46e0d2b9180",
+      "rule_sha256": "779a87c61476319b6bed973294f001d12e978b2291d9402bbf399c1a0c83b496"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

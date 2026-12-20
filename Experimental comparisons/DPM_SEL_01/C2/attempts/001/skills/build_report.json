@@ -1,0 +1,199 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_24ccopiz/skills/python-tabular-to-spatial_r001/SKILL.md",
+    "skill_sha256": "caa0620f98d678357306940e14414aa4f1a36c20b2e874860b86574ce727cfb1",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "c9878edade25832dc762e7ce111c8db69936a89537fb58cad93647637c5cc550"
+    },
+    "goal_sha256": "16ad8ad3645680e86842ffcc0219a51c98fbfeecc04ac0c557f8c1052c6e0bae",
+    "rule_sha256": "5225c913a9c3ae17da5f139c2bf141fc012cfb193dc39a9f0975d07ab81c9d34",
+    "limitations": [
+      "Provisional guidance; no independent supplied evaluation suite was available, and the declared tool set in this build did not expose run_checks.",
+      "The example was only smoke-tested in the build environment (GeoPandas 1.2.0, pandas 2.3.3, NumPy 2.4.6) on a small synthetic lon/lat table; this is not comprehensive validation across drivers, schemas, coordinate systems, or library versions.",
+      "CRS and geometry semantics remain dataset-specific and cannot be inferred from the skill alone; future agents must obtain metadata and verify known locations.",
+      "No guarantee of semantic correctness or improvement on unseen GIS tasks; examine published evidence and adapt to installed library versions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "caa0620f98d678357306940e14414aa4f1a36c20b2e874860b86574ce727cfb1"
+    }
+  },
+  "goal": {
+    "title": "Python tabular-to-spatial conversion",
+    "purpose": "Build reusable guidance for a Python GIS agent that converts tabular records into spatial vector data, preserving record meaning and producing verifiable outputs.",
+    "intended_tasks": [
+      "Create point geometries from coordinate columns",
+      "Interpret and convert coordinate reference systems correctly",
+      "Use existing WKT/WKB or geometry-like tabular fields where appropriate",
+      "Validate, export, and verify spatial datasets produced from tables",
+      "Diagnose missing, malformed, ambiguous, or contradictory spatial fields"
+    ],
+    "context": "Assume the future agent has a pandas-like table and access to Python GIS libraries such as GeoPandas, Shapely, and pyproj, but input schemas, CRS, formats, and software versions may vary. User says tabular-to-spatial broadly; interpret as vectorization from coordinates or existing geometry representations, not rasterization or a mandate to geocode every address-only table.",
+    "limits": [
+      "Do not infer an unknown CRS, coordinate axis order, units, datum, or intended geometry type from numeric values alone; report ambiguity and seek metadata if available.",
+      "Address-only geocoding is an external-data and policy-sensitive task; mention it as a separate option, but do not make geocoding the central conversion workflow or invent service access.",
+      "Do not claim that successful file writing proves spatial correctness; distinguish schema, geometry, CRS, and location checks.",
+      "Avoid assuming one file format or one GeoPandas API version; identify version-dependent behavior and provide verification guidance."
+    ],
+    "decisions": [
+      {
+        "id": "geometry-source",
+        "question": "Which table fields and method should be used to create geometry: coordinate columns, encoded WKT/WKB, or another representation?",
+        "why_it_matters": "Choosing the wrong source can silently create incorrect features or discard richer geometry.",
+        "verification": "Inspect field names, samples, types, units, and metadata; compare parsed feature count and selected geometries to source values; treat competing representations as contradictions rather than silently preferring one."
+      },
+      {
+        "id": "crs-coordinates",
+        "question": "What coordinate reference system, axis order, units, and transformation apply to the input coordinates?",
+        "why_it_matters": "Incorrect CRS assignment or coordinate order can displace features dramatically while leaving valid-looking geometries.",
+        "verification": "Require authoritative metadata or a defensible documented assumption; distinguish assigning source CRS from transforming coordinates; inspect bounds and known locations, then verify target CRS and transformed coordinates."
+      },
+      {
+        "id": "row-validity",
+        "question": "How should missing, nonnumeric, out-of-range, empty, or invalid geometry rows be handled while preserving provenance?",
+        "why_it_matters": "Dropping or coercing rows changes counts and may conceal malformed input or valid non-geographic coordinate systems.",
+        "verification": "Report input, accepted, rejected, and null/empty counts and row identifiers; validate geometry properties and review representative failures without destructive silent coercion."
+      },
+      {
+        "id": "geometry-semantics",
+        "question": "What geometry type and feature semantics are intended, including duplicates, multipart features, and one-row-per-feature behavior?",
+        "why_it_matters": "Coordinates alone do not specify whether rows represent points, vertices, paths, polygons, or grouped features.",
+        "verification": "Confirm schema/task semantics and output geometry type; compare records and counts; check geometry type distribution and duplicate handling against the intended model."
+      },
+      {
+        "id": "output-verification",
+        "question": "How should the spatial result be serialized and independently checked for integrity and usability?",
+        "why_it_matters": "Drivers and formats may alter field types, CRS metadata, geometry representation, or null handling.",
+        "verification": "Reopen output with an independent/read-back path; check feature count, CRS, bounds, geometry types, required attributes, and a sample of coordinates/geometries."
+      }
+    ]
+  },
+  "rules": {
+    "choose-source-and-point-order": {
+      "id": "choose-source-and-point-order",
+      "decision_id": "geometry-source",
+      "trigger": "When a table may encode location in coordinate columns, WKT/WKB, or multiple competing representations.",
+      "action": "Inspect schema and sample values; choose the representation that matches stated feature semantics. For confirmed geographic coordinates construct points with x=longitude and y=latitude; retain source IDs/values and compare competing encodings rather than silently choosing one.",
+      "limits": "XY does not determine whether rows should become points, paths, or polygons. Coordinate columns alone do not prove CRS or source axis convention. WKT/WKB parsing does not establish CRS and syntactic parsing is not full geometry validity.",
+      "evidence": [
+        {
+          "source_id": "src_1ac04846605eb0c3",
+          "text_sha256": "fa8c788cedf03072f09d86c0abb30208418745815f917d2c4c70a62bbcb674d1",
+          "quote": "In case of geographic coordinates, it is assumed that longitude is captured by\nx\ncoordinates and latitude by\ny\n.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.points_from_xy.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_1d8ce16c57ef7da0",
+          "text_sha256": "8adeed7f70a1df3bd3b5e328cf6c308523fe475ba9f93e1761c51fc649009044",
+          "quote": "Create geometries from the Well-Known Binary (WKB) representation.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.from_wkb.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Compare field mapping, record-to-geometry count, several output coordinates against input values, geometry-type distribution, and any alternate geometry representation; flag discrepancies."
+    },
+    "crs-assign-v-transform": {
+      "id": "crs-assign-v-transform",
+      "decision_id": "crs-coordinates",
+      "trigger": "When constructing geometries from coordinates with CRS metadata missing or when preparing output in another coordinate system.",
+      "action": "Establish source CRS and axis/units from metadata. Use set_crs only to label unchanged coordinates with a known CRS; use to_crs to transform coordinates after source CRS is correct. Check known locations and target purpose.",
+      "limits": "Never infer CRS solely from coordinate ranges or assign a guessed CRS to make output accepted. Reprojection does not repair wrong source coordinates; special care is required for dateline-spanning, geodesic, vertical, or high-accuracy operations.",
+      "evidence": [
+        {
+          "source_id": "src_ba91d64eedc26881",
+          "text_sha256": "3469254340197cc68a68bb12c5c6619997a4f74700d4e5ecb0150cfee0b21761",
+          "quote": "The underlying geometries are not transformed to this CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.set_crs.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_592e7d8357dfdf2a",
+          "text_sha256": "d9f556acf671a036d4f2b54fe4203cdbef18f19b7b3231b5816827f7d7a0324d",
+          "quote": "Transform all geometries in an active geometry column to a different coordinate reference system.",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoDataFrame.to_crs.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        }
+      ],
+      "verification": "Confirm source CRS evidence; check that assignment leaves coordinates unchanged and transformation changes coordinates as expected; inspect output CRS, bounds, and a known location."
+    },
+    "account-for-bad-and-empty-rows": {
+      "id": "account-for-bad-and-empty-rows",
+      "decision_id": "row-validity",
+      "trigger": "When parsing coordinates or geometries and encountering missing, malformed, non-finite, out-of-policy, empty, or invalid values.",
+      "action": "Maintain source IDs and raw values; classify parse failures, nulls, empties, invalid geometries, and policy rejects distinctly. Record counts and reasons, and only drop rows under an explicit task policy. Treat repair as a reviewed transformation that may alter geometry type.",
+      "limits": "Longitude/latitude range checks apply only when geographic lon/lat is confirmed; projected values may exceed those limits. A parse success does not prove topological validity. Do not silently coerce/reject or repair.",
+      "evidence": [
+        {
+          "source_id": "src_1d8ce16c57ef7da0",
+          "text_sha256": "8adeed7f70a1df3bd3b5e328cf6c308523fe475ba9f93e1761c51fc649009044",
+          "quote": "For a thorough check, use\nis_valid()\nafter\nconversion to geometries.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.from_wkb.html",
+          "title": "Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "will only check for missing values",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Reconcile input = retained + rejected (and any intentional aggregation/explode accounting); inspect row IDs and reasons; separately count null, empty, invalid and repaired geometries before and after action."
+    },
+    "match-geometry-to-row-semantics": {
+      "id": "match-geometry-to-row-semantics",
+      "decision_id": "geometry-semantics",
+      "trigger": "When the table's row granularity and expected spatial feature type are uncertain or when converting one row into more/less than one geometry.",
+      "action": "Resolve intended feature meaning and grouping rules before constructing geometries. Preserve one row per feature unless an explicit rule says to group, explode, or deduplicate; retain a stable key and verify output geometry types/counts.",
+      "limits": "A coordinate pair alone does not determine geometry type or feature identity. Coincident points need not represent duplicates; aggregation and grouping require explicit semantics.",
+      "evidence": [
+        {
+          "source_id": "src_1ac04846605eb0c3",
+          "text_sha256": "fa8c788cedf03072f09d86c0abb30208418745815f917d2c4c70a62bbcb674d1",
+          "quote": "Generate GeometryArray of shapely Point geometries from x, y(, z) coordinates.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.points_from_xy.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_592e7d8357dfdf2a",
+          "text_sha256": "d9f556acf671a036d4f2b54fe4203cdbef18f19b7b3231b5816827f7d7a0324d",
+          "quote": "All segments joining points are assumed to be lines in the current projection, not geodesics.",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoDataFrame.to_crs.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        }
+      ],
+      "verification": "Compare the stated row-to-feature contract with feature counts and geometry-type distribution; verify group keys and sample geometries where grouping or transformation occurs."
+    },
+    "write-and-readback-verify": {
+      "id": "write-and-readback-verify",
+      "decision_id": "output-verification",
+      "trigger": "After converting a table and writing a vector dataset, or when selecting among output formats/drivers.",
+      "action": "Choose a driver based on downstream compatibility and schema constraints; write explicit fields/ID/index choices, then reopen the output and verify count, attributes, CRS, bounds, geometry types, null/empty/valid status, and representative geometries.",
+      "limits": "Driver/engine behavior varies by software version and can alter schema or representation. Successful serialization does not validate CRS provenance or geographic correctness; use target-format documentation and avoid assuming all drivers preserve all field types.",
+      "evidence": [
+        {
+          "source_id": "src_562488d6a1721f34",
+          "text_sha256": "69b5371f52db9bba2e807353cce73ff4aa593e598086826b0d72f896a5584be4",
+          "quote": "The OGR format driver used to write the vector file.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.to_file.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_562488d6a1721f34",
+          "text_sha256": "69b5371f52db9bba2e807353cce73ff4aa593e598086826b0d72f896a5584be4",
+          "quote": "If not specified, it attempts to infer it from the file extension.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.to_file.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Reopen with GeoPandas/OGR, compare counts and critical attributes to the intended in-memory result, inspect CRS and bounds, and compare samples for geometry equality or justified precision differences."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

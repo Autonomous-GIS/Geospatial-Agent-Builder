@@ -1,0 +1,20 @@
+import os, pandas as pd, geopandas as gpd, numpy as np
+from pathlib import Path
+root=Path(os.environ['AGENT_DATA_DIR']); d=pd.read_csv(root/'acs_fl.csv',dtype={'GEOID':'string','county':'string','state':'string'})
+g=gpd.read_file(root/'tracts_fl.gpkg')
+sub=d.loc[d.county.eq('086')].copy(); geo=g.loc[g.GEOID.astype('string').str.startswith('12086')].copy()
+x=pd.to_numeric(sub.median_household_income_usd_est,errors='coerce').dropna()
+print('ranges/quantiles',x.min(),x.max(),x.quantile([0,.2,.4,.6,.8,1]).to_dict())
+print('unique',x.nunique(),'median duplicate counts',x.value_counts().head(10).to_dict())
+print('qcut',pd.qcut(x,5,duplicates='drop').value_counts(sort=False).to_dict())
+print('tract rows zero population',pd.to_numeric(sub.total_population_est,errors='coerce').eq(0).sum(),'income missing',sub.median_household_income_usd_est.isna().sum())
+print('geoid sets match',set(sub.GEOID)==set(geo.GEOID.astype('string')),'missing geometry',len(set(sub.GEOID)-set(geo.GEOID.astype('string'))),'missing data',len(set(geo.GEOID.astype('string'))-set(sub.GEOID)))
+print('geometry validity',geo.geometry.is_valid.sum(),len(geo),'empty',geo.geometry.is_empty.sum(),'crs',geo.crs,'bounds',geo.total_bounds)
+print('income extrema',sub.loc[sub.median_household_income_usd_est.idxmax(),['NAME','GEOID','total_population_est','median_household_income_usd_est']].to_dict())
+print('lowest',sub.loc[sub.median_household_income_usd_est.idxmin(),['NAME','GEOID','total_population_est','median_household_income_usd_est']].to_dict())
+print('counts values',sub.median_household_income_usd_est.isna().value_counts().to_dict())
+print('gpkg metadata tables?')
+import sqlite3
+con=sqlite3.connect(root/'tracts_fl.gpkg')
+print(con.execute("SELECT table_name, srs_id FROM gpkg_contents").fetchall())
+print('contents ext',con.execute("SELECT table_name,identifier,description,last_change FROM gpkg_contents").fetchall())

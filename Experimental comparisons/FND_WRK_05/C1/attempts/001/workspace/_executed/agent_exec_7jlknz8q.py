@@ -1,0 +1,4 @@
+import os
+from pathlib import Path
+w=Path(os.environ['AGENT_WORKSPACE']); p=w/'decision_note.md'; s=p.read_text(); s=s.replace('Road lengths are line geometries clipped to county boundaries and measured in EPSG:26912; repeat rows sharing a LINEARID (identical geometries) were counted once. County areas use those same projected polygons.', 'Road lengths are line geometries clipped to county boundaries and measured in EPSG:26912; repeat rows sharing a LINEARID (identical geometries) were counted once. No MTFCC class filter was applied, so the total reflects all mapped line classes in the roads layer, not strictly drivable roadways. County areas use those same projected polygons.')
+p.write_text(s); print('words',len(s.split()))

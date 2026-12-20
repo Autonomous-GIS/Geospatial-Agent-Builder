@@ -1,0 +1,3 @@
+import os,subprocess,sys,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; r=subprocess.run([sys.executable,w+'/analysis.py'],capture_output=True,text=True); print(r.returncode,r.stdout,r.stderr)
+d=pd.read_csv(w+'/results.csv'); print(d.shape,d.columns.tolist()); print(d.head(3).to_string(index=False)); print('missing',d.isna().sum().sum(),'rank changes',sum(d.rank_spread>0),'max rank spread',d.rank_spread.max())

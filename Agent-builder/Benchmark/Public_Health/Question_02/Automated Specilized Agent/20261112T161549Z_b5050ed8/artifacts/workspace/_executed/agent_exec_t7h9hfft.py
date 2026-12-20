@@ -1,0 +1,10 @@
+import pandas as pd, os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'places_nyc_tracts.csv')
+d=pd.read_csv(p)
+print('tracts unique',d.tractfips.nunique(), 'states',d.stateabbr.unique(),'counties',d.countyname.value_counts().to_dict())
+print('geo sample:',repr(d.geolocation.iloc[0]), repr(d.geolocation.iloc[-1]))
+print('last cols',d.columns[-4:].tolist())
+print('selected summary:')
+print(d[['totalpopulation','totalpop18plus','casthma_crudeprev','casthma_crude95ci','diabetes_crudeprev','diabetes_crude95ci']].describe().to_string())
+print('dupe tract', d.tractfips.duplicated().sum())
+print('unique geo type', d.geolocation.astype(str).str[:30].value_counts().head().to_dict())

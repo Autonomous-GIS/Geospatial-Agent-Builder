@@ -1,0 +1,224 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_9ysi9b42/skills/python-air-quality-cartography_r001/SKILL.md",
+    "skill_sha256": "eaf25c8e87f33aa78a778a5489ebd1db644f5ce4d463240276167018c1b02d8f",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "93fd2514b9e163bae0dfd5d698ecf2766d8bdaf6e01febdf2cdb33f0bda86f4b"
+    },
+    "goal_sha256": "eec7dc61b94bbda6b71148b765259c8020fbcfcb1cc7fff757c4d3ec9bf02ebe",
+    "rule_sha256": "bfcee87b6bd6f29bced6d4f2b28e385988d1880388cc151cece64f3cd7dbc937",
+    "limitations": [
+      "Conceptual guidance only; no packaged helper code or executable test suite was created or run.",
+      "No independently supplied reference suite, external expert review, or unseen-task evaluation is available; publication is provisional and is not a claim of independent validation.",
+      "AirNow AQI categories apply only to the specified US Daily AQI context; consult current jurisdiction-specific instructions for official computations and special cases.",
+      "Projection, interpolation, aggregation, completeness thresholds, class breaks, and resampling must be selected for the particular data and purpose; the skill does not prescribe universal settings.",
+      "Current third-party library APIs vary; examples are sketches and require verification against the installed versions and actual data schema."
+    ],
+    "export_hashes": {
+      "SKILL.md": "eaf25c8e87f33aa78a778a5489ebd1db644f5ce4d463240276167018c1b02d8f"
+    }
+  },
+  "goal": {
+    "title": "Python air-quality cartography",
+    "purpose": "Give a Python-based GIS agent reusable, evidence-grounded guidance for turning air-quality observations or gridded products into accurate, interpretable maps and verifiable GIS outputs.",
+    "intended_tasks": [
+      "Inspect and validate air-quality point, tabular, raster, or gridded data and its metadata",
+      "Select an appropriate map purpose, spatial representation, projection, classification and visual encoding",
+      "Implement reproducible maps using common Python geospatial and plotting tools",
+      "Export maps and spatial products with explicit metadata and quality checks"
+    ],
+    "context": "Assume an unattended, general-purpose skill for common ambient air-quality mapping. Inputs and jurisdiction are unspecified, so support common pollutant measurements, AQI products, stations and modeled grids without assuming a specific pollutant, regulatory regime, data provider, or library version. Recommend asking the task owner when those distinctions change interpretation; otherwise document bounded assumptions.",
+    "limits": [
+      "Not a substitute for regulatory interpretation, health advice, or official AQI computation rules in a specified jurisdiction",
+      "Do not infer exposure, causality, population-weighted burden, or compliance from a map alone",
+      "No universal spatial resolution, interpolation method, class breaks, color ramp, or threshold applies to all pollutants and purposes",
+      "Advice must distinguish measured concentration, modeled estimates, derived indices, and station summaries",
+      "Python examples should be version-aware and avoid implying that uninspected APIs or data schemas are guaranteed"
+    ],
+    "decisions": [
+      {
+        "id": "data_semantics",
+        "question": "What exactly does each value represent, and are units, averaging period, timestamp/time zone, pollutant/speciation, QA status and spatial support sufficient for the intended map?",
+        "why_it_matters": "Misreading a pollutant, unit, averaging interval, time basis, or point-versus-cell support can make a visually sound map substantively false.",
+        "verification": "Inspect source documentation and metadata; validate fields, units, ranges, missingness, duplicates, coordinate plausibility and time coverage; retain provenance and document unresolved ambiguity."
+      },
+      {
+        "id": "representation",
+        "question": "Should observations be mapped as stations, aggregated areas, or a continuous modeled/interpolated surface, and what projection/resolution/extent are defensible?",
+        "why_it_matters": "Representation and spatial operations can imply unsupported continuity or precision; projection and grid choices affect spatial relationships and appearance.",
+        "verification": "Compare the chosen representation to source support and map purpose; inspect CRS, transform, bounds, cell size and nodata; spot-check spatial operations and compare alternatives where consequential."
+      },
+      {
+        "id": "visual_encoding",
+        "question": "Which classification, scale, palette, labels and basemap/context make the pollutant or AQI pattern interpretable without distorting meaning?",
+        "why_it_matters": "Class breaks and color semantics affect perceived severity, comparability, accessibility and distinction between observed and estimated values.",
+        "verification": "Check legend units and interval semantics, palette behavior, missing-data appearance, color-vision accessibility, contrast, boundary cases and whether comparisons use a consistent scale."
+      },
+      {
+        "id": "processing_method",
+        "question": "Which aggregation, temporal summary, interpolation or raster processing is justified by data density, sampling design and intended inference?",
+        "why_it_matters": "Methods can overstate certainty, smear local peaks, hide temporal variability or create artifacts; there is no universally valid interpolation method.",
+        "verification": "Record method and parameters, validate outputs against source/support, inspect artifacts and nodata edges, and use spatially appropriate holdouts or sensitivity checks when making predictive claims."
+      },
+      {
+        "id": "implementation_output",
+        "question": "How should the Python workflow produce reproducible, portable cartographic and GIS outputs, and what independent checks establish correctness?",
+        "why_it_matters": "A correct-looking preview may conceal CRS, georeferencing, export, legend, or reproducibility errors.",
+        "verification": "Run data and geometry invariants, inspect saved artifact metadata and rendered output, verify scale/legend/title/source/date, and rerun from recorded inputs, environment and parameters."
+      }
+    ]
+  },
+  "rules": {
+    "aqs-observation-semantics": {
+      "id": "aqs-observation-semantics",
+      "decision_id": "data_semantics",
+      "trigger": "Input follows EPA AQS pipe-delimited or compatible raw-data semantics, or key interpretation fields are uncertain.",
+      "action": "Interpret sample duration, units, date/time and qualifiers using the AQS field definitions; verify code meanings and local-standard-time convention before temporal aggregation, and retain/describe any QA or exceptional-event filtering choices.",
+      "limits": "AQS semantics do not automatically apply to other sources. Do not invent mapping from codes, convert local standard time to civil time without source details, or discard qualifiers without justification.",
+      "evidence": [
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "A code representing the length of time that air passes through the monitoring device before it is analyzed (measured). So, it represents an averaging period in the atmosphere",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "The calendar date of the sample in Local Standard Time at the monitor.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "Codes representing any qualifiers on the data. Sample values may have up to 10 qualifiers that indicate why they are out of the ordinary.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        }
+      ],
+      "verification": "Compare input header and codes against current provider documentation; confirm the unit and sample-duration code, timezone, QA treatment, duplicate key and period boundaries; report retained and excluded records."
+    },
+    "crs-assign-versus-transform": {
+      "id": "crs-assign-versus-transform",
+      "decision_id": "representation",
+      "trigger": "A vector or tabular coordinate layer has a missing CRS or needs analysis/display in a different CRS.",
+      "action": "Set CRS metadata only when source coordinate reference is known but missing; transform coordinates between known CRSs using to_crs. Choose projection for region and purpose, and avoid planar distance/area operations in geographic degrees.",
+      "limits": "Never infer a CRS from coordinates alone or use placeholder EPSG codes. Projection selection depends on extent and task; no projection preserves every property.",
+      "evidence": [
+        {
+          "source_id": "src_52130a00d3b89ff0",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        },
+        {
+          "source_id": "src_52130a00d3b89ff0",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "In these cases, data can be re-projected using the GeoDataFrame.to_crs() command",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        }
+      ],
+      "verification": "Check recorded source CRS and coordinate units before/after; inspect transformed bounds and layer overlays against known geography; confirm analysis units are appropriate for area/distance."
+    },
+    "raster-georeferencing-verification": {
+      "id": "raster-georeferencing-verification",
+      "decision_id": "implementation_output",
+      "trigger": "A gridded product is opened, plotted, resampled, reprojected or exported.",
+      "action": "Check raster CRS and pixel-to-world georeferencing transform separately, plus dimensions, bounds, resolution and nodata/mask before analysis or display; propagate georeferencing and metadata through export.",
+      "limits": "A valid CRS does not guarantee correct transform/orientation, and a transform does not establish what bands or values mean. Do not interpret nodata as zero or resample without a reason.",
+      "evidence": [
+        {
+          "source_id": "src_5828b350f54c194c",
+          "text_sha256": "7fd6d568989cd566bf9e82054a544c1482535a390f5540ad914c6022170b45b0",
+          "quote": "There are two parts to the georeferencing of raster datasets: the definition of the local, regional, or global system in which a raster's pixels are located; and the parameters by which pixel coordinates are transformed into coordinates in that system.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_5828b350f54c194c",
+          "text_sha256": "7fd6d568989cd566bf9e82054a544c1482535a390f5540ad914c6022170b45b0",
+          "quote": "The mapping of these coordinates to \"world\" coordinates in the dataset's reference system is typically done with an affine transformation matrix.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Reopen output in Rasterio; compare CRS, transform, bounds, shape, resolution, mask/nodata and representative pixel values to intended output; visually compare placement/orientation to trusted boundaries."
+    },
+    "aqi-classes-only-for-aqi": {
+      "id": "aqi-classes-only-for-aqi",
+      "decision_id": "visual_encoding",
+      "trigger": "Map values are explicitly valid US Daily AQI values for ozone or particle pollution and the task intends those categories.",
+      "action": "Use official AQI class boundaries, names and associated colors, and present category labels and AQI unit/period. Use a quantity-appropriate encoding for raw concentration or a different jurisdiction/index.",
+      "limits": "The cited AirNow source is AQI Basics for ozone and particle pollution; it is not concentration classification or the full AQI calculation specification. Confirm current official requirements and the specific product's validity.",
+      "evidence": [
+        {
+          "source_id": "src_5d4adc00c7bdffb4",
+          "text_sha256": "c842fdfcdf0c33e5dfe760044cd84b1540c4df523aa5d56dcb095234eb9658f1",
+          "quote": "AQI Basics for Ozone and Particle Pollution",
+          "url": "https://document.airnow.gov/air-quality-index-aqi-basics.pdf",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Check source's AQI product type, jurisdiction and temporal period; verify each boundary value enters the correct class (especially 50/51, 100/101, 150/151 etc.) and legend descriptions match official categories."
+    },
+    "quantitative-color-scale": {
+      "id": "quantitative-color-scale",
+      "decision_id": "visual_encoding",
+      "trigger": "Choosing a continuous quantitative encoding for concentration, difference, or another numeric field.",
+      "action": "Choose scale type based on semantics (sequential for ordered magnitude, diverging only around a meaningful reference); generally prefer perceptually interpretable lightness progression, explicitly set normalization and legend units, and distinguish missing data.",
+      "limits": "No palette or normalization is universally correct; a sequential palette does not itself establish pollutant severity or regulatory meaning. Test accessibility and maintain common scales when comparing panels.",
+      "evidence": [
+        {
+          "source_id": "src_090cdf3b3d1401bf",
+          "text_sha256": "faeaf6be2b06b2c91a93744ceaff4341d9944d97127db1d8228972a5d3b30c08",
+          "quote": "For many applications, a perceptually uniform colormap is the best choice;",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html",
+          "title": "https://matplotlib.org/stable/users/explain/colors/colormaps.html"
+        },
+        {
+          "source_id": "src_090cdf3b3d1401bf",
+          "text_sha256": "faeaf6be2b06b2c91a93744ceaff4341d9944d97127db1d8228972a5d3b30c08",
+          "quote": "colormaps which have monotonically increasing lightness through the colormap will be better interpreted by the viewer.",
+          "url": "https://matplotlib.org/stable/users/explain/colors/colormaps.html",
+          "title": "https://matplotlib.org/stable/users/explain/colors/colormaps.html"
+        }
+      ],
+      "verification": "Review the plotted scale and legend against the variable meaning and value range; check endpoints, clipping, missing-data color and accessibility; verify comparable panels have consistent normalization."
+    },
+    "spatial-prediction-validation": {
+      "id": "spatial-prediction-validation",
+      "decision_id": "processing_method",
+      "trigger": "The map includes interpolated/modelled predictions and predictive accuracy or generalization is being evaluated.",
+      "action": "Choose validation partitions to reflect intended deployment; account for spatial dependence, using spatially separated held-out locations/blocks and, where suitable, exclusion buffers rather than relying only on random splits. Report error metrics, validation design and spatial coverage.",
+      "limits": "This paper's simulations do not identify one universally optimal scheme, and spatial separation may not match every prediction target. Direct observed-station maps do not need predictive validation.",
+      "evidence": [
+        {
+          "source_id": "src_54a4ce36787eeb78",
+          "text_sha256": "d70ec066b3c8160af5d54dd4b0df3e3b5906f968125c661abb8db65f769cf8ee",
+          "quote": "random assignment will likely assign neighboring observations to both Dout and Din.",
+          "url": "https://doi.org/10.48550/arxiv.2303.07334",
+          "title": "Assessing the performance of spatial cross-validation approaches for models of spatially structured data"
+        },
+        {
+          "source_id": "src_54a4ce36787eeb78",
+          "text_sha256": "d70ec066b3c8160af5d54dd4b0df3e3b5906f968125c661abb8db65f769cf8ee",
+          "quote": "this random assignment yields similar results as the resubstitution performance, providing over-optimistic validation results",
+          "url": "https://doi.org/10.48550/arxiv.2303.07334",
+          "title": "Assessing the performance of spatial cross-validation approaches for models of spatially structured data"
+        }
+      ],
+      "verification": "Check for spatial overlap/proximity between train and holdout using the relevant projected CRS; confirm folds reflect target locations and report held-out performance and uncertainty, not training fit."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

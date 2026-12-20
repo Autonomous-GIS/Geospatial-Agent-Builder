@@ -1,0 +1,7 @@
+import os, rasterio, numpy as np,pandas as pd, geopandas as gpd
+D=os.environ['AGENT_DATA_DIR']
+with rasterio.open(os.path.join(D,'landcover_pa.tif')) as r:
+ a=r.read(1); vals,c=np.unique(a,return_counts=True); print('raster vals counts',dict(zip(vals.tolist(),c.tolist())))
+acs=pd.read_csv(os.path.join(D,'acs_pa.csv'),dtype={'GEOID':str}); print('acs rows',len(acs),'dupes',acs.GEOID.duplicated().sum(),'geoid len',acs.GEOID.str.len().value_counts().to_dict()); print(acs[['total_population_est']].describe(), 'null',acs.total_population_est.isna().sum())
+cp=pd.read_csv(os.path.join(D,'county_population.csv'),dtype={'GEOID':str,'state_fips':str,'county_fips':str}); print('county pa rows',sum(cp.state_fips=='42')); print(cp[cp.state_fips=='42'].head().to_string(index=False)); print('pa population rows duplicate',cp[cp.state_fips=='42'].GEOID.duplicated().sum())
+t=gpd.read_file(os.path.join(D,'tracts_pa.gpkg')); print('tract IDs duplicate',t.GEOID.duplicated().sum(),'acs missing',len(set(t.GEOID)-set(acs.GEOID)),'acs extra',len(set(acs.GEOID)-set(t.GEOID))); cty=gpd.read_file(os.path.join(D,'counties.geojson')); print(cty[cty.STATEFP=='42'].shape); print(cty[cty.STATEFP=='42'][['GEOID','NAME','COUNTYFP']].head())

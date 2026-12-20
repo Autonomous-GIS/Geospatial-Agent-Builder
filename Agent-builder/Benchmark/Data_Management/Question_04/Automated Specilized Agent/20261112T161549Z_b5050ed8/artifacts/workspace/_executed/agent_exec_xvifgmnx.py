@@ -1,0 +1,2 @@
+import os,pathlib,json
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'; s=json.loads(p.read_text()); s['verified_evidence']['unresolved_record_extract']='Workspace/brooklyn_unlocated_no_address.csv (38 rows; selected by lat=lon=0, blank geometry, blank address; all have bin=0 and bbl=0)'; s['completed_operations'].append('Re-ran assertions for all 148 zero-coordinate/blank-geometry rows and exported the 38 also lacking street address for review.'); p.write_text(json.dumps(s,indent=2)); print('task record updated')

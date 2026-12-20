@@ -1,0 +1,12 @@
+import os
+path=os.path.join(os.environ['AGENT_WORKSPACE'],'analysis.py')
+s=open(path).read()
+s=s.replace("    oncounty=[]\n", "    oncounty=[]\n    geom_keys=[]\n")
+s=s.replace("            oncounty.append(str(roads.county_geoid.iloc[i])=='04013')\n", "            oncounty.append(str(roads.county_geoid.iloc[i])=='04013')\n            geom_keys.append(line.wkb)\n")
+s=s.replace("    local=sum(v for (i,v),islocal in zip(clipped,oncounty) if islocal)\n", "    local=sum(v for (i,v),islocal in zip(clipped,oncounty) if islocal)\n    unique_by_geom={}\n    for key,(_,v) in zip(geom_keys,clipped): unique_by_geom.setdefault(key,v)\n    unique_geom_length=sum(unique_by_geom.values())\n")
+s=s.replace("'clipped_density_km_per_km2':inside/area if area else np.nan,", "'clipped_density_km_per_km2':inside*1000/area if area else np.nan,")
+s=s.replace("'whole_feature_density_km_per_km2':raw/area if area else np.nan,", "'whole_feature_density_km_per_km2':raw*1000/area if area else np.nan,")
+s=s.replace("'clipped_density_county_geoid_04013':local/area if area else np.nan,", "'clipped_density_county_geoid_04013':local*1000/area if area else np.nan,\n        'exact_duplicate_excess_road_km':(inside-unique_geom_length)/1000,\n        'density_after_exact_geometry_dedup_sensitivity':unique_geom_length*1000/area if area else np.nan,\n        'half_boundary_allocated_density_sensitivity':(inside-boundary/2)*1000/area if area else np.nan,")
+s=s.replace(" 'county_attribution_difference_max_density_delta':float((df.clipped_density_km_per_km2-df.clipped_density_county_geoid_04013).max()),", " 'county_attribution_difference_max_density_delta':float((df.clipped_density_km_per_km2-df.clipped_density_county_geoid_04013).max()),\n 'exact_duplicate_excess_km_total':float(df.exact_duplicate_excess_road_km.sum()),\n 'largest_exact_duplicate_density_impact':float((df.clipped_density_km_per_km2-df.density_after_exact_geometry_dedup_sensitivity).max()),\n 'top10_dedup_sensitivity':df.head(10)[['GEOID','clipped_density_km_per_km2','density_after_exact_geometry_dedup_sensitivity','exact_duplicate_excess_road_km','half_boundary_allocated_density_sensitivity']].to_dict('records'),")
+open(path,'w').write(s)
+print('updated')

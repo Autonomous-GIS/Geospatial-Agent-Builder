@@ -1,0 +1,7 @@
+import os,json
+p=os.environ['AGENT_WORKSPACE']+'/skill_task_state.json'
+s=json.load(open(p)); s['completed_operations'] += ['Compared 484 point-in-polygon school counts with supplied NTA counts; all 484 assigned, no duplicates/unmatched, and all 50 NTA count fields agree.','Computed descriptive school locations per 10,000 all-age estimated residents and allocation units per resident; identified zero-population and low-school-count edge cases.']
+s['verified_evidence'].update({'estimated_resident_total':1404779,'boroughwide_school_location_records_per_10000_estimated_residents':3.4454,'schools_per_10000_residents_range_among_37_NTAs_with_at_least_10000_residents':[1.054,8.726],'population_scenario_units_per_1000_estimated_residents_for_positive_population_NTAs':8.5423,'equal_scenario_units_per_NTA':240,'positive_resident_NTAs_with_zero_school_records':3,'residents_in_those_NTAs':291,'zero_population_NTAs':8,'school_count_mismatches_after_point_in_polygon_recount':0})
+s['unresolved_assumptions'] += ['Equity standard (equal access versus need-weighted adequacy) not specified.','No scenario-specific siting of housing within NTAs or school catchment/service area analysis.']
+s['next_action']='Provide conditional interpretation: scenarios compare housing distribution, while current school-location/population data only support a coarse descriptive screening, not an equity determination.'
+json.dump(s,open(p,'w'),indent=2)

@@ -1,0 +1,20 @@
+import os, geopandas as gpd,pandas as pd,matplotlib.pyplot as plt, matplotlib.dates as mdates
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+D=os.environ['AGENT_DATA_DIR'];W=os.environ['AGENT_WORKSPACE']; fp=gpd.read_file(os.path.join(D,'ida_2021_lancaster_footprint.gpkg')).to_crs(26918); tr=gpd.read_file(os.path.join(D,'lancaster_2020_population_tracts.gpkg')).to_crs(26918); sc=gpd.read_file(os.path.join(D,'schools_lancaster_2021.gpkg')).to_crs(26918)
+u=fp.geometry.union_all(); x0,y0,x1,y1=fp.total_bounds; cy=(y0+y1)/2; yr=(y1-y0)+2200; xr=yr*1.35; xl=x0-(xr-(x1-x0))/2; xrgt=xl+xr; ylo=cy-yr/2; yhi=cy+yr/2
+ctx=tr.cx[xl:xrgt,ylo:yhi]; sctx=sc.cx[xl:xrgt,ylo:yhi]; near=tr[tr.intersects(u)]
+q=pd.read_csv(os.path.join(D,'conestoga_gauge_daily_2021.csv')); q.date=pd.to_datetime(q.date); q=q[q.date.between('2021-08-25','2021-09-10')]; peak=q.loc[q.discharge_cfs.idxmax()]
+fig=plt.figure(figsize=(12,10),facecolor='white'); gs=fig.add_gridspec(2,1,height_ratios=[3.5,1.2],hspace=.2,left=.09,right=.97,top=.91,bottom=.10)
+ax=fig.add_subplot(gs[0]); hx=fig.add_subplot(gs[1]);ctx.plot(ax=ax,facecolor='#f3f5f7',edgecolor='#89939d',linewidth=.7); sctx.plot(ax=ax,color='#f1a340',markersize=24,marker='^',edgecolor='#5b4636',linewidth=.4,zorder=3); fp.plot(ax=ax,facecolor='#1676a3',edgecolor='#083d56',linewidth=.4,alpha=.92,zorder=4)
+for _,r in near.iterrows():
+ p=r.geometry.representative_point(); ax.text(p.x,p.y,str(r.NAME_x),fontsize=8,color='#3f4d58',ha='center',va='center',zorder=2,bbox=dict(facecolor='white',alpha=.7,edgecolor='none',pad=1))
+ax.set_xlim(xl,xrgt);ax.set_ylim(ylo,yhi);ax.set_aspect('equal');ax.set_xlabel('UTM Zone 18N — metres (EPSG:26918)');ax.set_ylabel('');ax.set_yticks([]);ax.set_title('Lancaster study area | supplied Ida flood footprint and context',loc='left',fontsize=13,fontweight='bold')
+ax.legend(handles=[Patch(facecolor='#1676a3',edgecolor='#083d56',label='Supplied mapped footprint (29 polygons)'),Line2D([0],[0],marker='^',color='w',markerfacecolor='#f1a340',markeredgecolor='#5b4636',markersize=8,label='School location (2020–21)')],loc='lower left',frameon=True,fontsize=9)
+bar=500; bx=xl+250;by=ylo+220;ax.plot([bx,bx+bar],[by,by],color='black',lw=3);ax.plot([bx,bx],[by-25,by+25],color='black');ax.plot([bx+bar,bx+bar],[by-25,by+25],color='black');ax.text(bx+bar/2,by+70,'500 m',ha='center',fontsize=8)
+ax.annotate('N',xy=(.97,.92),xytext=(.97,.82),xycoords='axes fraction',ha='center',arrowprops=dict(arrowstyle='-|>',lw=1.5),fontsize=10,fontweight='bold')
+hx.plot(q.date,q.discharge_cfs,color='#156082',marker='o',lw=2,ms=4); hx.axvline(pd.Timestamp('2021-09-01'),color='#b33b32',ls='--',lw=1); hx.annotate('1 Sep',xy=(pd.Timestamp('2021-09-01'),3170),xytext=(-5,12),textcoords='offset points',fontsize=8,color='#9a302a',ha='right');hx.annotate('Daily max 13,800 cfs (2 Sep)',xy=(peak.date,peak.discharge_cfs),xytext=(12,-8),textcoords='offset points',fontsize=8)
+hx.set_title('Conestoga gauge daily discharge | contextual series, not local flood depth',loc='left',fontsize=10,fontweight='bold');hx.set_ylabel('cfs');hx.set_xlabel('Date (2021)');hx.xaxis.set_major_locator(mdates.DayLocator(interval=2));hx.xaxis.set_major_formatter(mdates.DateFormatter('%b %d'));hx.grid(axis='y',alpha=.25)
+fig.suptitle('HURRICANE IDA FLOODING | RETROSPECTIVE INTERNAL SCREENING MAP',x=.09,y=.97,ha='left',fontsize=15,fontweight='bold',color='#17364b')
+fig.text(.09,.035,'Footprint ≈ 0.798 km²; intersects 5 census tracts. School point intersections: 0. Source method, timestamp and accuracy unavailable.\nNo population is classified as impacted. Not an official extent, damage assessment, forecast, or operational map.',fontsize=8,color='#3b4650')
+p=os.path.join(W,'ida_2021_lancaster_incident_map.png');fig.savefig(p,dpi=200);plt.close(fig); print(p)

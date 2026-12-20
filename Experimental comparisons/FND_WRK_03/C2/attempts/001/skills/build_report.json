@@ -1,0 +1,344 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_hnbdw3n5/skills/python-gis-spatial-aggregation-reconciliation_r001/SKILL.md",
+    "skill_sha256": "f4e764e4267f3be94751f71a68742d6263be13b2c503692f8648ab8b1b33577c",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "8d39f834ecec743ab0c821ae227502ffd37a7e35a9c1d6a7f0931f8296dc7761",
+      "allocate.py": "bb196d54a86a92483f4fb3be7150bb294efbe953ca880d8e1e984f1df9a58406",
+      "cases.json": "765eba8a0232c62b26c1cdb20749cbdfdf9cc692ca5832ef574d1a4ee4c6619d"
+    },
+    "goal_sha256": "acdea3f78db41e5acb997e5a28330f223dd5863bb9476b2f78c31e79d5e28987",
+    "rule_sha256": "d03b3a1276bf3984b240d0d3a984b09e933fcc6d7877b6cc70210a4165f4bb38",
+    "limitations": [
+      "No independently supplied reference cases or unseen-task evaluation were available; helper tests are self-authored arithmetic fixtures.",
+      "The helper allocates provided overlap measures but does not perform/validate GIS geometry operations or establish statistical validity of area/ancillary weights.",
+      "No jurisdiction-specific official crosswalks, CRS rules, or reconciliation standards were researched; confirm local metadata and requirements.",
+      "GeoPandas/Shapely APIs vary by version; check installed versions and behavior before applying code examples."
+    ],
+    "export_hashes": {
+      "SKILL.md": "f4e764e4267f3be94751f71a68742d6263be13b2c503692f8648ab8b1b33577c",
+      "allocate.py": "bb196d54a86a92483f4fb3be7150bb294efbe953ca880d8e1e984f1df9a58406",
+      "cases.json": "765eba8a0232c62b26c1cdb20749cbdfdf9cc692ca5832ef574d1a4ee4c6619d"
+    }
+  },
+  "goal": {
+    "title": "Python GIS spatial aggregation and reconciliation",
+    "purpose": "Create reusable guidance for a Python-based GIS agent to aggregate spatial data across geographic units and reconcile results across sources, scales, or time while preserving meaning and verifying correctness.",
+    "intended_tasks": [
+      "Aggregate point, line, polygon, or tabular observations into geographic zones using Python GIS tools.",
+      "Reconcile geographic data with differing boundaries, resolutions, vintages, identifiers, or totals.",
+      "Select and validate spatial joins, overlays, areal interpolation, and related methods appropriate to the input geometry and measure.",
+      "Diagnose geometry, CRS, topology, allocation, and accounting errors; communicate uncertainty and assumptions."
+    ],
+    "context": "No specific dataset, jurisdiction, software version, measure, or reconciliation target is supplied. Assume common Python geospatial stack (GeoPandas, Shapely, pyproj, pandas; optionally rasterio) but require checking installed versions and semantics. Emphasize method selection and auditable workflows rather than one fixed schema or jurisdictional standard.",
+    "limits": [
+      "Do not assume polygon counts can be meaningfully allocated by area; distinguish extensive totals from intensive rates and categorical attributes.",
+      "Do not infer causal or demographic meaning from spatial association or interpolation.",
+      "No universal tolerance, CRS, topology repair, or allocation method is appropriate; derive from data scale, precision, and use.",
+      "Treat boundary-vintage crosswalks and official totals as domain-specific inputs requiring provenance and review.",
+      "This skill concerns spatial aggregation/reconciliation, not broad GIS cartography, remote sensing, or statistical modeling."
+    ],
+    "decisions": [
+      {
+        "id": "measure_method",
+        "question": "What spatial aggregation or reconciliation operator is valid for the geometry, measure type, and intended interpretation?",
+        "why_it_matters": "Choosing a spatial join, intersection, weighted crosswalk, or aggregation incorrectly can duplicate, omit, or distort values while producing plausible maps.",
+        "verification": "Inspect measure semantics and units; test conservation or expected bounds; compare against known examples and independently computed summaries."
+      },
+      {
+        "id": "crs_geometry",
+        "question": "Which CRS, geometry checks, precision handling, and spatial predicates are necessary before overlay or assignment?",
+        "why_it_matters": "CRS mismatch, invalid topology, boundary predicates, and numerical precision can change assignments and intersection areas.",
+        "verification": "Check CRS metadata and units, geometry validity and empties, inspect borderline features, and compare area/bounds and counts before and after repairs."
+      },
+      {
+        "id": "reconciliation",
+        "question": "How should incompatible geographic units or totals be reconciled, and what uncertainty and residuals must remain visible?",
+        "why_it_matters": "Crosswalk assumptions and incomplete coverage may create hidden redistribution, non-conservation, or false agreement.",
+        "verification": "Record crosswalk provenance, weights and coverage; audit source-to-target sums and residuals; retain unallocated amounts and compare alternate plausible methods where consequential."
+      },
+      {
+        "id": "implementation_audit",
+        "question": "How should the Python workflow be implemented and tested so aggregation results are reproducible and auditable?",
+        "why_it_matters": "Join cardinality, duplicate IDs, null handling, software-version behavior, and aggregation defaults can silently alter output.",
+        "verification": "Assert key uniqueness and expected cardinality, inspect unmatched/duplicate records, use explicit aggregation and null policies, preserve lineage, and test invariants with small fixtures."
+      }
+    ]
+  },
+  "rules": {
+    "choose-spatial-operator": {
+      "id": "choose-spatial-operator",
+      "decision_id": "measure_method",
+      "trigger": "Before aggregating observations or reconciling source and target polygons, determine whether the goal is attribute transfer/assignment, summation by membership, geometry partitioning, or redistribution of an extensive total.",
+      "action": "Use a spatial join for predicate matches (then explicitly resolve many-to-many cases); use overlay/intersection when shared geometry and overlap area are needed; use dissolve for grouped geometry plus explicitly specified aggregations; use weighted areal allocation only for extensive quantities when its distribution assumption is defensible. Never area-average rates or categories as if they were counts.",
+      "limits": "The GIS operation itself cannot establish a variable's statistical meaning. GeoPandas joins are planar; area weights are not defensible merely because they are easy. Boundary points and overlapping zones may generate multiple matches.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "Every operation in GeoPandas is planar",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "The overlay() method will determine the set of all individual geometries",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "Set operations with overlay \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_90da32a6294e34da",
+          "text_sha256": "94151e80bfee020195452712e3be86bb9f6cc9773acfc02b6460120ab844a052",
+          "quote": "By default, dissolve() will pass 'first'",
+          "url": "https://docs.geopandas.org/en/stable/docs/user_guide/aggregation_with_dissolve.html",
+          "title": "Aggregation with dissolve \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check intended feature cardinality, duplicate/unmatched IDs, and known edge/boundary cases. For allocated totals, compare source totals to allocated plus explicit residual; independently calculate a small hand-checkable example."
+    },
+    "prepare-crs-and-geometries": {
+      "id": "prepare-crs-and-geometries",
+      "decision_id": "crs_geometry",
+      "trigger": "Before distances, areas, overlays, buffers, or spatial assignment, inspect CRS, coordinate units, geometry type, empties, and validity on both inputs.",
+      "action": "Set CRS metadata only when source CRS is known but missing; use to_crs to transform coordinates into a fit projected CRS for local planar area/distance or an appropriate equal-area CRS for area weights. Check geometry validity and assess any repair's type/area/coverage impact before proceeding.",
+      "limits": "No projection is distortion-free, and GeoPandas operations are planar. Geographic degrees are not linear area units. Never assign a CRS by guessing from coordinates; don't silently make_valid or precision-snap without evaluating changes.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "All projections of locations on the Earth into a two-dimensional plane have distortions.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Assert both layers have known compatible CRSs; verify projected units and extent suitability; compare feature/area totals and geometry types before and after repair; inspect invalid/empty geometries and samples near boundaries."
+    },
+    "reconcile-zones-and-totals": {
+      "id": "reconcile-zones-and-totals",
+      "decision_id": "reconciliation",
+      "trigger": "Source and target zones differ in boundary vintage or granularity, or observed totals disagree after aggregation.",
+      "action": "Prefer an authoritative, same-vintage key crosswalk when one exists. Otherwise build source-target intersections in a suitable projected CRS; calculate explicit overlap weights and coverage. For extensive totals allocate by weights that reflect a stated model (area, residential area, buildings, or another defensible ancillary distribution), retain uncovered mass separately, and disclose that the result is an estimate. Reconcile identifiers and temporal definitions before interpreting residuals.",
+      "limits": "Intersection geometry is not itself a valid population or service allocation. Area weighting assumes uniform within-source density; ancillary weighting inherits its own coverage and representativeness limitations. Never silently renormalize partial overlaps to 100%; do so only when the domain policy justifies it and preserve original coverage diagnostics.",
+      "evidence": [
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "all those possible geometries are returned",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "Set operations with overlay \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "the combined boundaries of the two GeoDataFrames",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "Set operations with overlay \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Report source-side and target-side coverage, weights summing by source where fully covered, source total versus allocated plus explicitly unallocated residual, target totals versus published benchmarks, and a sensitivity comparison of plausible weighting methods for consequential outputs."
+    },
+    "auditable-python-pipeline": {
+      "id": "auditable-python-pipeline",
+      "decision_id": "implementation_audit",
+      "trigger": "Implementing the spatial workflow or merging spatial matches with attributes; especially when a one-to-one assumption or reconciliation total matters.",
+      "action": "Preserve stable source and target IDs, assert expected key uniqueness, use explicit join predicates and aggregation functions, audit unmatched/duplicate matches before collapsing rows, and retain intermediate intersection/weight tables with source lineage. Record library versions, CRS, data vintage, null handling, and method parameters.",
+      "limits": "Spatial index candidates are not a business rule for tie-breaking. A successful join/overlay or passing geometry validity check does not prove completeness, semantic validity, or correct reconciliation.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "Valid values are determined by the spatial index used.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_90da32a6294e34da",
+          "text_sha256": "94151e80bfee020195452712e3be86bb9f6cc9773acfc02b6460120ab844a052",
+          "quote": "it aggregates all the rows of data in a group using groupby.aggregate",
+          "url": "https://docs.geopandas.org/en/stable/docs/user_guide/aggregation_with_dissolve.html",
+          "title": "Aggregation with dissolve \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_90da32a6294e34da",
+          "text_sha256": "94151e80bfee020195452712e3be86bb9f6cc9773acfc02b6460120ab844a052",
+          "quote": "By default, dissolve() will pass 'first'",
+          "url": "https://docs.geopandas.org/en/stable/docs/user_guide/aggregation_with_dissolve.html",
+          "title": "Aggregation with dissolve \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Use explicit assertions for expected input/output row counts and key cardinality; audit null/duplicate keys; rerun a small hand-built fixture with points on boundaries, partial zone coverage, null attributes, and known totals; independently compare totals, geometry coverage, and saved outputs."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "complete-split",
+          "reference": "Direct arithmetic: 100 multiplied by source-normalized overlap weights 0.4 and 0.6; weights cover the full source.",
+          "origin": "builder_authored",
+          "expected": {
+            "target_totals": {
+              "X": 40.0,
+              "Y": 60.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 1.0,
+                "allocated": 100.0,
+                "residual": 0.0
+              }
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "target_totals": {
+              "X": 40.0,
+              "Y": 60.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 1.0,
+                "allocated": 100.0,
+                "residual": 0.0
+              }
+            }
+          }
+        },
+        {
+          "id": "partial-unallocated",
+          "reference": "Direct arithmetic: overlap fraction 2/10; helper must retain the 80 percent uncovered remainder rather than renormalizing.",
+          "origin": "builder_authored",
+          "expected": {
+            "target_totals": {
+              "X": 16.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 0.2,
+                "allocated": 16.0,
+                "residual": 64.0
+              }
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "target_totals": {
+              "X": 16.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 0.2,
+                "allocated": 16.0,
+                "residual": 64.0
+              }
+            }
+          }
+        },
+        {
+          "id": "no-overlap-retain-total",
+          "reference": "B has no target overlap, so no amount is allocated and the original signed total remains visible as residual.",
+          "origin": "builder_authored",
+          "expected": {
+            "target_totals": {
+              "X": 7.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 1.0,
+                "allocated": 7.0,
+                "residual": 0.0
+              },
+              "B": {
+                "coverage": 0.0,
+                "allocated": 0.0,
+                "residual": -5.0
+              }
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "target_totals": {
+              "X": 7.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 1.0,
+                "allocated": 7.0,
+                "residual": 0.0
+              },
+              "B": {
+                "coverage": 0.0,
+                "allocated": 0.0,
+                "residual": -5.0
+              }
+            }
+          }
+        },
+        {
+          "id": "duplicate-parts-and-overcoverage",
+          "reference": "Duplicate fragments for X aggregate to measure 4; total overlap is 6/4, exposing overlapping target coverage instead of silently clipping or normalizing it.",
+          "origin": "builder_authored",
+          "expected": {
+            "target_totals": {
+              "X": 10.0,
+              "Y": 5.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 1.5,
+                "allocated": 15.0,
+                "residual": -5.0
+              }
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "target_totals": {
+              "X": 10.0,
+              "Y": 5.0
+            },
+            "source_audit": {
+              "A": {
+                "coverage": 1.5,
+                "allocated": 15.0,
+                "residual": -5.0
+              }
+            }
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/allocate.py": "bb196d54a86a92483f4fb3be7150bb294efbe953ca880d8e1e984f1df9a58406"
+      },
+      "suite_sha256": "602a5780efa53aa661a89793b71d4120b81d9849bb654de64d3bdf78b4c6cb05",
+      "draft_sha256": "8d39f834ecec743ab0c821ae227502ffd37a7e35a9c1d6a7f0931f8296dc7761",
+      "asset_hashes": {
+        "SKILL.md": "8d39f834ecec743ab0c821ae227502ffd37a7e35a9c1d6a7f0931f8296dc7761",
+        "allocate.py": "bb196d54a86a92483f4fb3be7150bb294efbe953ca880d8e1e984f1df9a58406",
+        "cases.json": "765eba8a0232c62b26c1cdb20749cbdfdf9cc692ca5832ef574d1a4ee4c6619d"
+      },
+      "goal_sha256": "acdea3f78db41e5acb997e5a28330f223dd5863bb9476b2f78c31e79d5e28987",
+      "rule_sha256": "d03b3a1276bf3984b240d0d3a984b09e933fcc6d7877b6cc70210a4165f4bb38"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

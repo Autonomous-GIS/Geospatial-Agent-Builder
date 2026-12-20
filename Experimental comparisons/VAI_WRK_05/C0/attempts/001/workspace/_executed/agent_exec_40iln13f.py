@@ -1,0 +1,12 @@
+import os, pathlib
+W=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+note='''# Decision note: King vs Pierce
+
+**Conclusion: only partly consistent, and the answer depends on what “road provision” means.** Using all mapped road linework, King has more road length per land area than Pierce (4.45 vs 2.68 km/km²), while its estimated mapped road length per 1,000 residents is lower (10.42 vs 12.30 km). For tract representative points, King is closer to an OPEN recorded Washington hospital overall: median nearest distance is 3.25 km versus 5.09 km in Pierce; the ACS-population-weighted shares within 5 km are 70.1% versus 46.9%, and within 10 km 95.1% versus 82.3%. Thus the land-area road-density ranking aligns with better proximity in King; the per-capita road ranking does not. These are descriptive contrasts, not evidence that roads cause hospital access.
+
+County averages conceal substantial within-county differences. Nearest-hospital distances span 0.21–33.71 km among King tracts and 0.25–34.75 km among Pierce tracts; the 90th percentile is 7.98 km in King and 12.37 km in Pierce. So each county contains very close tracts and remote pockets despite its single county indicator. For example, the most distant representative points are 53033032800 (33.71 km) in King and 53053073200 (34.75 km) in Pierce. Pierce’s lower 10-km population coverage also shows that favorable county road km per resident does not imply uniformly close hospitals.
+
+**Method and limits.** `results.csv` includes two county-summary rows plus one row per tract. Road lengths sum all supplied WA road features assigned to each county, projected to EPSG:32610; density uses Census county land area and per-capita length uses supplied 2024 county population. Hospital distance is straight-line distance from each tract’s interior representative point to the nearest coordinate-valid record marked OPEN among Washington hospitals (all facility types; 124 records statewide). Tract shares use supplied ACS tract population estimates. A representative point is not where residents live; distances are not drive times or network access. The files may have completeness, date, status, geocoding, and classification limitations; hospitals differ in capability, and road line length says nothing about condition, capacity, connectivity, or barriers. County aggregates and two counties cannot establish causal or individual-level access differences.
+'''
+(W/'decision_note.md').write_text(note)
+print('word_count',len(note.split()))

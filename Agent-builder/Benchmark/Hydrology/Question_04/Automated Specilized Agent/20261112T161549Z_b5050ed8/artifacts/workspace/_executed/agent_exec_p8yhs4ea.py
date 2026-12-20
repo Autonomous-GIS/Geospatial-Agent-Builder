@@ -1,0 +1,54 @@
+import os,json,geopandas as gpd,pandas as pd,datetime
+from pathlib import Path
+ws=Path(os.environ['AGENT_WORKSPACE']); base=Path(os.environ['AGENT_DATA_DIR'])
+a=gpd.read_file(base/'watershed_boundary_a.gpkg');sub=a[a.huc12.notna()].copy();sub['huc12']=sub.huc12.astype(str);sub['tohuc']=sub.tohuc.astype(str)
+t=sub.loc[sub.objectid==20338].iloc[0];seen={t.huc12};todo=[t.huc12]
+while todo:
+ curr=todo.pop(); children=set(sub.loc[sub.tohuc==curr,'huc12'])-seen; seen|=children;todo.extend(children)
+units=sub[sub.huc12.isin(seen)][['objectid','name','huc12','tohuc','areaacres','areasqkm']].sort_values('huc12')
+units.to_csv(ws/'outlet_upstream_huc12_members.csv',index=False)
+report='''# Outlet / reference-boundary assessment
+
+## Finding
+
+Neither supplied product, used as a single polygon or as an unqualified 51-feature collection, is an exact watershed boundary for the supplied station point. Both contain the same HUC topology, so either can provide a **coarse HUC12-based approximation** by dissolving the recursively upstream HUC12 units. That aggregate includes the entire HUC12 containing the station, however, whereas the station lies inside that unit; it is therefore not station-point exact. Product A has cleaner lower-level polygon topology in this comparison (no areal overlap excess among the 47 HUC12 features), but the supplied metadata do not establish A as newer or more authoritative. Do not choose A solely as an authoritative WBD version.
+
+## Evidence
+
+- Outlet file: site `01576500`, point at (-76.277181, 40.050097), stated reference “USGS NWIS reported station coordinates.”
+- Both products have 51 matching `objectid`s and identical nongeometry attributes. The records state WBD, NRCS/USGS as source/originator; `loaddate` values are the same in A and B (Aug 15 and Aug 16, 2024 UTC by feature level). All 51 geometries differ, so the files are not byte-for-byte duplicates and internal metadata do not resolve which geometry is current.
+- The point lies in HUC8 `02050306` (“Lower Susquehanna”; feature 297) and HUC12 `020503061107` (“Lower Conestoga River”; feature 20338). The point is about 24.6 km inside the HUC8 perimeter and 2.45–2.46 km inside the HUC12 perimeter; neither individual polygon has an outlet boundary at the station.
+- HUC8 geometry area is 6,436.81 km² (A) / 6,437.59 km² (B); the HUC12 geometry area is 142.59 / 143.81 km². Stored area fields are identical between products (6,439.24 and 142.66 km² respectively). These are different reporting-unit scales, not alternative station delineations.
+- Following the HUC12 `tohuc` links upstream from `020503061107` selects 12 upstream HUC12s plus the containing unit (13 total). Their stored areas sum to 1,230.41 km². Dissolved geometry is 1,229.76 km² in A and 1,225.50 km² in B. This is a defensible **unit-network aggregate** for the HUC12 outlet, but it retains the whole target unit; the unknown part downstream of the station is not clipped.
+- Feature-by-feature A/B geometry comparison in EPSG:26918: median IoU 0.960; median boundary Hausdorff distance 290 m. For feature 20338, symmetric difference is 6.21 km², IoU 0.958, maximum boundary separation about 300 m. For feature 297, symmetric difference is 35.16 km², IoU 0.995. The summed 306.06 km² across all feature differences is not a unique footprint because the products include nested hierarchy levels.
+- A has no detectable areal overlap among its 47 HUC12 polygons; B has 16.48 km² overlap excess across those records (3.94 km² in the 13-unit upstream aggregate). This favors A for a clean dissolve/topology workflow, but is not independent evidence of which boundary is more accurate.
+
+## Terrain check and limits
+
+The supplied DEM is EPSG:26918, approximately 10 m cells, 5,358 × 4,849, with no NoData value declared and no source/date in its tags. GRASS SFD delineation at the exact point captures only 162 cells (0.016 km²), showing that the point is not represented on the derived flow path. The nearest high-|accumulation| cell is about 129 m away; snapping there yields 604.02 km², but that candidate basin reaches the DEM's north and east edges and is not independently validated. It is explicitly a screening diagnostic, not an outlet area or validation of A/B.
+
+A live NWIS site-record request could not be reached in this runtime; no independently retrieved station drainage area or authoritative station basin was available. A full point-specific result requires a verified channel/outlet snap and a larger, appropriately conditioned DEM (or authoritative station basin), plus inspection of culverts/bridges and independent hydrography.
+
+## Artifacts
+
+- `boundary_product_comparison.csv`: per-feature areas, symmetric differences, IoU, and boundary distances.
+- `boundary_difference_zones.gpkg`: polygonal A/B geometry differences by feature.
+- `outlet_upstream_huc12_members.csv`: the 13 HUC12 units selected by recursive `tohuc` tracing.
+- `upstream_HUC12_union_A.gpkg` / `upstream_HUC12_union_B.gpkg`: dissolved unit-network approximations; each explicitly includes the entire target HUC12.
+- `dem_sfd_snapped_screening.gpkg`: edge-truncated, snapped DEM screening basin only.
+'''
+(ws/'boundary_outlet_assessment.md').write_text(report)
+state={
+"objective":"Investigate geometry differences between supplied WBD reference-boundary products A/B and determine suitability for watershed draining to outlet site 01576500.",
+"definitions":{"target":"Surface contributing area to the supplied station point; distinguish exact point outlet basin from nested WBD reporting units.","outlet":{"site":"01576500","coordinates_lon_lat":[-76.277181,40.050097],"source":"conestoga_outlet.gpkg, reference field: USGS NWIS reported station coordinates"},"spatial_support":"Outlet location and source polygon units; local area comparison uses EPSG:26918.","temporal_support":"WBD feature metadata dates are observed; no verified source extract date or DEM date."},
+"selected_method":"Match polygon records, compare geometry in local metric CRS, test outlet point in candidate units, trace HUC12 upstream network recursively via tohuc, test overlap/topology, and perform an independent GRASS SFD DEM screening delineation with explicit outlet alignment/extent checks.",
+"inputs":[{"path":"data/watershed_boundary_a.gpkg","provenance":"User supplied; GPKG EPSG:4326; attributes identify WBD and NRCS/USGS; 4 HUC8-level features and 47 features with HUC12/TOHUC values."},{"path":"data/watershed_boundary_b.gpkg","provenance":"User supplied; matching IDs/attributes to A; geometries differ."},{"path":"data/conestoga_outlet.gpkg","provenance":"User supplied point; site 01576500; NWIS station coordinates per reference field."},{"path":"data/H01_lancaster_dem.tif","provenance":"User supplied; EPSG:26918; float32; 5,358 x 4,849; 10.00033m cells; no NoData value or source/date in tags."}],
+"verified_evidence":["All 51 objectids match and all nongeometry attributes match; 51/51 geometries differ.","Outlet is in HUC8 02050306 Lower Susquehanna and HUC12 020503061107 Lower Conestoga River in both products.","Recursive TOHUC trace selects 13 units including the outlet HUC12; reported area sum 1,230.41 km2; union geometry areas A=1,229.76 km2, B=1,225.50 km2.","A has no detectable area overlap among 47 HUC12 polygons; B overlap excess 16.48 km2 across these features (3.94 km2 in selected 13-unit aggregate).","Outlet direct SFD basin=162 cells (0.016 km2); snap about 129m to high accumulation yields 604.02 km2 and touches north/east DEM boundaries, so no valid full basin verification."],
+"completed_operations":["Inspected vector/raster metadata, fields, CRS, extent, attributes, geometry validity.","Computed per-feature geometry area, A/B symmetric difference, IoU, and Hausdorff boundary distance in EPSG:26918.","Checked outlet coverage and point-to-boundary distances.","Followed HUC12 TOHUC links recursively from outlet unit; generated selected unit lists and dissolved candidate approximations for A/B.","Evaluated lower-level polygon overlap excess.","Ran GRASS GIS r.watershed single-flow-direction and r.water.outlet; checked exact point result, outlet snap distance, snapped basin area, and grid-edge truncation."],
+"artifacts":["Workspace/boundary_product_comparison.csv","Workspace/boundary_difference_zones.gpkg","Workspace/outlet_upstream_huc12_members.csv","Workspace/upstream_HUC12_union_A.gpkg","Workspace/upstream_HUC12_union_B.gpkg","Workspace/upstream_HUC12_network_A.gpkg","Workspace/upstream_HUC12_network_B.gpkg","Workspace/dem_sfd_snapped_screening.gpkg","Workspace/dem_basin_snap.tif","Workspace/dem_accumulation.tif","Workspace/boundary_outlet_assessment.md"],
+"unresolved_assumptions":["HUC12 union includes the whole target unit; exact upstream portion ending at the station is not resolved.","No independently retrieved NWIS drainage-area value or authoritative station basin was available; network request failed DNS resolution.","DEM conditioning/source/date and local channel/culvert representation are unknown; outlet exact point misses DEM flow path, and snapped basin reaches raster edges.","A/B source metadata do not identify which geometry is newer/current; topology favors A for dissolve but is not independent accuracy validation."],
+"validation_gates":{"geometry_and_topology":"Partial: features valid; A/B geometry metrics calculated; A lower-level non-overlap, B has overlaps; gaps and independent boundaries not fully validated.","outlet_placement":"Failed for DEM: exact coordinate routes to only 162 cells; snapped alternative is 129m away and unresolved.","independent_spatial_check":"Unavailable: no independent hydrography or official basin retrieved.","extent":"Failed for snapped DEM delineation: candidate touches north/east raster edges.","sensitivity":"Quantified: A/B geometric differences and outlet snap sensitivity; not enough for exact basin conclusion."},
+"conclusion":"Neither raw product nor any single outlet-containing polygon is an exact station-point basin. Both share the same HUC12 network and can support a coarse unit-network approximation; prefer A only as a topologically cleaner dissolve input, not as proven newer/more accurate. Exact station basin remains unresolved.",
+"next_action":"For an exact basin, obtain a current authoritative station delineation or larger DEM and independent hydrography, confirm station/channel/culvert position, and delineate after suitable conditioning; clip the target HUC12 to the verified station outlet and compare with both products."}
+(ws/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print('saved report, state, HUC12 membership csv; units',len(units),'area',units.areasqkm.sum())

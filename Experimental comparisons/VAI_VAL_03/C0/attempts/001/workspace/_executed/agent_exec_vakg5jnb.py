@@ -1,0 +1,2 @@
+import pandas as pd, os, numpy as np
+D=os.environ['AGENT_DATA_DIR']; a=pd.read_csv(os.path.join(D,'acs_wa.csv')); print(a.dtypes.to_dict()); h=pd.read_csv(os.path.join(D,'hospitals.csv')); q=h[(h.state=='WA')&(h.status=='OPEN')];print('hosp open WA',len(q),'coords null',q[['latitude','longitude']].isna().sum().to_dict(),'range',q[['latitude','longitude']].describe().to_dict()); print('pop min',a.total_population_est.min(),'negative',sum(a.total_population_est<0));

@@ -1,0 +1,9 @@
+from pathlib import Path
+import os,json
+ws=Path(os.environ['AGENT_WORKSPACE']); p=ws/'skill_task_state.json'; s=json.loads(p.read_text())
+s['selected_method']='One-to-one GEOID join; unrounded rate; five-class Quantiles and deterministic exact mapclassify FisherJenks natural breaks on the same 494 valid tract rates; EPSG:2285 maps with identical sequential palette and a gray hatched unavailable category.'
+s['verified_evidence']=[{'finding':'495 King County tracts joined; 494 valid calculated rates; GEOID 53033990100 is zero denominator and displayed as unavailable, not zero.','artifact':'map_data.csv'}, {'finding':'Quantile class sizes 99,99,98,99,99; Fisher-Jenks sizes 243,150,72,20,9; highest classes overlap for 9 tracts; 386 of 494 classifications differ.','artifact':'decision_note.md and map_data.csv'}, {'finding':'Both final PNG maps visually inspected; comparable extent/palette and hatch-coded no-data category are legible.','artifact':'map_a.png; map_b.png'}, {'finding':'Outputs validated: 495 unique rows, 1 NaN rate and class in both schemes, PNGs 2220x2020; decision note 360 words.','artifact':'analysis.py and final outputs in Workspace'}]
+s['completed_operations'] += ['Rendered final maps and exported both classifications, raw estimates, calculated rates, and exact interval labels.', 'Reviewed both final map images; verified class/count, join, no-data, output dimensions, and note word limit.']
+s['next_action']='Deliver map_a.png, map_b.png, map_data.csv, decision_note.md, and analysis.py; communicate data vintage/MOE limitation.'
+p.write_text(json.dumps(s,indent=2))
+print('state updated')

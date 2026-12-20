@@ -1,0 +1,16 @@
+import os, pathlib, json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+state={
+ "objective":"Produce a reusable bounded-memory Python workflow and county CSV aggregating statewide Texas roads by county.",
+ "definitions":{"road_count":"Count of source LineString feature records, not unique road routes.","mapped_road_length":"Sum of planar lengths after projecting source EPSG:4326 geometries into Texas Centric Albers EPSG:3083; report kilometres.","attribute_completeness":"For LINEARID, FULLNAME, RTTYP, MTFCC, state_code, percent of assigned road features with non-null/non-whitespace value; overall percent complete across the five fields.","spatial_support":"Input line features assigned by county_geoid; no spatial overlay or county boundary assignment."},
+ "method":"Inspect GeoPackage metadata; iterate deterministic 50,000-feature pyogrio batches; project each batch with GeoPandas and aggregate length/count/completeness by county_geoid; write CSV and JSON resource profile.",
+ "inputs":[{"path":"input/roads_tx.gpkg","layer":"roads","driver":"GPKG","features":1489348,"geometry":"LineString","crs":"EPSG:4326","bounds":[-106.643952,25.850905,-93.519422,36.500694],"fields":["LINEARID","FULLNAME","RTTYP","MTFCC","state_code","county_geoid"],"provenance":"Supplied read-only input."}],
+ "verified_evidence":{"county_keys":254,"all_state_code":"TX","all_county_geoid_values_match_48_plus_3_digits":True,"missing_county_geoid":0,"missing_or_empty_geometry":0,"invalid_nonempty_geometry":0,"sum_output_road_counts":1489348,"independent_check":{"county_geoid":"48201","source_count":97991,"output_count":97991,"independently_projected_length_km":35_803.21859283873,"output_length_km":35_803.218593,"difference_km":-1.6126432456076145e-7}},
+ "artifacts":["Workspace/aggregate_roads.py","Workspace/tx_roads_by_county.csv","Workspace/resource_profile.json"],
+ "completed_operations":["Profiled source layer metadata and attributes.","Audited all source attribute null/blank counts in bounded attribute-only batches.","Executed full county aggregation.","Checked output row count and key count, total record conservation, missingness, county GEOID format, and independent full-county length/count spot check."],
+ "assumptions_and_limits":["A road count is a source feature count; LINEARID duplicates are deliberately not deduplicated.","Lengths are projected map lengths (EPSG:3083), not geodesic ground distances.","No county polygons/reference list was supplied; the file contains 254 distinct county keys with road records, but zero-road counties cannot be synthesized from the supplied layer.","Empty or missing geometries would count as road records but be excluded from length; none occurred in this input."],
+ "validation_gates":{"source_crs_known":True,"output_count_conservation":True,"county_rows_254_observed":True,"county_key_validation":True,"geometry_health":True,"independent_spot_check":True,"output_roundtrip_csv_read":True,"performance_profile_recorded":True},
+ "next_action":"Deliver the three requested artifacts; no further processing required."
+}
+(w/'skill_task_state.json').write_text(json.dumps(state,indent=2)+'\n')
+print('state written', (w/'skill_task_state.json').stat().st_size)

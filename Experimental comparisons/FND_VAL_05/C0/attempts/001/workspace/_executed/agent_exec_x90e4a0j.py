@@ -1,0 +1,2 @@
+import os
+s=open(os.environ['AGENT_WORKSPACE']+'/analysis.py').read(); print([x for x in s.splitlines() if 'replace' in x][:2]); print(open(os.environ['AGENT_WORKSPACE']+'/results.csv').readline().strip()); print(open(os.environ['AGENT_WORKSPACE']+'/results.csv').read().splitlines()[1]); print(open(os.environ['AGENT_WORKSPACE']+'/results.csv').read().splitlines()[25])

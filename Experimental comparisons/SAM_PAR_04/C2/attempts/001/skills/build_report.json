@@ -1,0 +1,287 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_faj3jdpi/skills/python-gis-road-density_r001/SKILL.md",
+    "skill_sha256": "eedb5c76e1b1209a3aae9f8fc8998c28efa2b3a5c8fc3f0c79d0b2e8a545ce9f",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "d7705019cc1339d882998d9c9fcac73ad0337fccab8db0a871f77e15ae348be8",
+      "road_density.py": "df2f5a371181641ea81e9031ab5b30d605fdd7efb6d6621f0015d9c3454ee383",
+      "road_density_cases.json": "37cf009ec6144066452f2a8aa51362139b52a7d0913126703eabd62bc5989fd1",
+      "road_density_tests.py": "b97ad3b62f2a0b342f7f6976ab98c9f049d71df71dfbdb280ef22a631274abbb"
+    },
+    "goal_sha256": "82e73f3597596def9d41451d2c5453eaaccd1e263d3a4982e0fe9d14aa54d947",
+    "rule_sha256": "b8ff02f4032ccd36b62f8a747fa531d38a32315cf0748227709a445b1bc4675e",
+    "limitations": [
+      "The included helper and synthetic checks cover small planar vector cases in a projected metre CRS, not every GeoPandas/Shapely version, large-data performance, geodesic workflows, raster length-allocation algorithms, or all geometry edge cases.",
+      "All executable cases were self-authored and passed; no independently supplied reference suite or unseen-task comparative evaluation was available.",
+      "Metric selection, road-class filters, duplicate treatment, projection suitability, denominator choice, and boundary conventions remain dataset- and objective-specific."
+    ],
+    "export_hashes": {
+      "SKILL.md": "eedb5c76e1b1209a3aae9f8fc8998c28efa2b3a5c8fc3f0c79d0b2e8a545ce9f",
+      "road_density.py": "df2f5a371181641ea81e9031ab5b30d605fdd7efb6d6621f0015d9c3454ee383",
+      "road_density_cases.json": "37cf009ec6144066452f2a8aa51362139b52a7d0913126703eabd62bc5989fd1",
+      "road_density_tests.py": "b97ad3b62f2a0b342f7f6976ab98c9f049d71df71dfbdb280ef22a631274abbb"
+    }
+  },
+  "goal": {
+    "title": "Python GIS road-density measurement",
+    "purpose": "Create a reusable capability for selecting, implementing, and validating road-density measurements in Python GIS, with explicit attention to data semantics, spatial units, study-area boundaries, raster/vector methods, and defensible interpretation.",
+    "intended_tasks": [
+      "Compute road length per area for polygons or raster cells from vector road data",
+      "Select and explain network density metrics appropriate to a stated objective",
+      "Prepare, project, clip, and aggregate road data using Python GIS libraries",
+      "Validate road-density outputs and communicate assumptions and limitations"
+    ],
+    "context": "Assume future tasks involve road line data (or road centerlines derivable from source data), a study area or grid, and Python GIS tools such as GeoPandas, Shapely, Rasterio, PyProj, or GDAL. User has not specified geography, data schema, target resolution, road classes, or whether they require simple length density versus network/accessibility measures; guidance must make these choices conditional.",
+    "limits": [
+      "Do not silently equate road length density with connectivity, accessibility, traffic, or travel time.",
+      "Do not invent a fixed road-class filter, cell size, projection, or boundary allocation convention; require objective/data-specific choices.",
+      "Avoid asserting a universal preferred metric; distinguish vector areal density, rasterized density, intersections/connectivity, and kernel-smoothed visual surfaces.",
+      "No requirement to perform a live measurement or choose a specific dataset; build reusable guidance and practical Python implementation patterns.",
+      "Flag planar/geodesic and dimensional assumptions, topology/data quality limits, and edge effects."
+    ],
+    "decisions": [
+      {
+        "id": "metric",
+        "question": "Which road-density measure and spatial support (administrative polygon, grid cell, raster, or network-derived measure) answer the actual question?",
+        "why_it_matters": "Different denominators and metrics support different interpretations; a convenient output may not measure the intended construct.",
+        "verification": "State numerator, denominator, units, support, and interpretation; test a hand-calculable synthetic example and compare metric alternatives where ambiguous."
+      },
+      {
+        "id": "input_semantics",
+        "question": "Which line features count as roads, and how should duplicates, divided carriageways, ramps, multipart features, and non-road paths be handled?",
+        "why_it_matters": "Feature classification and representation can systematically inflate or suppress length; geometric validity does not guarantee network meaning.",
+        "verification": "Inspect schema, metadata, class distribution, duplicates/overlaps, and sampled geometries; document filters and compare totals before/after."
+      },
+      {
+        "id": "crs_units",
+        "question": "Are lengths and areas calculated in a suitable projected CRS and consistent units, or is a geodesic method needed?",
+        "why_it_matters": "Planar calculations in degrees or unsuitable projections can be severely wrong; mismatched units corrupt density.",
+        "verification": "Check CRS, axis units, study-area extent/distortion suitability, and output dimensional units; validate selected lengths against an independent/geodesic or known-distance check."
+      },
+      {
+        "id": "boundaries",
+        "question": "How should roads crossing study-area or cell boundaries and area denominator exclusions be treated?",
+        "why_it_matters": "Clipping/allocation rules and land/water or invalid-area denominators affect comparability, especially near borders and small zones.",
+        "verification": "Check clipped lengths sum against expected input intersections, test boundary-crossing examples, ensure numerator and denominator use the documented support, and inspect edge cells."
+      },
+      {
+        "id": "implementation",
+        "question": "Which implementation path (vector overlay/length aggregation, rasterization, or smoothing) preserves the requested semantics and is computationally appropriate?",
+        "why_it_matters": "Rasterization and smoothing can alter allocation, resolution, and units; expensive overlays may be unnecessary for simple areal statistics.",
+        "verification": "Compare a small fixture or sample to a transparent reference calculation; check conservation/aggregation behavior, NoData handling, and output units."
+      },
+      {
+        "id": "quality",
+        "question": "What diagnostics establish that the result is numerically, spatially, and interpretively trustworthy?",
+        "why_it_matters": "Plausible-looking maps can conceal CRS errors, duplicates, geometry issues, omitted data, and misleading denominators.",
+        "verification": "Run range/units checks, feature and length reconciliation, known-case tests, spatial inspection, and explain limitations and uncertainty."
+      }
+    ]
+  },
+  "rules": {
+    "metric-select-by-question": {
+      "id": "metric-select-by-question",
+      "decision_id": "metric",
+      "trigger": "The request says road density but does not define numerator, denominator, support, or whether the interest is amount, connectivity, or accessibility.",
+      "action": "Resolve or state a bounded assumption before calculation. For amount of road infrastructure, define length of selected road centerlines per area on polygons or grid cells. Offer intersection density/connectivity, access measures, and kernel smoothed surfaces only when they fit the stated question; label them as distinct metrics.",
+      "limits": "Road length/area is not connectivity, service availability, traffic, or travel time. Do not choose class filter, spatial resolution, or denominator policy without objective/data support; record assumptions and avoid false precision.",
+      "evidence": [
+        {
+          "source_id": "src_55307e04e01b003f",
+          "text_sha256": "0740bd551d1ccfd9487f1f2433bab126a101bf63253be11ced98d7fbcd527a81",
+          "quote": "Calculate geometric and topological network measures.",
+          "url": "https://github.com/gboeing/osmnx/blob/main/osmnx/stats.py",
+          "title": "osmnx/osmnx/stats.py at main \u00b7 gboeing/osmnx"
+        }
+      ],
+      "verification": "Write numerator, denominator, support, units, and interpretation. Hand-check a fixture with known total road length and area; if the intended construct is ambiguous, contrast the primary measure with a relevant alternative."
+    },
+    "inspect-road-representation": {
+      "id": "inspect-road-representation",
+      "decision_id": "input_semantics",
+      "trigger": "Road data are loaded and before filtering or summing length, especially if source is a graph export, divided roads, or mixed transport line layer.",
+      "action": "Inspect metadata, classes, geometry types, duplicate/coincident features, and sampled records. Define a justified inclusion filter and whether physical centerline length or each carriageway's line length is intended. Remove/reconcile duplicate segments only using stable IDs/topology or explicit evidence; keep ramps/private roads/trails conditional on scope.",
+      "limits": "Undirected graph treatment can remove reciprocal directed edges but not necessarily divided-road dual centerlines. Do not dissolve coincident roads blindly: distinct stacked roads or separate carriageways may be meaningful.",
+      "evidence": [
+        {
+          "source_id": "src_55307e04e01b003f",
+          "text_sha256": "0740bd551d1ccfd9487f1f2433bab126a101bf63253be11ced98d7fbcd527a81",
+          "quote": "Using undirected graph edges prevents double-counting bidirectional edges of a two-way street, but may double-count a divided road's separate centerlines with different end point nodes.",
+          "url": "https://github.com/gboeing/osmnx/blob/main/osmnx/stats.py",
+          "title": "osmnx/osmnx/stats.py at main \u00b7 gboeing/osmnx"
+        }
+      ],
+      "verification": "Compare feature counts and total length before/after each transformation and filter; sample suspicious overlaps and ensure the chosen representation matches the numerator definition."
+    },
+    "projected-consistent-units": {
+      "id": "projected-consistent-units",
+      "decision_id": "crs_units",
+      "trigger": "Calculating line lengths, polygon areas, grid cell areas, or buffer distances with GeoPandas/Shapely.",
+      "action": "Confirm CRS metadata are set correctly; transform roads and supports into a suitable local/regional projected CRS with appropriate distance/area properties and linear units. Convert length and area to compatible units before dividing; use geodesic measurement when extent/projection distortion or high-accuracy needs make planar estimates inappropriate.",
+      "limits": "Never merely assign a CRS to make coordinates look projected; set_crs describes known coordinates, to_crs transforms them. A projected CRS is not automatically suitable at all extents; preserve documented choice and measure units.",
+      "evidence": [
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Length may be invalid for a geographic CRS using degrees as units;",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert source CRS exists, projected status and axis units; confirm study-area extent is appropriate, then validate one or more segment distances and polygon areas against known/geodesic estimates and verify output dimensions (e.g. km/km\u00b2)."
+    },
+    "clip-and-denominator": {
+      "id": "clip-and-denominator",
+      "decision_id": "boundaries",
+      "trigger": "Roads cross polygon/grid boundaries or study area has clipped edges, holes, water/excluded land, or partial cells.",
+      "action": "Use geometric intersection with each support (or preclip to the study boundary then intersect supports) and sum the clipped line portions, rather than assigning each whole road by centroid. Choose whether the denominator is full support area, land area, valid-data area, or another explicit measure; use the same policy in comparisons. Keep boundary allocation and edge treatment explicit.",
+      "limits": "Intersections may split features into multiple parts; count each segment once per support and avoid duplicate overlaps from overlapping zones. Land-area denominator requires an explicit authoritative land mask. A full area denominator may be appropriate for gross areal density, but is not interchangeable with land-only density.",
+      "evidence": [
+        {
+          "source_id": "src_b76ba631cc3f4d5e",
+          "text_sha256": "c8403aef5ef813e8ef9e2116b16eab7190f31639b154864e2009a5a769092443",
+          "quote": "These types of operations are made available in the GeoPandas library through",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/set_operations.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Test a line crossing two adjacent zones and check segment lengths partition once and sum to the original clipped length; test a road on the boundary, holes, partial/edge cells, and area-denominator arithmetic."
+    },
+    "choose-vector-or-raster": {
+      "id": "choose-vector-or-raster",
+      "decision_id": "implementation",
+      "trigger": "Deciding between polygon/grid length statistics and a raster road-density surface.",
+      "action": "Prefer vector intersection and per-zone sum for exact polygon or cell length-per-area totals. For raster results, choose a meaningful pixel size and transform, define line-to-pixel allocation/length weighting explicitly, and divide assigned length by valid pixel area. Treat rasterization of lines as presence/burn-in, not automatically as length: a binary occupancy grid or count of touched pixels changes with resolution and inclusion rule. Use KDE only for smoothed visualization/relative intensity with bandwidth and edge treatment recorded.",
+      "limits": "Rasterio's default inclusion is pixel-center/Bresenham based and all_touched includes more pixels; neither is a length-conserving allocation. Later shapes can overwrite earlier values under replace behavior. Avoid inferring exact zone totals from presence rasters.",
+      "evidence": [
+        {
+          "source_id": "src_7d3be3fd48f8561a",
+          "text_sha256": "a3bdf968e715a367dd471dca3032200083c21bcb1ac28052508cd67e92942e0b",
+          "quote": "You can specify all_touched=True to burn in all pixels touched by the geometry.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/features.html",
+          "title": "Vector Features \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Compare raster aggregate to vector total on a small known fixture; inspect pixel-size sensitivity and test all_touched variants; check transform, CRS, NoData mask, units, and conservation if method promises allocation."
+    },
+    "validate-and-interpret": {
+      "id": "validate-and-interpret",
+      "decision_id": "quality",
+      "trigger": "Before reporting or exporting a road-density result.",
+      "action": "Check expected geometry types, valid/empty features, CRS, units, zero/negative denominator handling, and filter effects. Reconcile length totals before/after clip and aggregate; verify known-case calculations, map overlays, edge behavior, and a summary distribution. Report data vintage/coverage, class filter, projection, support/resolution, denominator, edge policy, and metric interpretation. Treat missing or uncertain metadata as a limitation; retain descriptive results only when assumptions can be bounded.",
+      "limits": "Visual plausibility alone is not validation. Topological validity does not prove semantic completeness; length totals may double-count overlaps or represent carriageway length. Do not infer causality or use density as a proxy for accessibility without analysis.",
+      "evidence": [
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Return a Series containing the length of each geometry",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Run synthetic geometry checks with known lengths/areas, invariants such as nonnegative density and aggregated road length reconciliation, compare to independent sample measurements, and inspect mapped outputs for omissions, edge artifacts, overlaps, and CRS misalignment."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "crossing_line_partition_and_units",
+          "reference": "Self-authored synthetic geometry: two adjacent 10m x 10m polygons and a horizontal road crossing both; exact clipped length 10m each. Density = 0.01km/0.0001km\u00b2 = 100 km/km\u00b2.",
+          "origin": "builder_authored",
+          "expected": {
+            "lengths": [
+              10.0,
+              10.0
+            ],
+            "areas": [
+              100.0,
+              100.0
+            ],
+            "densities": [
+              100.0,
+              100.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "lengths": [
+              10.0,
+              10.0
+            ],
+            "areas": [
+              100.0,
+              100.0
+            ],
+            "densities": [
+              100.0,
+              100.0
+            ]
+          }
+        },
+        {
+          "id": "empty_roads_zero_density_numerator",
+          "reference": "Self-authored empty-road fixture: no intersecting lines implies zero length, while both valid support polygons remain.",
+          "origin": "builder_authored",
+          "expected": [
+            0.0,
+            0.0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "reject_geographic_crs",
+          "reference": "Self-authored invalid CRS case; degree coordinates cannot be used as planar metre lengths/areas; helper must refuse.",
+          "origin": "builder_authored",
+          "expected": "Use a suitable projected CRS",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "Use a suitable projected CRS"
+        },
+        {
+          "id": "reject_duplicate_zones",
+          "reference": "Self-authored input invariant: duplicate zone keys make aggregation ambiguous and should be rejected.",
+          "origin": "builder_authored",
+          "expected": "zone_id must exist, be non-null, and be unique",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "zone_id must exist, be non-null, and be unique"
+        }
+      ],
+      "module_hashes": {
+        "draft/road_density_tests.py": "b97ad3b62f2a0b342f7f6976ab98c9f049d71df71dfbdb280ef22a631274abbb"
+      },
+      "suite_sha256": "ab540b0e17f2b6b15cfdecf826c3e48b1741def37ee7a14fa093bfac48379301",
+      "draft_sha256": "d7705019cc1339d882998d9c9fcac73ad0337fccab8db0a871f77e15ae348be8",
+      "asset_hashes": {
+        "SKILL.md": "d7705019cc1339d882998d9c9fcac73ad0337fccab8db0a871f77e15ae348be8",
+        "road_density.py": "df2f5a371181641ea81e9031ab5b30d605fdd7efb6d6621f0015d9c3454ee383",
+        "road_density_cases.json": "37cf009ec6144066452f2a8aa51362139b52a7d0913126703eabd62bc5989fd1",
+        "road_density_tests.py": "b97ad3b62f2a0b342f7f6976ab98c9f049d71df71dfbdb280ef22a631274abbb"
+      },
+      "goal_sha256": "82e73f3597596def9d41451d2c5453eaaccd1e263d3a4982e0fe9d14aa54d947",
+      "rule_sha256": "b8ff02f4032ccd36b62f8a747fa531d38a32315cf0748227709a445b1bc4675e"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,2 @@
+import json,os,pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); q=json.load(open(w/'qa_summary.json'));print(q['hospital_records_open_national'],q['hospital_records_open_valid_coordinates_national'],q['hospital_records_open_without_valid_coordinates']);print(q['validations']); print((w/'decision_note.md').read_text())

@@ -1,0 +1,3 @@
+import geopandas as gpd,pandas as pd,os
+p=os.environ['AGENT_DATA_DIR']; r=gpd.read_file(p+'/roads_az.gpkg'); c=gpd.read_file(p+'/counties.geojson'); pop=pd.read_csv(p+'/county_population.csv')
+print(r.MTFCC.value_counts().to_string()); print('roads counties',r.county_geoid.nunique(),r.county_geoid.value_counts().head()); print('county geo states',c.STATEFP.value_counts().head(10).to_dict()); print(c[c.STATEFP=='04'][['GEOID','NAME','CENSUSAREA']].to_string(index=False)); print(pop.head(10).to_string(index=False)); print(pop.dtypes.to_dict()); print(pop.tail(3).to_string(index=False))

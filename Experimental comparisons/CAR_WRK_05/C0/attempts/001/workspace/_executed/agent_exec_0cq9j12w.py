@@ -1,0 +1,2 @@
+import os,subprocess,sys,pandas as pd
+ws=os.environ['AGENT_WORKSPACE']; r=subprocess.run([sys.executable,os.path.join(ws,'analysis.py')],capture_output=True,text=True,timeout=180); print(r.returncode,r.stdout,r.stderr[-1000:]); print(pd.read_csv(os.path.join(ws,'mapped_values.csv')).to_string(index=False))

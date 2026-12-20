@@ -1,0 +1,2 @@
+import os,pandas as pd
+r=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(os.path.join(r,'acs_az.csv'),dtype={'GEOID':str,'state':str,'county':str}); x=d[d.county.eq('019') & d.state.eq('04')]; print(x.shape); print(x.below_poverty_est.describe(percentiles=[.1,.2,.25,.4,.5,.6,.75,.8,.9,.95]).to_string()); print('sum',x.below_poverty_est.sum(),'univ',x.poverty_universe_est.sum(),'zeros',sum(x.below_poverty_est==0)); print(x.sort_values('below_poverty_est').tail(5)[['NAME','below_poverty_est']].to_string(index=False))

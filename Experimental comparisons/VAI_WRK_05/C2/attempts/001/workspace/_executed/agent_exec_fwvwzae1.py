@@ -1,0 +1,4 @@
+import os, geopandas as gpd, pandas as pd
+D=os.environ['AGENT_DATA_DIR']; r=gpd.read_file(D+'/roads_wa.gpkg')
+d=r[r.duplicated('LINEARID',False)].sort_values('LINEARID'); print('dup records',len(d),'duplicate ids',d.LINEARID.nunique()); print(d.groupby('LINEARID').agg(n=('county_geoid','size'), counties=('county_geoid','nunique'), names=('FULLNAME','nunique')).describe().to_string());print(d.head(10)[['LINEARID','FULLNAME','county_geoid']].to_string(index=False));
+print('open hospitals coordinates missing',pd.read_csv(D+'/hospitals.csv').query("status=='OPEN'")[['latitude','longitude']].isna().sum().to_dict())

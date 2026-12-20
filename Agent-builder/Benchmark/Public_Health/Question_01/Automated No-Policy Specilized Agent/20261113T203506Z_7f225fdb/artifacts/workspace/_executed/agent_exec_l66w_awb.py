@@ -1,0 +1,11 @@
+import os, pandas as pd, json
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'places_nyc_tracts.csv')
+df=pd.read_csv(p)
+print('file bytes',os.path.getsize(p),'tracts',df.tractfips.nunique(),'counties',df.countyname.value_counts().to_dict())
+print('null prevalence',df.casthma_crudeprev.isna().sum(),'range',df.casthma_crudeprev.min(),df.casthma_crudeprev.max())
+print(df[['countyname','tractfips','totalpopulation','totalpop18plus','casthma_crudeprev','casthma_crude95ci','geolocation']].sort_values('casthma_crudeprev',ascending=False).head(25).to_string(index=False))
+print('\nquantiles',df.casthma_crudeprev.quantile([0,.5,.75,.9,.95,.99,1]).to_dict())
+print('\nBorough')
+g=df.groupby('countyname').agg(n_tracts=('tractfips','nunique'),adult_pop=('totalpop18plus','sum'),mean=('casthma_crudeprev','mean'),median=('casthma_crudeprev','median'),min=('casthma_crudeprev','min'),max=('casthma_crudeprev','max'),sd=('casthma_crudeprev','std')).sort_values('mean',ascending=False)
+print(g.to_string())
+print('filehead',open(p).readline()[:200])

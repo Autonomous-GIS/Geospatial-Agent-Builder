@@ -1,0 +1,369 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_40g6032s/skills/python-thematic-map-validation_r001/SKILL.md",
+    "skill_sha256": "ab23b7f3d8935c5a334239bf2fa2289b8e3baaba5b8f9ca8869b9102ef95f342",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "fb858b3e6ead3bd26cb8400db9a84fc5729a1c8005efe9141295674ec8046b3f",
+      "join_audit.py": "45520ff816b19c3ff5161430c6d80eeed81a3231e4e04e8dccffd4a082c19526",
+      "join_audit_cases.json": "51d5cadf08db3b17943172dd7e7a3f157dae6900f17cd3cde3e0e7e5ae275b38"
+    },
+    "goal_sha256": "f0e21a11110e0f8d9944fc95a90a7ce8719f086a176219356ce9dab29d97341d",
+    "rule_sha256": "fda5d0ffe9e369005748a867c211c09ad3d045de93fb86c925fef956b4f55f7b",
+    "limitations": [
+      "The helper is a narrow pure-Python join-key diagnostic, not a full GIS validation engine; it expects canonicalized, hashable IDs and Python None for missing values.",
+      "The helper's checks are self-authored and tested; no independently supplied cases or unseen-task evaluation were available.",
+      "Cartographic design guidance remains purpose-, audience-, scale- and jurisdiction-dependent; this package does not certify data truth, statistical validity, accessibility, or regulatory compliance.",
+      "Examples and APIs must be checked against the actual installed GeoPandas, Rasterio, Shapely, mapclassify and plotting backend versions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "ab23b7f3d8935c5a334239bf2fa2289b8e3baaba5b8f9ca8869b9102ef95f342",
+      "join_audit.py": "45520ff816b19c3ff5161430c6d80eeed81a3231e4e04e8dccffd4a082c19526",
+      "join_audit_cases.json": "51d5cadf08db3b17943172dd7e7a3f157dae6900f17cd3cde3e0e7e5ae275b38"
+    }
+  },
+  "goal": {
+    "title": "Python-based thematic map validation",
+    "purpose": "Build a reusable capability for a Python GIS agent to assess whether thematic maps faithfully represent their source data, use suitable cartographic methods, and communicate their intended message without unsupported claims.",
+    "intended_tasks": [
+      "Validate thematic map data and attribute joins, geometry/CRS, classification, symbology, layout, and reproducibility using Python GIS tooling.",
+      "Select appropriate numerical, spatial, cartographic, and visual checks for a given map and distinguish hard errors from context-dependent warnings.",
+      "Produce actionable validation findings with evidence, severity, limitations, and verification steps."
+    ],
+    "context": "Assume common vector and raster GIS workflows with Python libraries such as GeoPandas, Shapely, Rasterio, PyProj, pandas, and Matplotlib; exact inputs, software versions, map purpose, and standards are not supplied. Future agents should inspect available metadata and define intended audience/use before judging design choices.",
+    "limits": [
+      "Do not treat map validation as proof of the truth or quality of the underlying data absent independent reference evidence.",
+      "Avoid universal design thresholds where suitability depends on scale, audience, region, or task; state assumptions and use warnings where no governing specification exists.",
+      "Do not silently infer a map's intended class semantics, projection, or intended message from a rendered map alone.",
+      "Scope includes thematic maps and their source data; not a full GIS data governance, legal compliance, surveying, or accessibility audit unless specifically requested."
+    ],
+    "decisions": [
+      {
+        "id": "data_integrity",
+        "question": "Are the mapped values and spatial features intact, correctly joined, correctly interpreted, and suitable for the declared map purpose?",
+        "why_it_matters": "A polished map can still encode missing, duplicated, misjoined, stale, or semantically inappropriate data.",
+        "verification": "Trace mapped fields to source records; inspect keys, row counts, nulls, duplicates, units, dates, geometry validity, CRS, and representative feature-level values; compare with authoritative references when available."
+      },
+      {
+        "id": "method_selection",
+        "question": "Which thematic representation, normalization, classification, and spatial treatment are appropriate for the variable and map purpose?",
+        "why_it_matters": "Method choices can change the perceived pattern or imply a false comparison, especially for raw counts, rates, skewed distributions, and ordered categories.",
+        "verification": "Document variable type, denominator, classification method/breaks, treatment of missing and outlier values, and scale; independently recompute representative values and class assignments."
+      },
+      {
+        "id": "cartographic_communication",
+        "question": "Does the map's visual encoding and layout communicate its intended message without ambiguity or misleading emphasis?",
+        "why_it_matters": "Color, class count, legend, scale, projection, context, and visual hierarchy affect interpretation and usability.",
+        "verification": "Inspect rendered output at intended display/print size; cross-check legend against data/class breaks; review symbol/color distinctions, labels, scale/context, and a second rendering or reviewer where feasible."
+      },
+      {
+        "id": "reproducible_validation",
+        "question": "Can validation findings and map outputs be reproduced and distinguished from subjective design judgments?",
+        "why_it_matters": "Version-sensitive GIS behavior, hidden defaults, and unrecorded assumptions make findings difficult to audit.",
+        "verification": "Record source files or identifiers, CRS, library versions, parameters, warnings, deterministic checks, and sample calculations; rerun key checks and compare results."
+      }
+    ]
+  },
+  "rules": {
+    "join_and_crs_audit": {
+      "id": "join_and_crs_audit",
+      "decision_id": "data_integrity",
+      "trigger": "A thematic layer combines geometries with tabular attributes, or any result depends on geometry coordinates/CRS.",
+      "action": "Inspect identifier uniqueness/cardinality and key type/format on both sides before joining; retain the geometry-first GeoDataFrame merge pattern, compare pre/post feature and matched/unmatched-key counts, and manually trace sample IDs and mapped values. Inspect CRS metadata, bounds, units and area of use; use set_crs only when coordinates' actual CRS is independently known, and to_crs to transform. Treat invalid, empty, missing, duplicate or unexpected geometry as findings rather than silently repairing.",
+      "limits": "A successful merge and a plausible-looking map do not establish correct boundary vintage or source truth. Geometry repair can alter boundaries and must be separately justified and verified. Projection suitability depends on extent and intended measurement/visual objective.",
+      "evidence": [
+        {
+          "source_id": "src_bb6186796250dfc6",
+          "text_sha256": "5aa7f765933742e05278cc29e27263f978ca8e45dc115a4e0ffabe61ef1547a2",
+          "quote": "# Merge with `merge` method on shared variable (area ID):",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/mergingdata.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/mergingdata.html"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Re-projecting is the process of changing the representation of locations from one coordinate system to another.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/projections.html"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "All projections of locations on the Earth into a two-dimensional plane have distortions.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/projections.html"
+        }
+      ],
+      "verification": "Assert expected one-to-one or many-to-one key relationship; compare input/output row counts and coverage, inspect anti-joins, check key values/types and selected records, run geometry empty/valid checks and confirm CRS/bounds against source metadata. Verify reprojection by checking CRS and plausible transformed bounds; don't rely on assigning a CRS to make coordinates look plausible."
+    },
+    "thematic_method_audit": {
+      "id": "thematic_method_audit",
+      "decision_id": "method_selection",
+      "trigger": "Choosing or auditing the variable-to-symbol mapping for a thematic map, especially choropleths or raster class displays.",
+      "action": "Determine variable semantics (nominal, ordinal, continuous), map question, aggregation units and denominator. Use choropleth color for comparable rates/proportions or another justified normalized value; do not substitute raw counts when area/population differences mean they answer a different question. Review classification and exact breaks: quantiles put equal numbers of features in bins; equal intervals preserve numeric intervals; natural breaks emphasize patterns within the data and may not support comparing independently classified maps. Use fixed shared breaks when cross-map comparison is intended. Explicitly account for nulls, NoData, zero, negative and outlier values; never convert NoData to zero without domain justification.",
+      "limits": "No classification method is universally best. Normalizing by a denominator can itself be unstable for small populations and does not establish statistical significance; consider uncertainty/suppression when relevant. Correct denominator, aggregation and class semantics must come from domain metadata and map purpose.",
+      "evidence": [
+        {
+          "source_id": "src_f0fb76a461dab88c",
+          "text_sha256": "73c5e768706b56d6c5f23b96d761bd119a054e53d28abbaa7cae61801b85fe90",
+          "quote": "Divides the range of attribute values into equal-sized subranges.",
+          "url": "https://doc.arcgis.com/en/insights/2023.2/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        },
+        {
+          "source_id": "src_f0fb76a461dab88c",
+          "text_sha256": "73c5e768706b56d6c5f23b96d761bd119a054e53d28abbaa7cae61801b85fe90",
+          "quote": "Divides the attributes into bins with equal numbers of features.",
+          "url": "https://doc.arcgis.com/en/insights/2023.2/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        },
+        {
+          "source_id": "src_f0fb76a461dab88c",
+          "text_sha256": "73c5e768706b56d6c5f23b96d761bd119a054e53d28abbaa7cae61801b85fe90",
+          "quote": "Natural breaks should not be used to compare maps created with different data.",
+          "url": "https://doc.arcgis.com/en/insights/2023.2/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        },
+        {
+          "source_id": "src_3e29fabcc6d49bde",
+          "text_sha256": "6f2a2fd1948d599120cc05f4c829aa2cc93fa85dfc3e2187bec9e2f5be3be8b2",
+          "quote": "scheme requires the optional mapclassify dependency.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/choropleth.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/choropleth.html"
+        }
+      ],
+      "verification": "Recompute numerator/denominator rates from source data for representative units; inspect denominator validity and units; reproduce class breaks with recorded method/version; count features per class; compare every break to legend labels; test values at each break and just above/below; compare with shared breaks where comparison is intended."
+    },
+    "rendered_map_communication": {
+      "id": "rendered_map_communication",
+      "decision_id": "cartographic_communication",
+      "trigger": "A rendered map, GIS style, legend, CRS choice or color/symbol encoding is being judged for a stated audience, comparison or output size.",
+      "action": "Trace visual choices to variable type and purpose. Check ordered/discrete encoding, meaningful reference for diverging ramps, class and legend agreement, direction/units/missing-value distinctions, title/context/source, and legibility at intended output size. Check whether projection distortion and area emphasis fit the map's objective. Classify matters as demonstrable mismatch versus context-dependent design warning; inspect the actual rendered output rather than infer appearance from code alone.",
+      "limits": "Aesthetic preferences are not universal rules. Without declared audience, scale, standards and purpose, report conditional risks, not categorical design failures. A rendered map cannot establish data provenance or numerical correctness.",
+      "evidence": [
+        {
+          "source_id": "src_3e29fabcc6d49bde",
+          "text_sha256": "6f2a2fd1948d599120cc05f4c829aa2cc93fa85dfc3e2187bec9e2f5be3be8b2",
+          "quote": "Choropleth maps represent a continuous or ordinal variable using a color assigned to each geometry.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/choropleth.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/choropleth.html"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "All projections of locations on the Earth into a two-dimensional plane have distortions.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/projections.html"
+        },
+        {
+          "source_id": "src_f0fb76a461dab88c",
+          "text_sha256": "73c5e768706b56d6c5f23b96d761bd119a054e53d28abbaa7cae61801b85fe90",
+          "quote": "The values should be proportions to reduce bias from different-sized areas.",
+          "url": "https://doc.arcgis.com/en/insights/2023.2/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        }
+      ],
+      "verification": "Render to the intended physical/display size and inspect the image. Independently compare legend labels/edges and color ordering to the computed map values; assess title, units, place/time, missing-data encoding and readability. For consequential or disputed issues, ask a second reviewer or inspect an alternate rendering and report the disagreement/assumption."
+    },
+    "reproducible_validation": {
+      "id": "reproducible_validation",
+      "decision_id": "reproducible_validation",
+      "trigger": "A validation conclusion depends on preprocessing, software defaults, raster validity masks, classification, rendering, or repair steps.",
+      "action": "Record source identifiers/vintages, code/parameters, expected join cardinality, CRS/transform, nodata handling, classification method and exact breaks, render settings, library versions and warnings. Keep evidence separate from assumptions and subjective judgments. Independently recalculate critical values and rerun key checks; compare relevant counts/class memberships and inspect the produced artifact. Where dependency/version behavior matters, inspect installed versions and test a small representative case rather than copying a current online API signature blindly.",
+      "limits": "Reproducibility of processing does not prove source truth or methodological validity. Rendered pixels can differ across backends/fonts and may require visual inspection; record environment and compare within a justified tolerance rather than demand byte-identical outputs without need.",
+      "evidence": [
+        {
+          "source_id": "src_3e29fabcc6d49bde",
+          "text_sha256": "6f2a2fd1948d599120cc05f4c829aa2cc93fa85dfc3e2187bec9e2f5be3be8b2",
+          "quote": "scheme requires the optional mapclassify dependency.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/choropleth.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/choropleth.html"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "Nodata masks allow you to identify regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        }
+      ],
+      "verification": "Rerun key data and class calculations in the recorded environment; assert expected input/output counts, unmatched and null counts, CRS/grid metadata, breaks, feature/pixel class assignment and representative values. Save and inspect the resulting map and note software versions. Re-run after edits and refresh findings if outputs or inputs change."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "complete_one_to_one",
+          "reference": "By direct comparison of two unique complete key lists: counts are two each, no duplicate or unmatched key, so the one-to-one relationship is valid.",
+          "origin": "builder_authored",
+          "expected": {
+            "left_count": 2,
+            "right_count": 2,
+            "left_missing_count": 0,
+            "right_missing_count": 0,
+            "left_duplicates": [],
+            "right_duplicates": [],
+            "left_unmatched": [],
+            "right_unmatched": [],
+            "relationship": "one_to_one",
+            "relationship_valid": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "left_count": 2,
+            "right_count": 2,
+            "left_missing_count": 0,
+            "right_missing_count": 0,
+            "left_duplicates": [],
+            "right_duplicates": [],
+            "left_unmatched": [],
+            "right_unmatched": [],
+            "relationship": "one_to_one",
+            "relationship_valid": true
+          }
+        },
+        {
+          "id": "duplicate_right_breaks_many_to_one",
+          "reference": "Right-side duplicates violate many-to-one because each right key must be unique; direct list inspection establishes expected duplicate and invalidity.",
+          "origin": "builder_authored",
+          "expected": {
+            "left_count": 2,
+            "right_count": 3,
+            "left_missing_count": 0,
+            "right_missing_count": 0,
+            "left_duplicates": [],
+            "right_duplicates": [
+              "a"
+            ],
+            "left_unmatched": [],
+            "right_unmatched": [],
+            "relationship": "many_to_one",
+            "relationship_valid": false
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "left_count": 2,
+            "right_count": 3,
+            "left_missing_count": 0,
+            "right_missing_count": 0,
+            "left_duplicates": [],
+            "right_duplicates": [
+              "a"
+            ],
+            "left_unmatched": [],
+            "right_unmatched": [],
+            "relationship": "many_to_one",
+            "relationship_valid": false
+          }
+        },
+        {
+          "id": "missing_and_unmatched_reported",
+          "reference": "Direct set difference gives left-only b and right-only c; None is counted as missing and makes relationship invalid.",
+          "origin": "builder_authored",
+          "expected": {
+            "left_count": 3,
+            "right_count": 2,
+            "left_missing_count": 1,
+            "right_missing_count": 0,
+            "left_duplicates": [],
+            "right_duplicates": [],
+            "left_unmatched": [
+              "b"
+            ],
+            "right_unmatched": [
+              "c"
+            ],
+            "relationship": "one_to_one",
+            "relationship_valid": false
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "left_count": 3,
+            "right_count": 2,
+            "left_missing_count": 1,
+            "right_missing_count": 0,
+            "left_duplicates": [],
+            "right_duplicates": [],
+            "left_unmatched": [
+              "b"
+            ],
+            "right_unmatched": [
+              "c"
+            ],
+            "relationship": "one_to_one",
+            "relationship_valid": false
+          }
+        },
+        {
+          "id": "many_to_many_allows_duplicates",
+          "reference": "Many-to-many explicitly permits duplicate keys on both sides, while the helper should still report them diagnostically.",
+          "origin": "builder_authored",
+          "expected": {
+            "left_count": 2,
+            "right_count": 2,
+            "left_missing_count": 0,
+            "right_missing_count": 0,
+            "left_duplicates": [
+              "x"
+            ],
+            "right_duplicates": [
+              "x"
+            ],
+            "left_unmatched": [],
+            "right_unmatched": [],
+            "relationship": "many_to_many",
+            "relationship_valid": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "left_count": 2,
+            "right_count": 2,
+            "left_missing_count": 0,
+            "right_missing_count": 0,
+            "left_duplicates": [
+              "x"
+            ],
+            "right_duplicates": [
+              "x"
+            ],
+            "left_unmatched": [],
+            "right_unmatched": [],
+            "relationship": "many_to_many",
+            "relationship_valid": true
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/join_audit.py": "45520ff816b19c3ff5161430c6d80eeed81a3231e4e04e8dccffd4a082c19526"
+      },
+      "suite_sha256": "7f9a6eab7f321775453a44e7fbee60d07e0c7c5808031144aa0a71ea174455c9",
+      "draft_sha256": "fb858b3e6ead3bd26cb8400db9a84fc5729a1c8005efe9141295674ec8046b3f",
+      "asset_hashes": {
+        "SKILL.md": "fb858b3e6ead3bd26cb8400db9a84fc5729a1c8005efe9141295674ec8046b3f",
+        "join_audit.py": "45520ff816b19c3ff5161430c6d80eeed81a3231e4e04e8dccffd4a082c19526",
+        "join_audit_cases.json": "51d5cadf08db3b17943172dd7e7a3f157dae6900f17cd3cde3e0e7e5ae275b38"
+      },
+      "goal_sha256": "f0e21a11110e0f8d9944fc95a90a7ce8719f086a176219356ce9dab29d97341d",
+      "rule_sha256": "fda5d0ffe9e369005748a867c211c09ad3d045de93fb86c925fef956b4f55f7b"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

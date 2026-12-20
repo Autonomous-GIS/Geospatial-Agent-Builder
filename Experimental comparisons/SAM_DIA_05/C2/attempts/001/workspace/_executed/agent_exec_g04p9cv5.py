@@ -1,0 +1,8 @@
+import os
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'analysis.py'); s=open(p).read()
+s=s.replace("    if len(ids):\n        used_road_idxs.update(ids.tolist())\n", "")
+s=s.replace("        if ilen>0:\n            clipped.append((i,ilen))", "        if ilen>0:\n            used_road_idxs.add(int(i))\n            clipped.append((i,ilen))")
+s=s.replace("# output tidy tract table, sorted by clipped density descending\n", "# Partition/conservation check: dissolve tracts and measure the same road features\n# once over the tract union. Any sum-of-tracts excess is boundary-aligned linework\n# allocated to both adjacent closed polygons (assuming nonoverlapping tract interiors).\ntract_union=tracts.geometry.union_all()\nunion_ids=np.asarray(sidx.query(tract_union,predicate='intersects'),dtype=int)\nunion_covered_m=sum(roads.geometry.iloc[i].intersection(tract_union).length for i in union_ids)\ntract_sum_m=float(df.clipped_road_km.sum()*1000)\nboundary_allocation_excess_m=tract_sum_m-union_covered_m\n# output tidy tract table, sorted by clipped density descending\n")
+s=s.replace(" 'boundary_overlap_road_km_total':float(df.boundary_overlap_road_km.sum()),\n 'clipped_road_km_total_by_tract':float(df.clipped_road_km.sum())", " 'boundary_overlap_road_km_total':float(df.boundary_overlap_road_km.sum()),\n 'clipped_road_km_total_by_tract':float(df.clipped_road_km.sum()),\n 'road_km_in_dissolved_tract_union':union_covered_m/1000,\n 'tract_sum_excess_vs_union_km':boundary_allocation_excess_m/1000,\n 'tract_sum_excess_vs_union_pct':boundary_allocation_excess_m/tract_sum_m*100 if tract_sum_m else None")
+open(p,'w').write(s)
+print('patched')

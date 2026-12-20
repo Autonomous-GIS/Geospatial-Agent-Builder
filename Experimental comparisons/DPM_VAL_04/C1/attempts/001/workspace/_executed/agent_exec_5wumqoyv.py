@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv'),dtype={'GEOID':str}); t=p[p.record_type=='tract']; e=t[t.eligible=='True']; x=t[t.eligible=='False']; print(len(e),len(e)/len(t)*100,e.total_population_est.sum(),t.total_population_est.sum(),e.total_population_est.sum()/t.total_population_est.sum()*100,e.ALAND.sum()/t.ALAND.sum()*100); print(x[['GEOID','tract_name','total_population_est','ALAND']].to_string(index=False)); print(e.median_household_income_usd_est.min(),e.median_household_income_usd_est.max())

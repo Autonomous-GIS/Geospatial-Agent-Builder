@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; x=pd.read_csv(os.path.join(w,'centre_poverty_estimates.csv')); print(x.shape, x.poverty_rate_pct.tolist(), x.selected_for_public_health_report.tolist()); print(open(os.path.join(w,'denominator_note.md')).read()[:250])

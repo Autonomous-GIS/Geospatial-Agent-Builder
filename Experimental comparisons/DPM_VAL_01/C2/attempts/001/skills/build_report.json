@@ -1,0 +1,348 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_tn6z6tut/skills/python-gis-census-integrity_r001/SKILL.md",
+    "skill_sha256": "882f70080f62317ba43eba212c28ebd23fe40d7f49330dc55d7f75584932146f",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "0812ca96861e96a19ed720f2b67e3fa27dfa65079482981a8d27b09eeb17486f",
+      "cases.json": "9914be4bb4f110f13eea70f954c70f5660d26b8956a6252b1cea21a9342a38ce",
+      "census_integrity.py": "2580de99128d2390d7183a5aa533aa391485331dd734f59e0b7178f8e6a03a0c"
+    },
+    "goal_sha256": "045ee38d777a2750dfd18971ce9fc54a39158f2da0d069de8e5d78f16cc76aaf",
+    "rule_sha256": "042ca821df6f59b4dbd7277e7c87e75ae28c5e1f73fb45ec05e743b251b20e0b",
+    "limitations": [
+      "Scope assumes U.S. Census-style tabular and boundary data; foreign census programs and specialized microdata/raster products require source-specific extensions.",
+      "The executable helper only compares literal string keys, missing keys, duplicates, and set differences; it does not inspect dataframes, validate GEOID formats/vintages, geometry, CRS, or substantive census truth.",
+      "Helper tests are self-authored; no independently supplied reference suite or external task evaluation was available, and passing tests do not establish general semantic correctness.",
+      "Official guidance cited includes 2020 ACS handbooks and ACS API notes; verify the current product/vintage documentation before applying product-specific rules."
+    ],
+    "export_hashes": {
+      "SKILL.md": "882f70080f62317ba43eba212c28ebd23fe40d7f49330dc55d7f75584932146f",
+      "cases.json": "9914be4bb4f110f13eea70f954c70f5660d26b8956a6252b1cea21a9342a38ce",
+      "census_integrity.py": "2580de99128d2390d7183a5aa533aa391485331dd734f59e0b7178f8e6a03a0c"
+    }
+  },
+  "goal": {
+    "title": "Python GIS Census Data Integrity Assessment",
+    "purpose": "Equip a Python-based GIS agent to assess census tables and spatial data for structural, statistical, geographic, temporal, and provenance integrity, producing cautious diagnostics and reproducible verification rather than silently 'fixing' data.",
+    "intended_tasks": [
+      "Profile census datasets and identify schema, missingness, invalid values, duplicates, and internal arithmetic inconsistencies.",
+      "Validate geographic identifiers, boundaries, coordinate reference systems, geometry validity, and joins between census attributes and geographies.",
+      "Assess consistency across related totals, categories, vintages, and source metadata; distinguish anomalies from genuine demographic patterns.",
+      "Implement reproducible Python checks and report findings, severity, limitations, and verification steps."
+    ],
+    "context": "Assume the target is primarily U.S. Census Bureau-style data (e.g. decennial census or ACS tables joined to TIGER/Line geographies) and Python tooling such as pandas/geopandas/shapely. The actual dataset, census program, geography, vintage, and intended downstream use will vary and must be discovered rather than presumed. The capability is an integrity-assessment skill, not demographic analysis or authoritative correction.",
+    "limits": [
+      "Do not imply all census datasets share the same schema, geography codes, margins of error, or suppression conventions.",
+      "Do not treat statistical outliers, zeros, missing values, or geographic changes as errors without context.",
+      "Do not silently impute, alter, reproject, dissolve, or repair source records; preserve originals and report transformations.",
+      "Do not claim legal or official certification. Use dataset-specific metadata and authoritative source documentation where available.",
+      "No fixed minimum sample size, universal tolerance, or universal pass/fail threshold; thresholds must follow source definitions and task requirements."
+    ],
+    "decisions": [
+      {
+        "id": "identify_scope",
+        "question": "What program, table/product, geography level, vintage, units, and source metadata govern interpretation of these records?",
+        "why_it_matters": "Validation rules and identifiers vary by Census product, and ACS estimates/MOEs differ materially from decennial counts or administrative data.",
+        "verification": "Inspect source documentation, table/catalog metadata, geography identifiers, year/vintage fields, and file schemas; record unresolved provenance rather than infer it."
+      },
+      {
+        "id": "tabular_integrity",
+        "question": "Which structural and logical checks are valid for the table, and which apparent anomalies require contextual review rather than automatic failure?",
+        "why_it_matters": "Schema violations, duplicate keys, invalid codes, arithmetic breaks, and missingness can corrupt analysis, while valid zeros, estimates, MOEs, and suppressed values may look suspicious.",
+        "verification": "Run explicit schema/key/domain checks plus only documented cross-field identities; inspect failures against metadata and independently recompute examples."
+      },
+      {
+        "id": "geospatial_integrity",
+        "question": "Are geometries, coordinate reference systems, geographic identifiers, and attribute-to-geometry joins valid for the intended geography and vintage?",
+        "why_it_matters": "Invalid geometry, CRS mismatch, stale boundaries, or incorrect joins can produce plausible-looking but materially wrong maps and aggregates.",
+        "verification": "Check CRS and geometry validity/empties, identifier normalization and uniqueness, join cardinalities/unmatched rows, and vintage alignment; spot-check known features and spatial extents."
+      },
+      {
+        "id": "statistical_temporal_review",
+        "question": "Are unusual values, totals, or cross-year differences genuine data-quality concerns, or explainable by uncertainty, definitions, and boundary/vintage changes?",
+        "why_it_matters": "Outlier-based rejection can erase real demographic variation; comparisons across products or geographies may not be comparable.",
+        "verification": "Compare definitions and geography vintages, use provided uncertainty measures where applicable, check relevant documented identities, and label anomaly screens as review signals."
+      },
+      {
+        "id": "reproducible_reporting",
+        "question": "How should findings and any proposed remediation be recorded so another agent can verify them without losing source evidence?",
+        "why_it_matters": "Integrity assessment must be auditable, nondestructive, and distinguish detected defects from assumptions and unresolved issues.",
+        "verification": "Retain immutable input or hashes, report rule/field/count/examples and software/CRS/vintage context, rerun checks after transformations, and test representative pass/fail cases."
+      }
+    ]
+  },
+  "rules": {
+    "source-context-first": {
+      "id": "source-context-first",
+      "decision_id": "identify_scope",
+      "trigger": "Before applying rules to a census table or joining it to boundaries, when program/product, table definitions, year/vintage, geography level, units, or source are unknown or ambiguous.",
+      "action": "Inventory fields and metadata; identify product (e.g. ACS 1-year/5-year vs decennial), variable definition, geography level and identifiers, reference period, boundary vintage, units, and provenance. Keep unresolved items explicit and limit checks to product-agnostic structure until resolved.",
+      "limits": "Do not infer that GEOID format, sentinel convention, temporal meaning, or geographic hierarchy is universal. The handbook evidence is ACS-oriented and must be supplemented with current product-specific documentation.",
+      "evidence": [
+        {
+          "source_id": "src_49a1ad67c5bcf309",
+          "text_sha256": "22ffdfc58b9c1a7dd2f63e3cad7215cbd45c22109334b51af6000ddc3cf2aa46",
+          "quote": "GEOIDs are used to identify individual geographic areas.",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_geography_handbook_2020.pdf",
+          "title": "Geography and the American Community Survey What Data Users Need to Know"
+        }
+      ],
+      "verification": "Record source release, retrieval date or local path, product, variable definitions, reference period, geography level, key fields, documented key format, and boundary vintage; compare to current official product documentation."
+    },
+    "interpret-missing-and-sentinels": {
+      "id": "interpret-missing-and-sentinels",
+      "decision_id": "tabular_integrity",
+      "trigger": "When profiling numeric ACS estimates/MOEs containing nulls, string annotations, negative sentinel values, or values that look impossible under a generic numeric rule.",
+      "action": "Preserve raw fields; consult product-specific estimate and annotation documentation, separate valid numeric zero from missing/unavailable/not-applicable/suppressed states, and parse sentinel/annotation pairs before arithmetic. Apply range and arithmetic checks only to valid numeric records and documented identities.",
+      "limits": "The values cited here are documented for ACS API outputs; do not transfer sentinel meanings to non-ACS products. Do not replace sentinel values with zero or conflate zero with unavailable.",
+      "evidence": [
+        {
+          "source_id": "src_3f01cd3f4378857b",
+          "text_sha256": "8f342f3d59cf28bcdbfdae61a35218e6c0480863903ba398a14d3c6d0382cf3c",
+          "quote": "A null value in the estimate means there is no data available for the requested geography.",
+          "url": "https://census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html",
+          "title": "Notes on ACS Estimate and Annotation Values"
+        },
+        {
+          "source_id": "src_3f01cd3f4378857b",
+          "text_sha256": "8f342f3d59cf28bcdbfdae61a35218e6c0480863903ba398a14d3c6d0382cf3c",
+          "quote": "The estimate or margin of error is not applicable or not available.",
+          "url": "https://census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html",
+          "title": "Notes on ACS Estimate and Annotation Values"
+        }
+      ],
+      "verification": "For flagged observations inspect raw estimate and annotation columns together and verify against current release notes; ensure parsed values reproduce raw records and that unavailable cases are excluded from numeric comparisons, not counted as zero."
+    },
+    "join-keys-and-geography-vintage": {
+      "id": "join-keys-and-geography-vintage",
+      "decision_id": "geospatial_integrity",
+      "trigger": "When census attributes and census boundary files are merged, or when geometry/key validity is assessed.",
+      "action": "Treat GEOIDs as strings; verify intended geographic level, component and vintage before normalization; check uniqueness and coverage on both sides before joining. For boundary geometry, separately report missing/empty geometries and invalid geometries; confirm CRS and align CRS only for spatial predicates. Preserve original keys/geometries and audit any correction.",
+      "limits": "Do not strip leading zeros, truncate keys, assume coordinate units, or use spatial joins in place of a documented attribute key without reason. Census guidance notes TIGER vintages differ in GEOID composition; use specific vintage instructions rather than a universal slice length.",
+      "evidence": [
+        {
+          "source_id": "src_15c07a8ed0be34ae",
+          "text_sha256": "81c2587e226cf4e008dbb5605ea413a583b5ec02553958ed5d632395bbeebfa6",
+          "quote": "Fully qualified GEOIDs were not released in these historical vintages of the TIGER/Line Shapefiles.",
+          "url": "https://census.gov/data/what-is-data-census-gov/guidance-for-data-users/frequently-asked-questions/how-can-i-match-the-GEOID.html",
+          "title": "How Can I Match the GEOID from data.census.gov with the GEOID from the TIGER/Line Shapefiles?"
+        },
+        {
+          "source_id": "src_1d0cdb9723fbcf7e",
+          "text_sha256": "8c8936f710f9ac0b506209a22854066a93098a935e26ba5ce4d9f55628ec4969",
+          "quote": "Return True if a geometry is well formed.",
+          "url": "https://shapely.readthedocs.io/en/2.1.2/reference/shapely.is_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Assert key dtype is string, key cardinality assumptions, duplicate and unmatched counts; compare expected geography coverage and vintage; report missing/empty/invalid geometry counts separately; verify CRS equality before spatial predicates and spot-check known identifiers/geometries."
+    },
+    "outliers-and-temporal-comparisons": {
+      "id": "outliers-and-temporal-comparisons",
+      "decision_id": "statistical_temporal_review",
+      "trigger": "When values are extreme, differ across geographies/years, category subtotals do not obviously match, or ACS estimates are compared or aggregated.",
+      "action": "Treat anomaly flags as review leads, not failure decisions. Confirm table definitions, universes, denominators, units, reference periods, geography vintage and boundary comparability. For ACS, retain estimates with their MOEs/annotations and use appropriate documented tests for comparisons; use documented uncertainty procedures for derived estimates instead of naive summed MOEs.",
+      "limits": "Do not impose universal z-scores, tolerances, or demographic range checks. MOEs describe sampling uncertainty, not all measurement or processing error; they do not establish that data are correct. The handbook documents 90% published-tabulation MOEs; use proper method and current documentation for product, table, or derived statistics.",
+      "evidence": [
+        {
+          "source_id": "src_bbfa64e95e102130",
+          "text_sha256": "69dff076702d2100f46d0d354416de4c6ef80cbec6df7448174a2553783be6ac",
+          "quote": "about small differences between two ACS estimates because they may not be statistically different.",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_researchers_handbook_2020_ch03.pdf",
+          "title": "3. SAMPLING ERROR IN THE ACS"
+        },
+        {
+          "source_id": "src_bbfa64e95e102130",
+          "text_sha256": "69dff076702d2100f46d0d354416de4c6ef80cbec6df7448174a2553783be6ac",
+          "quote": "general formulas for calculating MOEs for derived estimates produce approximations rather than exact MOEs.",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_researchers_handbook_2020_ch03.pdf",
+          "title": "3. SAMPLING ERROR IN THE ACS"
+        }
+      ],
+      "verification": "For each flagged comparison document comparable concepts/time periods/geographies, estimate and MOE fields, test method and assumptions; independently reproduce selected calculations and label unresolved shifts as unexplained, not erroneous."
+    },
+    "auditable-nondestructive-results": {
+      "id": "auditable-nondestructive-results",
+      "decision_id": "reproducible_reporting",
+      "trigger": "At the end of an integrity review, or before changing data based on a finding.",
+      "action": "Preserve immutable source copies; record transformations and software/library versions; report each check's scope, rationale, status, counts, examples, affected keys and limitations. Keep anomalies distinct from confirmed defects and proposed remediations. Rerun checks on output and compare with baseline.",
+      "limits": "Do not claim certification, completeness, or absence of error from passing automated checks; no checklist validates source truth without external reference evidence.",
+      "evidence": [
+        {
+          "source_id": "src_3f01cd3f4378857b",
+          "text_sha256": "8f342f3d59cf28bcdbfdae61a35218e6c0480863903ba398a14d3c6d0382cf3c",
+          "quote": "Annotation values are character representations of estimates and have values when non-integer information needs to be represented.",
+          "url": "https://census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html",
+          "title": "Notes on ACS Estimate and Annotation Values"
+        }
+      ],
+      "verification": "Ensure report counts reconcile to input rows and sampled identifiers; hash or otherwise identify inputs; independently recalculate representative diagnostics and post-transformation checks; state external validation limits."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "same_keys_one_to_one",
+          "reference": "Self-authored case; set equality and row counts manually verified; leading-zero strings remain unchanged.",
+          "origin": "builder_authored",
+          "expected": {
+            "attribute_rows": 2,
+            "geometry_rows": 2,
+            "attribute_missing_keys": 0,
+            "geometry_missing_keys": 0,
+            "attribute_duplicate_key_values": [],
+            "geometry_duplicate_key_values": [],
+            "attribute_keys_without_geometry": [],
+            "geometry_keys_without_attribute": [],
+            "matched_distinct_keys": 2
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "attribute_rows": 2,
+            "geometry_rows": 2,
+            "attribute_missing_keys": 0,
+            "geometry_missing_keys": 0,
+            "attribute_duplicate_key_values": [],
+            "geometry_duplicate_key_values": [],
+            "attribute_keys_without_geometry": [],
+            "geometry_keys_without_attribute": [],
+            "matched_distinct_keys": 2
+          }
+        },
+        {
+          "id": "duplicates_missing_and_unmatched",
+          "reference": "Self-authored case; hand-counted duplicates, missing keys, and set differences.",
+          "origin": "builder_authored",
+          "expected": {
+            "attribute_rows": 5,
+            "geometry_rows": 4,
+            "attribute_missing_keys": 2,
+            "geometry_missing_keys": 1,
+            "attribute_duplicate_key_values": [
+              "01001"
+            ],
+            "geometry_duplicate_key_values": [
+              "01003"
+            ],
+            "attribute_keys_without_geometry": [
+              "01005"
+            ],
+            "geometry_keys_without_attribute": [
+              "01003"
+            ],
+            "matched_distinct_keys": 1
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "attribute_rows": 5,
+            "geometry_rows": 4,
+            "attribute_missing_keys": 2,
+            "geometry_missing_keys": 1,
+            "attribute_duplicate_key_values": [
+              "01001"
+            ],
+            "geometry_duplicate_key_values": [
+              "01003"
+            ],
+            "attribute_keys_without_geometry": [
+              "01005"
+            ],
+            "geometry_keys_without_attribute": [
+              "01003"
+            ],
+            "matched_distinct_keys": 1
+          }
+        },
+        {
+          "id": "leading_zero_mismatch_not_normalized",
+          "reference": "Self-authored counterexample; literal string equality shows the helper does not guess whether padding differences should be normalized.",
+          "origin": "builder_authored",
+          "expected": {
+            "attribute_rows": 1,
+            "geometry_rows": 1,
+            "attribute_missing_keys": 0,
+            "geometry_missing_keys": 0,
+            "attribute_duplicate_key_values": [],
+            "geometry_duplicate_key_values": [],
+            "attribute_keys_without_geometry": [
+              "01001"
+            ],
+            "geometry_keys_without_attribute": [
+              "1001"
+            ],
+            "matched_distinct_keys": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "attribute_rows": 1,
+            "geometry_rows": 1,
+            "attribute_missing_keys": 0,
+            "geometry_missing_keys": 0,
+            "attribute_duplicate_key_values": [],
+            "geometry_duplicate_key_values": [],
+            "attribute_keys_without_geometry": [
+              "01001"
+            ],
+            "geometry_keys_without_attribute": [
+              "1001"
+            ],
+            "matched_distinct_keys": 0
+          }
+        },
+        {
+          "id": "empty_inputs",
+          "reference": "Self-authored boundary case; empty sets have zero rows and no mismatches.",
+          "origin": "builder_authored",
+          "expected": {
+            "attribute_rows": 0,
+            "geometry_rows": 0,
+            "attribute_missing_keys": 0,
+            "geometry_missing_keys": 0,
+            "attribute_duplicate_key_values": [],
+            "geometry_duplicate_key_values": [],
+            "attribute_keys_without_geometry": [],
+            "geometry_keys_without_attribute": [],
+            "matched_distinct_keys": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "attribute_rows": 0,
+            "geometry_rows": 0,
+            "attribute_missing_keys": 0,
+            "geometry_missing_keys": 0,
+            "attribute_duplicate_key_values": [],
+            "geometry_duplicate_key_values": [],
+            "attribute_keys_without_geometry": [],
+            "geometry_keys_without_attribute": [],
+            "matched_distinct_keys": 0
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/census_integrity.py": "2580de99128d2390d7183a5aa533aa391485331dd734f59e0b7178f8e6a03a0c"
+      },
+      "suite_sha256": "3a7429488a1f8bebd0ed0a8ba20f3dda62a85e400a7af66720953fd50e7ec059",
+      "draft_sha256": "0812ca96861e96a19ed720f2b67e3fa27dfa65079482981a8d27b09eeb17486f",
+      "asset_hashes": {
+        "SKILL.md": "0812ca96861e96a19ed720f2b67e3fa27dfa65079482981a8d27b09eeb17486f",
+        "cases.json": "9914be4bb4f110f13eea70f954c70f5660d26b8956a6252b1cea21a9342a38ce",
+        "census_integrity.py": "2580de99128d2390d7183a5aa533aa391485331dd734f59e0b7178f8e6a03a0c"
+      },
+      "goal_sha256": "045ee38d777a2750dfd18971ce9fc54a39158f2da0d069de8e5d78f16cc76aaf",
+      "rule_sha256": "042ca821df6f59b4dbd7277e7c87e75ae28c5e1f73fb45ec05e743b251b20e0b"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/acs_pa.csv',dtype={'GEOID':str}); x=x[x.GEOID.str.startswith('42027')].copy();x['r']=100*x.below_poverty_est/x.poverty_universe_est;print(x[['NAME','poverty_universe_est','below_poverty_est','r']].sort_values('r',ascending=False).head(10).to_string(index=False)); print(x.r.quantile([.25,.5,.75,.9]))

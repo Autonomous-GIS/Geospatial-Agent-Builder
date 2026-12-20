@@ -1,0 +1,3 @@
+import os,sys,subprocess,pandas as pd, pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); r=subprocess.run([sys.executable,str(w/'analysis.py')],capture_output=True,text=True); print(r.returncode,r.stdout,r.stderr)
+d=pd.read_csv(w/'results.csv'); print(d[(d.indicator=='equal_site_annual_mean_eligible_excluding_2024-01-01')][['county','mean_ug_m3','n_sites','n_site_days']].to_string(index=False))

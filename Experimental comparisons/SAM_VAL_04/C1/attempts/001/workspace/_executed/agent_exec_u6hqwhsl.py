@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=os.environ['AGENT_WORKSPACE']+'/results.csv'; d=pd.read_csv(p); x=d.distance_difference_geodesic_minus_projected_km; print(x.min(),x.max(),(x>0).sum(),(x<0).sum(),x.abs().quantile(.95))

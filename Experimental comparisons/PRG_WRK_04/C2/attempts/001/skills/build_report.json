@@ -1,0 +1,236 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_59_ix9ex/skills/scalable-python-raster-processing_r001/SKILL.md",
+    "skill_sha256": "a77f4c2bc5685de9f16403ad0522c375c0115161c0871e97b40e773cb05fe194",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "806a8c91e70a470621eb6a09b95ddb14458339a0fbb5b89efc9ae8996a57164e"
+    },
+    "goal_sha256": "ff6416e215b962990e4d0df5f6cb873dc6328cfb49f780ea3fa961bd83100480",
+    "rule_sha256": "3d2b297c5c1bf805bc8db80c86f08d4917fd8d9433badf72d1f08b3643116edb",
+    "limitations": [
+      "Conceptual decision guidance only; no standalone helper code or executable function suite was included, so no passing executable checks were recorded.",
+      "No independently supplied reference test suite or independent validation of correctness was available.",
+      "A fresh baseline-versus-skill comparison was performed on three synthetic raster-planning questions, but the comparison tool explicitly does not establish correctness or improvement; answers were not independently scored.",
+      "The research used official Rasterio, GDAL, and Dask documentation; exact APIs and behavior must be checked against installed versions, drivers, file formats, hardware, and storage systems.",
+      "Scientific choices such as target grid, data units, resampling, nodata meaning, and focal edge behavior remain task-specific; this skill deliberately does not impose universal defaults."
+    ],
+    "export_hashes": {
+      "SKILL.md": "a77f4c2bc5685de9f16403ad0522c375c0115161c0871e97b40e773cb05fe194"
+    }
+  },
+  "goal": {
+    "title": "Scalable raster processing with Python GIS",
+    "purpose": "Build reusable decision guidance for a Python-based GIS agent to plan, implement, and verify scalable raster workflows without assuming one specific dataset, analysis, or deployment environment.",
+    "intended_tasks": [
+      "Inspect raster data and metadata before processing",
+      "Choose windowed, tiled, parallel, or out-of-core processing strategies",
+      "Design correct raster reads, transformations, and writes with Rasterio/GDAL-compatible Python tools",
+      "Handle CRS, affine transforms, nodata/masks, dtype, resampling, and chunk boundaries",
+      "Validate outputs and diagnose performance or correctness failures"
+    ],
+    "context": "Assume a general-purpose Python GIS agent processing geospatial rasters that may exceed memory. Common ecosystem includes Rasterio/GDAL, NumPy, and optionally Dask. Inputs may be local files or cloud-accessible objects, but no particular source format, analysis, software version, hardware, or cloud stack is guaranteed.",
+    "limits": [
+      "Do not assume all tasks need Dask or parallelism; choose the simplest strategy that fits memory, I/O, and dependency constraints.",
+      "No fixed input schema, mandatory output format, or hidden future task is specified.",
+      "Do not infer undocumented geospatial semantics from file extensions or metadata alone.",
+      "This skill is not a substitute for domain-specific scientific validation, legal requirements, or a deployment-specific cloud architecture.",
+      "Treat performance expectations as environment-dependent; verify actual memory, I/O, and output correctness."
+    ],
+    "decisions": [
+      {
+        "id": "strategy",
+        "question": "When should the agent use full-array processing, windowed streaming, or chunked/parallel out-of-core execution?",
+        "why_it_matters": "Strategy determines whether a workflow fits resources, scales, and avoids unnecessary complexity or costly I/O.",
+        "verification": "Estimate array and working-set memory from dimensions, bands, and dtypes; inspect source block layout; run representative timing/RSS tests and compare results against a small reference."
+      },
+      {
+        "id": "georeferencing",
+        "question": "How should the agent preserve or transform CRS, affine transform, bounds, resolution, and alignment?",
+        "why_it_matters": "Geospatial outputs with incorrect grids can look plausible but be spatially wrong or misaligned for downstream analysis.",
+        "verification": "Compare output CRS, transform, dimensions, bounds, and pixel alignment to the intended grid; test known pixel-to-coordinate relationships."
+      },
+      {
+        "id": "validity",
+        "question": "How should nodata, masks, scaling, dtype, and resampling be handled during computation and writing?",
+        "why_it_matters": "Invalid pixels, silent truncation, or inappropriate resampling can corrupt statistics and classifications while producing readable files.",
+        "verification": "Check masks and nodata counts, dtype/range, representative values, and edge behavior; compare numerically to a trusted small-array calculation."
+      },
+      {
+        "id": "parallelism",
+        "question": "When and how should computation be parallelized or distributed without creating I/O contention, chunk-boundary errors, or resource oversubscription?",
+        "why_it_matters": "Parallel execution can improve throughput but can also duplicate memory, mismatch storage blocks, and change numerical results.",
+        "verification": "Confirm chunk/block alignment and halo needs, bound worker concurrency by memory and storage, compare parallel and serial outputs, and measure end-to-end throughput."
+      },
+      {
+        "id": "output_validation",
+        "question": "What output construction and validation practices catch incomplete, corrupt, or semantically incorrect rasters?",
+        "why_it_matters": "Large jobs can fail partially or produce structurally valid but incorrect files; reliable checks make results reproducible and safe to consume.",
+        "verification": "Reopen completed files; validate dimensions, bands, CRS, transform, nodata, dtype, masks, statistics/checksums or sampled values, and full coverage."
+      }
+    ]
+  },
+  "rules": {
+    "select-bounded-processing": {
+      "id": "select-bounded-processing",
+      "decision_id": "strategy",
+      "trigger": "Choose an implementation after estimating raw array and working-set memory and inspecting source block layout; if full working data fits comfortably, the operation is not I/O-bound, and simplicity is valuable, otherwise process windows; use Dask only when lazy/chunked or distributed execution adds needed scale.",
+      "action": "Use NumPy for comfortably in-memory tasks; otherwise stream block-aware Rasterio windows. If Dask is justified, choose task-sized chunks aligned to storage chunks where practical and bound active chunks/workers by memory and I/O. For global algorithms, define a valid multi-pass/merge method instead of treating each tile independently.",
+      "limits": "Raw byte estimates understate peak working memory. Dask chunk sizes and performance are workload-specific; neither fixed thresholds nor parallelism guarantee speed. A window loop only works directly for bounded/local operations; global operations require deliberate algorithms.",
+      "evidence": [
+        {
+          "source_id": "src_10c0fc62dbd6132f",
+          "text_sha256": "70f6efd78c458b9de254d9653781b7d65c3e5007a7efe587cc343dd99eb69318",
+          "quote": "This feature allows you to work on rasters that are larger than your computers RAM or process chunks of large rasters in parallel.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_f365e8569839198a",
+          "text_sha256": "b9a9bfa895a9c94c7aefc4868638cc6db9c8bf4f5718ce734c0267d879660668",
+          "quote": "If your data fits comfortably in RAM and you are not performance bound, then using NumPy might be the right choice.  Dask adds another layer of complexity",
+          "url": "https://docs.dask.org/en/stable/array-best-practices.html",
+          "title": "Best Practices \u2014 Dask documentation"
+        },
+        {
+          "source_id": "src_f365e8569839198a",
+          "text_sha256": "b9a9bfa895a9c94c7aefc4868638cc6db9c8bf4f5718ce734c0267d879660668",
+          "quote": "When reading data you should align your chunks with your storage format.  Most array storage formats store data in chunks themselves.",
+          "url": "https://docs.dask.org/en/stable/array-best-practices.html",
+          "title": "Best Practices \u2014 Dask documentation"
+        },
+        {
+          "source_id": "src_d76fd5654e16cee3",
+          "text_sha256": "516fa945b148a70c15f69f9e6234fdd0d7ba21e0154db22237836bf89e7b14c1",
+          "quote": "The natural block size is the block size that is most efficient for accessing the format.",
+          "url": "https://gdal.org/api/gdalrasterband_cpp.html",
+          "title": "GDALRasterBand C++ API \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Estimate working set including temporaries and concurrency; inspect block shapes; run a representative subset, compare to serial reference, and record peak RAM, elapsed time, and I/O. Test edge windows and any halos."
+    },
+    "preserve-or-declare-grid": {
+      "id": "preserve-or-declare-grid",
+      "decision_id": "georeferencing",
+      "trigger": "Whenever cropping, resampling, resizing, mosaicking, or changing CRS, or when combining multiple rasters pixelwise.",
+      "action": "Define the intended output CRS, affine transform, width, and height; update output profile fields to match. Derive crop transforms from the window; for reprojection use an explicitly selected target grid or calculate a default then inspect and align it as required. Verify inputs are truly pixel-aligned before matching window indices.",
+      "limits": "calculate_default_transform estimates a destination grid; it does not determine the scientific target resolution, mosaic alignment, or whether data should be resampled. Matching CRS alone is insufficient.",
+      "evidence": [
+        {
+          "source_id": "src_0bc7eaaa67b8480a",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "Rasterio can map the pixels of a destination raster with an associated coordinate reference system and transform to the pixels of a source image with a different coordinate reference system and transform.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=warp",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        },
+        {
+          "source_id": "src_0bc7eaaa67b8480a",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "function to determine the optimal resolution and transform for the destination raster. Given a source dataset in a known coordinate reference system, this function will return a transform, width, height tuple",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=warp",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        },
+        {
+          "source_id": "src_9fad422ae3390a20",
+          "text_sha256": "08e3a776d8b21079c37679ca3185ec9f21d1aeef8c880d79260dee85d473bb84",
+          "quote": "These same parameters surface in a dataset\u2019s profile property. Exploiting the symmetry between a profile and dataset opening keyword arguments is good Rasterio usage.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/profiles.html",
+          "title": "Profiles and Writing Files \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Reopen output and compare CRS, all affine coefficients, dimensions, bounds, and resolution to the intended grid. Test pixel-to-coordinate points/corners and check alignment between inputs."
+    },
+    "honor-validity-and-range": {
+      "id": "honor-validity-and-range",
+      "decision_id": "validity",
+      "trigger": "Before arithmetic, resampling, aggregating, or writing pixels when inputs carry nodata, masks, alpha, scale/offset, or values near the destination dtype range.",
+      "action": "Inspect per-band masks and metadata; propagate validity according to the operation; exclude invalid samples from computations; choose a noncolliding nodata representation or write a mask; apply scale/offset only when justified; check values before casting and select resampling according to categorical versus continuous meaning.",
+      "limits": "A mask is distinct from numeric values, and per-dataset validity may not represent every band. Metadata alone may not define scientific units or valid ranges. Resampling choice requires domain meaning; no universal method is correct.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "One is the valid data mask from GDAL, an unsigned byte array with the same number of rows and columns as the dataset in which non-zero elements (typically 255) indicate that the corresponding data elements are valid. Other elements are invalid, or nodata elements.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "Nodata masks allow you to identify regions of valid data values. In using Rasterio, you\u2019ll encounter two different kinds of masks.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Test known valid/invalid cells and boundary cases; compare a small window to a reference calculation; check mask polarity, nodata collision, output dtype/range, finite values, and representative values after reopen."
+    },
+    "parallelize-after-reference": {
+      "id": "parallelize-after-reference",
+      "decision_id": "parallelism",
+      "trigger": "Only after a serial implementation is correct and profiling shows computation can benefit from concurrency without exceeding memory or I/O capacity.",
+      "action": "Partition work so each output region is uniquely owned; open dataset handles according to the library's concurrency model; use halos for neighborhood operations and merge rules for global operations; constrain worker count and active chunks; compare with serial output.",
+      "limits": "Rasterio/GDAL driver, handle, and write concurrency are environment/version dependent. More workers can create I/O contention or memory duplication; concurrent writes to one dataset are unsafe unless explicitly supported. Dask best-practice chunk advice does not guarantee performance for GIS workloads.",
+      "evidence": [
+        {
+          "source_id": "src_10c0fc62dbd6132f",
+          "text_sha256": "70f6efd78c458b9de254d9653781b7d65c3e5007a7efe587cc343dd99eb69318",
+          "quote": "This feature allows you to work on rasters that are larger than your computers RAM or process chunks of large rasters in parallel.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_f365e8569839198a",
+          "text_sha256": "b9a9bfa895a9c94c7aefc4868638cc6db9c8bf4f5718ce734c0267d879660668",
+          "quote": "You want to choose a chunk size that is large in order to reduce the number of chunks that Dask has to think about (which affects overhead) but also small enough so that many of them can fit in memory at once.",
+          "url": "https://docs.dask.org/en/stable/array-best-practices.html",
+          "title": "Best Practices \u2014 Dask documentation"
+        },
+        {
+          "source_id": "src_f365e8569839198a",
+          "text_sha256": "b9a9bfa895a9c94c7aefc4868638cc6db9c8bf4f5718ce734c0267d879660668",
+          "quote": "Dask will often have as many chunks in memory as twice the number of active threads.",
+          "url": "https://docs.dask.org/en/stable/array-best-practices.html",
+          "title": "Best Practices \u2014 Dask documentation"
+        }
+      ],
+      "verification": "Run a small serial-versus-parallel comparison including tile edges and missing/partial final blocks; check coverage exactly once and output value agreement; measure end-to-end time, RSS, and I/O."
+    },
+    "validate-before-delivery": {
+      "id": "validate-before-delivery",
+      "decision_id": "output_validation",
+      "trigger": "Before declaring any raster output complete, especially after long-running, parallel, reprojection, or windowed jobs.",
+      "action": "Close the writer, reopen the output, validate structure and intended grid, inspect nodata/masks and values, test representative and edge windows, check full coverage, and only then promote temporary output to final. Log processing parameters and version details.",
+      "limits": "A successfully opened file or metadata comparison alone cannot establish scientific correctness. Full checksum/statistics scans may be expensive; scale validation to risk and preserve representative reference checks.",
+      "evidence": [
+        {
+          "source_id": "src_9fad422ae3390a20",
+          "text_sha256": "08e3a776d8b21079c37679ca3185ec9f21d1aeef8c880d79260dee85d473bb84",
+          "quote": "width, height\ncount\ndtype\ncrs\ntransform",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/profiles.html",
+          "title": "Profiles and Writing Files \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_10c0fc62dbd6132f",
+          "text_sha256": "70f6efd78c458b9de254d9653781b7d65c3e5007a7efe587cc343dd99eb69318",
+          "quote": "You may read windows of data from a file block-by-block like this.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "One is the valid data mask from GDAL, an unsigned byte array with the same number of rows and columns as the dataset in which non-zero elements (typically 255) indicate that the corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Reopen and compare dimensions, bands, dtype, CRS, transform, bounds, nodata, and masks to the declared output; test sampled values against a reference; check edge/tile coverage and serial-parallel agreement where relevant."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

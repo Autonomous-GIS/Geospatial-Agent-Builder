@@ -1,0 +1,3 @@
+import pandas as pd,os
+x=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv'))
+print(x.shape,x.columns.tolist()); print(x.isna().sum().to_dict());print(x.loc[x.poverty_rate_pct.isna()].to_string(index=False)); print(x[['poverty_rate_pct','road_density_within_tract_km_per_km2','road_density_1km_buffer_km_per_km2','road_density_5km_buffer_km_per_km2']].describe().round(3).to_string())

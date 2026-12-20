@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'acs_pa.csv'); d=pd.read_csv(p,dtype={'GEOID':str}); d=d[d.GEOID.str.startswith('42027')].copy(); d['rate']=d.below_poverty_est/d.poverty_universe_est.where(d.poverty_universe_est>0); print(d.nsmallest(5,'poverty_universe_est')[['GEOID','NAME','poverty_universe_est','below_poverty_est','rate']].to_string(index=False)); print('denom<100',int(((d.poverty_universe_est>0)&(d.poverty_universe_est<100)).sum()),'rates 0/1',int((d.rate.isin([0,1])).sum()))

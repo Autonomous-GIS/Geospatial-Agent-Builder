@@ -1,0 +1,4 @@
+import os, geopandas as gpd, pandas as pd, rasterio, numpy as np, collections
+root=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(os.path.join(root,'tracts_pa.gpkg')); print('n',len(g)); print(g[g.COUNTYFP=='027'][['GEOID','NAME','ALAND','AWATER']].shape); print(g[g.COUNTYFP=='027'][['GEOID','NAME']].head(8).to_string(index=False))
+df=pd.read_csv(os.path.join(root,'acs_pa.csv'),dtype={'GEOID':str,'state':str,'county':str}); print(df.shape, df['GEOID'].str.len().value_counts().to_dict()); print(df[df.county.astype(str).str.zfill(3)=='027'].head().to_string(index=False));
+r=rasterio.open(os.path.join(root,'landcover_pa.tif')); a=r.read(1); vals,c=np.unique(a,return_counts=True); print('raster vals',dict(zip(vals.tolist(),c.tolist()))); print(r.tags());

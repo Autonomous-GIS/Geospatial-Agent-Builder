@@ -1,0 +1,286 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_ppvkiklh/skills/python-gis-healthcare-aggregation_r001/SKILL.md",
+    "skill_sha256": "d06b9cd2c4546f9f1de5711b6962dee595c4bc41ec49391e3b85eb2463bbc770",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "c120e6a32b80ed6a3ee2dba51976786885de59795f4b141c9c85cc490b3da316",
+      "aggregation_cases.json": "c0e0e0c2728799df4653d9e2fef10d599e32683f0620123507810df2c88f38f3",
+      "health_aggregation.py": "5b89edd2cdfee884e04921ac7224042d5987b1095090ce2946b899e6fb819eb5"
+    },
+    "goal_sha256": "b06eea6b1e608d2873b20107c15351955b6e3821a813d83468ac97cc7df2fb35",
+    "rule_sha256": "0200a89a53f82eec317e68a36f5bfe1218d5a9711de81de44a38a7d23366a665",
+    "limitations": [
+      "Provisional: only self-authored executable checks were run; no independently supplied benchmark suite or independent agent comparison was available.",
+      "The helper covers simple event counts and crude rates after spatial assignment; it is not a full spatial pipeline, age-standardization method, interpolation engine, or privacy review.",
+      "No jurisdiction-specific privacy/legal requirements were researched; obtain data steward/privacy officer approval and follow applicable rules.",
+      "GIS operations and predicates depend on installed GeoPandas/GEOS versions; validate with actual data, boundary vintages, CRS, and governance controls before use."
+    ],
+    "export_hashes": {
+      "SKILL.md": "d06b9cd2c4546f9f1de5711b6962dee595c4bc41ec49391e3b85eb2463bbc770",
+      "aggregation_cases.json": "c0e0e0c2728799df4653d9e2fef10d599e32683f0620123507810df2c88f38f3",
+      "health_aggregation.py": "5b89edd2cdfee884e04921ac7224042d5987b1095090ce2946b899e6fb819eb5"
+    }
+  },
+  "goal": {
+    "title": "Python GIS for healthcare data aggregation",
+    "purpose": "Build reusable guidance for a Python GIS agent that aggregates healthcare measures by geography while preserving statistical validity, spatial correctness, privacy, and reproducibility.",
+    "intended_tasks": [
+      "Aggregate patient, encounter, facility, or health-indicator records to administrative or custom geographies",
+      "Compute counts, rates, prevalence, utilization, and related summaries with appropriate denominators",
+      "Join tabular health records to polygons or assign coordinates to geographic units",
+      "Handle CRS, boundary vintages, missingness, duplicate records, and spatial allocation choices",
+      "Validate and communicate aggregate outputs without exposing protected or unstable small counts"
+    ],
+    "context": "Assume Python with pandas/geopandas and commonly available GIS libraries, and health records that may be sensitive. The future task schema, jurisdiction, data governance rules, geography, and measure are not specified. Treat those as task inputs to establish rather than inventing them. Provide a general decision framework, not legal advice or a jurisdiction-specific reporting standard.",
+    "limits": [
+      "Do not assume that individual-level health data may be geocoded, exported, or disclosed; require authorized environment and applicable governance rules.",
+      "Do not prescribe a universal small-cell suppression threshold; use applicable policy and assess disclosure risk.",
+      "Do not imply aggregate associations are individual-level causal or clinical conclusions.",
+      "Avoid selecting a single spatial allocation method as universally correct; distinguish exact point assignment, areal aggregation, and interpolation.",
+      "No jurisdiction-specific privacy law, boundary dataset, or healthcare data standard is assumed."
+    ],
+    "decisions": [
+      {
+        "id": "measure",
+        "question": "What is the estimand, unit of analysis, numerator, denominator, time period, and deduplication rule?",
+        "why_it_matters": "An accurate spatial operation can still yield a misleading or double-counted statistic if records and denominators do not match the intended quantity.",
+        "verification": "Reconcile source and output counts, inspect key uniqueness and nulls, hand-check a small sample, and validate numerator/denominator and rate calculations with an independently computed example."
+      },
+      {
+        "id": "spatial_assignment",
+        "question": "Which spatial assignment or aggregation method fits the source geometry and target geography?",
+        "why_it_matters": "Point-in-polygon, polygon overlay, and areal interpolation answer different questions; boundary and CRS errors can silently assign records incorrectly.",
+        "verification": "Check CRS and boundary vintage, geometry validity, unmatched and multiply matched records, and manually inspect known locations or a small set of overlay results."
+      },
+      {
+        "id": "privacy",
+        "question": "What disclosure controls are required before releasing aggregated healthcare outputs?",
+        "why_it_matters": "Aggregation does not automatically anonymize sensitive health information; small or differenced counts and precise geometry can expose people.",
+        "verification": "Confirm governance approval and applicable disclosure policy, test suppression and complementary suppression, and assess whether released tables/maps permit reconstruction."
+      },
+      {
+        "id": "data_quality",
+        "question": "How should missing, duplicate, invalid, and out-of-scope records/geometries affect the aggregate?",
+        "why_it_matters": "Unstated exclusion or repair rules change coverage and totals and can bias spatial patterns.",
+        "verification": "Report a record-flow audit, validate geometry and coordinate ranges, compare pre/post totals, and distinguish zero from missing or unobserved."
+      },
+      {
+        "id": "implementation",
+        "question": "Which Python workflow and validation outputs make the aggregation reproducible and auditable?",
+        "why_it_matters": "GIS libraries and file formats have differing semantics, and operations may alter rows, geometries, CRS, or joins without obvious errors.",
+        "verification": "Use explicit library operations and CRS, deterministic identifiers, assertions/invariants, and save metadata including sources, versions, time/geography definitions, and processing choices."
+      }
+    ]
+  },
+  "rules": {
+    "define_estimand_before_spatial_work": {
+      "id": "define_estimand_before_spatial_work",
+      "decision_id": "measure",
+      "trigger": "Before calculating counts, rates, prevalence, utilization, or transferring a health measure to a geography.",
+      "action": "Write down the record unit (person, encounter, event, facility), unique-key/deduplication rule, inclusion and time-window criteria, numerator, denominator, population at risk, stratification/standardization approach, and target geography. Use counts for event totals; compute rates only with a matched population/time denominator and label scale and units. Distinguish zero, missing, suppressed, and not observed. Never use area-weighted redistribution as if it were observed person-level assignment.",
+      "limits": "The appropriate denominator and deduplication logic are domain-specific and must come from the data definition and analytic question. Avoid causal or individual-level conclusions from area-level summaries. The study's example thresholds are context-specific, not defaults.",
+      "evidence": [
+        {
+          "source_id": "src_2bb506e78c3d6c03",
+          "text_sha256": "46fd407ab80540d1ea9b014a736999f41d24a25b6c4e9a50897985538037ba5a",
+          "quote": "Expected census tract-level counts were calculated for asthma emergency department visits and lung cancer. Census tracts were aggregated for various total population and sub-population thresholds, then suppression and stability were examined. A total of 5,000 persons was recommended for the more common outcome scheme and a total of 20,000 persons was recommended for the rare outcome scheme.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8841954",
+          "title": "Developing a surveillance system of sub-county data: Finding suitable population thresholds for geographic aggregations"
+        }
+      ],
+      "verification": "Assert the chosen key rule (including uniqueness after deduplication); reconcile input eligible counts with assigned plus excluded/unmatched counts; independently recompute a hand-worked rate with its denominator and scale; check numerator<=denominator only where that relation is logically required; make denominator-zero rates missing, not infinite or zero."
+    },
+    "choose_spatial_operation_and_crs": {
+      "id": "choose_spatial_operation_and_crs",
+      "decision_id": "spatial_assignment",
+      "trigger": "When converting spatial records or source-area summaries to target geographies.",
+      "action": "Use a point-in-polygon spatial join for authorized geocoded points and discrete geography assignment; align datasets' actual CRS by transforming known coordinates with to_crs, never by relabeling incorrect coordinates. Use an explicit predicate and join type; inspect boundary points and records with zero/multiple matches. For polygons to different polygons, use areal interpolation only when unavoidable: area-weighting assumes uniform within-source distribution; population-weighted/dasymetric methods require suitable ancillary population/activity data and still estimate rather than observe. Audit allocation weights. Dissolve only when intentionally changing geography.",
+      "limits": "Do not geocode identifiable healthcare records outside authorized systems or send them to unapproved services. Point-on-boundary ambiguity and overlapping polygons need an explicit policy. Use an appropriate projected/equal-area CRS for area calculations; boundaries and vintage must match the data period. Interpolation does not recover true within-zone location.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_fa691503e6ccb23f",
+          "text_sha256": "fe93d71c2819fe2bb83efb4524289b069d2662ca296d2c5c5f4fef010c9bed2e",
+          "quote": "The crs attribute on the current GeoSeries must be set.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.to_crs.html",
+          "title": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.to_crs.html"
+        },
+        {
+          "source_id": "src_3a7afee55c991ff0",
+          "text_sha256": "7bcf8cda8724b9bdace66b4c211d8f4d054823ae197b9faeca94c62e4b7714ec",
+          "quote": "those that use ancillary data to constrain or guide the interpolation",
+          "url": "https://eprints.whiterose.ac.uk/147593/14/Comber_et_al-2019-Geography_Compass%20%281%29.pdf",
+          "title": "https://eprints.whiterose.ac.uk/147593/14/Comber_et_al-2019-Geography_Compass%20%281%29.pdf"
+        }
+      ],
+      "verification": "Check both CRS values and coordinate extents before and after transformation; verify representative known coordinates against expected geography; compare unique source IDs before/after join and count zero/multiple matches. For interpolation, verify each source-zone's weights sum to 1 within tolerance for the intended allocation domain and allocations conserve totals except documented uncovered/overlapping portions. Quantify sensitivity to interpolation method/boundary vintage where material."
+    },
+    "governance_and_small_area_release": {
+      "id": "governance_and_small_area_release",
+      "decision_id": "privacy",
+      "trigger": "Before accessing, geocoding, storing, mapping, or releasing healthcare records and geographic aggregates.",
+      "action": "Confirm data-use authorization, secure environment, permitted geocoding/location precision, disclosure review, and jurisdiction/institution rules before processing. Treat aggregation as risk reduction, not proof of de-identification. Apply the governing suppression/rounding/geography rules, evaluate differencing and linkage risk across all released tables/maps, and maintain a separately authorized unsuppressed working output. Do not invent a universal minimum-count threshold.",
+      "limits": "This is operational guidance, not HIPAA or other legal advice. Regulatory requirements vary by data and disclosure context; refer decisions to the data steward/privacy officer. A cell threshold for population size or count is not equivalent to de-identification or statistical reliability.",
+      "evidence": [
+        {
+          "source_id": "src_2bb506e78c3d6c03",
+          "text_sha256": "46fd407ab80540d1ea9b014a736999f41d24a25b6c4e9a50897985538037ba5a",
+          "quote": "Small numbers can create confidentiality issues when an area has a small population size (i.e., small denominator) and data reliability issues when an area has few cases (i.e., small numerator)",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8841954",
+          "title": "Developing a surveillance system of sub-county data: Finding suitable population thresholds for geographic aggregations"
+        }
+      ],
+      "verification": "Obtain documented approval and record the applicable disclosure policy/version; run an output scan for disallowed fields and small cells, test complementary suppression and subtraction/differencing across related outputs, and have the data steward/privacy reviewer approve before release. Keep disclosure checks separate from statistical reliability checks."
+    },
+    "audit_missing_duplicates_and_assignment": {
+      "id": "audit_missing_duplicates_and_assignment",
+      "decision_id": "data_quality",
+      "trigger": "After loading records and boundaries, and after spatial matching or aggregation.",
+      "action": "Preserve an immutable input snapshot and create a record-flow ledger: raw, eligible, deduplicated, valid-geometry/coordinate, matched, unmatched, and excluded counts. Validate required IDs, nulls, duplicates, coordinate order/ranges, geometry empties/validity, spatial join cardinality, and key uniqueness. Resolve anomalies through documented rules; do not silently drop, repair, or assign unmatched records to a guessed geography. Keep separate flags for zero, missing, unavailable, suppressed, and excluded. Use a left spatial join when retaining all input records is needed, then audit match status.",
+      "limits": "Do not assume duplicate patient or encounter IDs are errors without understanding data grain. Geometry repair can change boundaries/topology; retain original and repaired versions and quantify changes. Handle boundary edge cases explicitly.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "retain only left_df geometry column",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "left geometry is completely within right geometry",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert input row counts flow into mutually exclusive documented categories; check each key's intended uniqueness, record 0/1/many spatial matches, compare aggregate totals before and after exclusions, and independently test known boundary/edge records. Confirm a left join did not duplicate input entities before aggregation."
+    },
+    "make_pipeline_reproducible": {
+      "id": "make_pipeline_reproducible",
+      "decision_id": "implementation",
+      "trigger": "When implementing, reviewing, or handing off an aggregation workflow in Python.",
+      "action": "Use explicit identifiers, column names, CRS, spatial predicate, join type, group keys, denominator definition, and missing-value policy. Keep raw data immutable; perform pandas aggregation on assigned records and merge onto the full authoritative geography frame so zero-event areas remain represented. Save geometry once with a documented output CRS and publish data dictionary, source/boundary vintage, time window, exclusions, versions, methods, and validation summary. Add assertions for key uniqueness, permitted values, and total conservation; separate interim sensitive files from approved outputs.",
+      "limits": "GeoPandas method names and supported predicates can vary by installed version; inspect installed API and pin versions. The zero-filled geography result is valid only when the geography universe and denominator coverage are authoritative. Do not write sensitive intermediates to unapproved locations.",
+      "evidence": [
+        {
+          "source_id": "src_fa691503e6ccb23f",
+          "text_sha256": "fe93d71c2819fe2bb83efb4524289b069d2662ca296d2c5c5f4fef010c9bed2e",
+          "quote": "Return a GeoSeries with all geometries transformed to a new coordinate reference system.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.to_crs.html",
+          "title": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.to_crs.html"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Spatial join of two GeoDataFrames.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Run the same pipeline on a small hand-checkable fixture including zero-event zones, missing/zero denominators, unmatched/multiple matches, and CRS mismatch; verify exact expected output and conservation; rerun from clean inputs and compare results. Inspect exported schema, CRS, geography coverage, and metadata."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "known_crude_rate_and_zero_zone",
+          "reference": "Self-authored arithmetic: two events / 100 people * 100000 = 2000; included zero-event area yields count and rate zero.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "geo_id": "A",
+              "population": 100,
+              "event_count": 2,
+              "rate": 2000.0
+            },
+            {
+              "geo_id": "B",
+              "population": 50,
+              "event_count": 0,
+              "rate": 0.0
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "geo_id": "A",
+              "population": 100,
+              "event_count": 2,
+              "rate": 2000.0
+            },
+            {
+              "geo_id": "B",
+              "population": 50,
+              "event_count": 0,
+              "rate": 0.0
+            }
+          ]
+        },
+        {
+          "id": "empty_events_missing_and_zero_denominator",
+          "reference": "Self-authored edge case: zero or unavailable denominator gives undefined rate, represented as None by JSON wrapper; empty events preserve target geographies.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "geo_id": "A",
+              "population": 0,
+              "event_count": 0,
+              "rate": null
+            },
+            {
+              "geo_id": "B",
+              "population": null,
+              "event_count": 0,
+              "rate": null
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "geo_id": "A",
+              "population": 0.0,
+              "event_count": 0,
+              "rate": null
+            },
+            {
+              "geo_id": "B",
+              "population": null,
+              "event_count": 0,
+              "rate": null
+            }
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/health_aggregation.py": "5b89edd2cdfee884e04921ac7224042d5987b1095090ce2946b899e6fb819eb5"
+      },
+      "suite_sha256": "1498d9922972699bca0d1f4a8f486defee8d76f6b74418eb1d13a9acab24095c",
+      "draft_sha256": "c120e6a32b80ed6a3ee2dba51976786885de59795f4b141c9c85cc490b3da316",
+      "asset_hashes": {
+        "SKILL.md": "c120e6a32b80ed6a3ee2dba51976786885de59795f4b141c9c85cc490b3da316",
+        "aggregation_cases.json": "c0e0e0c2728799df4653d9e2fef10d599e32683f0620123507810df2c88f38f3",
+        "health_aggregation.py": "5b89edd2cdfee884e04921ac7224042d5987b1095090ce2946b899e6fb819eb5"
+      },
+      "goal_sha256": "b06eea6b1e608d2873b20107c15351955b6e3821a813d83468ac97cc7df2fb35",
+      "rule_sha256": "0200a89a53f82eec317e68a36f5bfe1218d5a9711de81de44a38a7d23366a665"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

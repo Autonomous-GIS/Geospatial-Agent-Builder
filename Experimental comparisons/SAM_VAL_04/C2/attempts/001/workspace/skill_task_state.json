@@ -1,0 +1,57 @@
+{
+  "objective": "Compare nearest recorded OPEN hospital straight-line distances for Pima County, Arizona census tracts using local projected planar and ellipsoidal geodesic point-to-point metrics.",
+  "definitions": {
+    "tract_location": "Census tract internal point from INTPTLON/INTPTLAT attributes, not centroid or polygon boundary",
+    "facility": "hospital point from CSV longitude/latitude; status exactly OPEN; all records in national file considered for geodesic search",
+    "distance": "2D straight-line point-to-point; not route, travel time, access, or service availability",
+    "projected": "UTM Zone 12N / EPSG:32612 planar Euclidean metres",
+    "geodesic": "WGS84 ellipsoidal inverse geodesic via pyproj.Geod.inv, metres"
+  },
+  "required_inputs": [
+    {
+      "path": "AGENT_DATA_DIR/tracts_az.gpkg",
+      "provenance": "local read-only input; Census tract geography/attributes",
+      "source_crs": "EPSG:4326",
+      "units": "degrees for coordinate columns"
+    },
+    {
+      "path": "AGENT_DATA_DIR/hospitals.csv",
+      "provenance": "local read-only recorded hospital inventory",
+      "required_fields": "hospital_id, status, latitude, longitude"
+    }
+  ],
+  "selected_method": "Subset tracts by STATEFP=04 and COUNTYFP=019. Compute geodesic nearest against every valid OPEN hospital record in the supplied inventory. For the projected comparison, use a 500 km geodesic prefilter around any tract internal point to retain a regional candidate set and avoid invalid nationwide UTM comparisons; then project tract and candidate points to EPSG:32612 and compute Euclidean nearest. Keep all nearest ties within 1 mm, with IDs sorted for deterministic output.",
+  "verified_evidence": [
+    "tracts_az.gpkg: layer tracts, EPSG:4326, 1,765 AZ tracts total; 270 selected for STATEFP=04/COUNTYFP=019; all selected geometries valid and internal points covered.",
+    "hospitals.csv: 1,703 records, 1,604 exactly OPEN; all 1,604 have finite in-range coordinates; unique hospital IDs.",
+    "Analysis run: 153 nearby candidate OPEN facilities within 500 km of at least one Pima internal point; every full-inventory geodesic winner included; maximum geodesic nearest distance 107.846 km.",
+    "Comparison: 270/270 nearest-ID sets agree; distance Spearman rho 1.0; median absolute discrepancy 1.716 m, p95 7.675 m, max 17.642 m (max 0.04%); no ties within 1 mm.",
+    "GeoPackage gpkg_contents metadata last_change is 2026-10-09T16:59:30.936Z; it is container-layer metadata, not an explicit hospital-status as-of date. Hospital CSV has no date/as-of field."
+  ],
+  "artifacts": [
+    "Workspace/results.csv",
+    "Workspace/decision_note.md",
+    "Workspace/analysis.py"
+  ],
+  "completed_operations": [
+    "Inspected source schemas, CRS, extents, record counts, coordinate validity, and selected Pima records.",
+    "Used Census internal points for tract origins; computed WGS84 inverse-geodesic nearest hospitals across all recorded OPEN records.",
+    "Computed local planar nearest hospitals in EPSG:32612 over a geographically bounded regional candidate set; preserved ties and IDs.",
+    "Validated CRS units, known 1-degree geodesic baseline, symmetry, output finiteness/nonnegativity, candidate completeness, tract geometry coverage, nearest identity agreement, and distance diagnostics.",
+    "Wrote and validated required deliverables; decision note is under 400 words.",
+    "Audited GeoPackage metadata and tabular fields for temporal metadata; distinguished the container timestamp from facility inventory validity."
+  ],
+  "unresolved_assumptions": [
+    "Hospital inventory provides no explicit as-of date; OPEN denotes recorded status, not independently verified current operation.",
+    "Tract internal points are representative proxies, not population origins or facility entrances; results do not measure access, routes, travel time, or service availability.",
+    "No positional accuracy or application-specific decision tolerance was supplied; reported model consistency does not establish absolute geographic accuracy."
+  ],
+  "validation_gates": {
+    "Pima selection and geometry quality": "PASS: 270 unique GEOIDs; no missing/empty/invalid geometries; 270/270 internal points covered.",
+    "CRS and units": "PASS: source EPSG:4326; always-XY transform to EPSG:32612 with metre units; geodesic inputs lon/lat WGS84.",
+    "Regional candidate completeness": "PASS: every full-inventory geodesic winner included in 500-km regional pool; maximum nearest geodesic distance is 107.846 km.",
+    "Distance and nearest validation": "PASS: 270 finite nonnegative outputs; known baseline and symmetry pass; no ties within 1 mm; all nearest IDs agree.",
+    "Output QA": "PASS: 270 unique output GEOIDs, no missing fields; note within 400-word maximum."
+  },
+  "next_action": "Deliver the three requested files and summarize method, result, and limitations."
+}

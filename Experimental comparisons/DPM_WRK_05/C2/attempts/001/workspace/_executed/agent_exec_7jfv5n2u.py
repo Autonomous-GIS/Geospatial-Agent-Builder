@@ -1,0 +1,2 @@
+import os,pathlib,json,re
+W=pathlib.Path(os.environ['AGENT_WORKSPACE']); p=W/'skill_task_state.json';s=json.loads(p.read_text());s['validation_gates']['note_word_count']=len(re.findall(r"\b[\w'-]+\b",(W/'decision_note.md').read_text()));p.write_text(json.dumps(s,indent=2));print(s['validation_gates']['note_word_count'])

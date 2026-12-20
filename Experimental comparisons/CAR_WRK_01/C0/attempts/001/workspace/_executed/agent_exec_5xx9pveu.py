@@ -1,0 +1,4 @@
+import pandas as pd,os
+p=os.environ['AGENT_DATA_DIR']; ac=pd.read_csv(p+'/acs_pa.csv',dtype={'GEOID':str}); ac=ac[ac.county==27]; print(ac.loc[ac.poverty_universe_est==0,['GEOID','NAME','poverty_universe_est','below_poverty_est']].to_string(index=False)); print(ac.assign(rate=100*ac.below_poverty_est/ac.poverty_universe_est.replace(0,float('nan'))).sort_values('rate',ascending=False)[['GEOID','NAME','poverty_universe_est','below_poverty_est','rate']].head(8).to_string(index=False))
+import geopandas as gpd
+geo=gpd.read_file(p+'/tracts_pa.gpkg'); sub=geo[(geo.STATEFP=='42')&(geo.COUNTYFP=='027')];print(sub[['GEOID','ALAND','AWATER']].merge(ac[['GEOID','NAME']],on='GEOID').sort_values('ALAND').head(5).to_string(index=False))

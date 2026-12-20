@@ -1,0 +1,2 @@
+import geopandas as gpd,pandas as pd,os
+r=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(os.path.join(r,'tracts_az.gpkg')); d=pd.read_csv(os.path.join(r,'acs_az.csv'),dtype={'GEOID':'string','county':'string'}); a=g[g.COUNTYFP=='021']; b=d[d.county=='021']; print(a.GEOID.head().tolist());print(b.GEOID.head().tolist());print(a.GEOID.dtype,b.GEOID.dtype); print(a.STATEFP.unique(), b.state.unique(),b.county.unique())

@@ -1,0 +1,4 @@
+**Recommended indicator:** straight-line distance from each tract’s supplied internal point to the nearest **open general acute-care hospital**. It is a useful first-pass screen for areas to review; it does not represent travel time or prove a lack of access.
+
+- [Download `maricopa_indicator_comparison.csv`](sandbox:/tmp/gis_run__14ktdjo/workspace/maricopa_indicator_comparison.csv) — 1,009 tracts, with nearest-hospital distances, counts within 10 km and 25 km, and priority ranks for alternative indicators.
+- [Download `recommendation.md`](sandbox:/tmp/gis_run__14ktdjo/workspace/recommendation.md) — recommendation, comparison findings, methodology, and limitations.

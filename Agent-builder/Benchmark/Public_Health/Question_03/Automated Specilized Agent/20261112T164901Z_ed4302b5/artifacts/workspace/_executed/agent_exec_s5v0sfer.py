@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'places_nyc_tracts.csv'),dtype={'tractfips':str}); print(p[['countyname','isolation_crudeprev','foodstamp_crudeprev','foodinsecu_crudeprev']].dtypes); print(p[['countyname','isolation_crudeprev','foodstamp_crudeprev','foodinsecu_crudeprev']].head(3).to_string(index=False));print(p.countyname.value_counts().head(10))

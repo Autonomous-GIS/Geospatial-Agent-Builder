@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=os.environ['AGENT_WORKSPACE']+'/map_data.csv';d=pd.read_csv(p);print(d[d.record_type=='hospital'][['hospital_id','hospital_county','facility_type','latitude','longitude','distance_to_county_km','inside_centre_county']].to_string(index=False));print(open(os.environ['AGENT_WORKSPACE']+'/decision_note.md').read())

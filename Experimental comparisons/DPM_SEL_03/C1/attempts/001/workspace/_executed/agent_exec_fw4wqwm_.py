@@ -1,0 +1,2 @@
+import geopandas as gpd, os, pandas as pd, numpy as np
+r=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'roads_pa.gpkg')); ids=r.LINEARID; dup=r[ids.duplicated(keep=False)]; print('dup records',len(dup),'dupe groups',dup.LINEARID.nunique(),'target union dup records',((r.county_geoid.eq('42027')) & ids.duplicated(keep=False)).sum()); print('exact geometry duplicates',r.geometry.to_wkb().duplicated().sum()); print('dup same geometry by ID examples',dup.groupby('LINEARID').geometry.apply(lambda s:s.to_wkb().nunique()).value_counts().head().to_dict())

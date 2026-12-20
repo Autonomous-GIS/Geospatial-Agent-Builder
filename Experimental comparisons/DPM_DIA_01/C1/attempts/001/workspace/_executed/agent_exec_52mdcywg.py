@@ -1,0 +1,16 @@
+import geopandas as gpd, os, numpy as np, pandas as pd, shapely, pyproj
+from shapely.ops import unary_union
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'roads_wa.gpkg'); r=gpd.read_file(p); k=r[r.county_geoid.eq('53033')].copy()
+c=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'counties.geojson')); king=c[c.GEOID.eq('53033')].to_crs('EPSG:26910'); km=k.to_crs('EPSG:26910')
+print('versions',gpd.__version__,shapely.__version__,pd.__version__)
+print('n',len(k),'bbox',k.total_bounds)
+print('geom_types',k.geom_type.value_counts(dropna=False).to_dict(),'null',int(k.geometry.isna().sum()),'empty',int(k.geometry.is_empty.sum()),'valid false',int((~k.geometry.is_valid).sum()))
+print('length m summary',km.length.describe(percentiles=[.01,.05,.5,.95,.99]).to_dict(), 'zero',int((km.length==0).sum()),'<1m',int((km.length<1).sum()))
+print('LINEARID dup',int(k.LINEARID.duplicated(keep=False).sum()),'duplicate ids',int(k.LINEARID.duplicated().sum()))
+poly=king.geometry.union_all()
+contains=km.geometry.apply(poly.covers)
+intersects=km.geometry.apply(poly.intersects)
+dist=km.geometry.apply(poly.distance)
+print('boundary: covers',contains.sum(), 'not covers',(~contains).sum(),'intersects',intersects.sum(),'nonintersects',(~intersects).sum(),'outside distance max',dist.max(), 'quant',dist[~contains].describe().to_dict())
+print('county names',king[['NAME','GEOID']].to_dict('records'))
+print('RTTYP by mtfcc',pd.crosstab(k.MTFCC,k.RTTYP,dropna=False).to_string())

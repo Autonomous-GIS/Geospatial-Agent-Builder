@@ -1,0 +1,72 @@
+{
+  "objective": "Reusable 2024 Pennsylvania PM2.5 dataset separating physical source-coded monitoring locations from daily observations and preserving county comparison provenance.",
+  "definitions": {
+    "site": "state_fips + county_fips + site_num; source identity only, unverified independently",
+    "channel": "POC within a site, not another physical site",
+    "observation": "one source daily row; key includes site, POC, local date, sample_duration",
+    "spatial_county": "unique Pennsylvania county polygon intersected by source coordinate"
+  },
+  "selected_method": "Filter state FIPS 42 and local year 2024; preserve all source rows; resolve county assignment from point-in-polygon against supplied counties GeoJSON; select canonical daily representation within site/POC/date using 24-HR BLK AVG > 24 HOUR > complete 24-count 1 HOUR; keep alternate/incomplete rows flagged. County summaries aggregate POCs within site-day before county comparison. Records at sites with coordinate variation are also retained but excluded from county comparisons.",
+  "required_inputs": [
+    {
+      "path": "input/pm25_daily.csv",
+      "dates": "2024-01-01..2024-12-31 local",
+      "units": "Micrograms/cubic meter (LC)",
+      "provenance": "User supplied read-only local input; source schema inspected."
+    },
+    {
+      "path": "input/counties.geojson",
+      "crs": "EPSG:4326",
+      "provenance": "User supplied read-only local input; PA county GEOID polygons used for assignment."
+    }
+  ],
+  "verified_evidence": {
+    "source_PA_2024_rows": 40693,
+    "sites": 50,
+    "distinct_site_poc_channels": 82,
+    "source_rows_per_site_coordinate_consistent": true,
+    "polygon_assignment": "50/50 unique polygon hits; all agree with source county",
+    "paired_1hour_vs_block_avg": {
+      "pairs": 19346,
+      "maximum_absolute_difference_ug_m3": 0.0958330000000025
+    },
+    "selected_channel_days": 21110,
+    "alternate_representations": 19346,
+    "incomplete_hourly_only_excluded_from_comparison": 237,
+    "site_days_after_channel_grouping": 16983,
+    "represented_counties": 32,
+    "alternate_and_excluded_rows": {
+      "selected_daily_record": 21110,
+      "alternate_representation": 19346,
+      "excluded_incomplete_hourly_day": 237
+    }
+  },
+  "artifacts": [
+    "sites.gpkg",
+    "observations.csv",
+    "decision_note.md",
+    "analysis.py"
+  ],
+  "completed_operations": [
+    "Inspected inputs and schema",
+    "Validated source observation-key duplicates after adding duration",
+    "Compared paired hourly and block-average rows",
+    "Spatially assigned site points to supplied PA polygons",
+    "Generated outputs and read them back; checked site and observation key uniqueness, CRS, row counts, and county agreement",
+    "Added conservative exclusion for coordinate-conflict sites in reusable build script; reran outputs and readback validation."
+  ],
+  "unresolved_assumptions": [
+    "Site key is a source identifier, not independently verified physical-facility identity; coordinates are source-reported.",
+    "No county-boundary accuracy verification beyond supplied GeoJSON.",
+    "No annual completeness threshold or regulatory interpretation applied."
+  ],
+  "validation_gates": {
+    "output_counts_and_unique_keys": "passed",
+    "site_geometry_crs_and_coordinate_consistency": "passed",
+    "one_to_many_channel_to_site_relationship_preserved": "passed",
+    "source_vs_spatial_county_audit": "passed; zero conflicts",
+    "raw_row_traceability": "source_csv_line retained",
+    "coordinate_conflicts_excluded_by_rebuild_script": "passed; no conflicts in observed source"
+  },
+  "next_action": "Use comparison_usable rows; average POCs within site_id and date_local before county aggregation; disclose coverage and do not assign zero to counties without sites."
+}

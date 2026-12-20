@@ -1,0 +1,17 @@
+import pandas as pd, geopandas as gpd, os, json
+from pathlib import Path
+D=Path(os.environ['AGENT_DATA_DIR'])
+h=pd.read_csv(D/'hospitals.csv', low_memory=False)
+pop=pd.read_csv(D/'county_population.csv')
+print('hospital rows',len(h),'status',h.status.value_counts(dropna=False).to_dict(),'dupe ids',h.hospital_id.duplicated().sum(),'null ids',h.hospital_id.isna().sum())
+print('bed missing overall/open',h.beds.isna().sum(),h.loc[h.status.eq('OPEN'),'beds'].isna().sum())
+print('target hospitals by county-status')
+print(h[h.county.isin(['Maricopa','Pinal','Pima'])].groupby(['county','status'],dropna=False).agg(records=('hospital_id','size'),beds=('beds','sum'),bed_missing=('beds',lambda x:x.isna().sum())).to_string())
+print('target pop',pop[pop.county_name.str.startswith(('Maricopa','Pinal','Pima'))].to_string(index=False))
+counties=gpd.read_file(D/'counties.geojson')
+t=counties[counties.GEOID.astype(str).str.zfill(5).isin(['04013','04021','04019'])].copy()
+print('\ntarget polygons',t[['GEOID','NAME','CENSUSAREA']].to_string(index=False),'crs',t.crs,'valid',t.geometry.is_valid.to_list())
+r=gpd.read_file(D/'roads_az.gpkg', layer='roads', columns=['LINEARID','FULLNAME','RTTYP','MTFCC','state_code','county_geoid'])
+print('roads',len(r),'crs',r.crs,'null',r.geometry.isna().sum(),'empty',r.geometry.is_empty.sum())
+print('county geoid freq target/all',r.county_geoid.value_counts().head(8).to_dict(), r[r.county_geoid.isin(['04013','04021','04019'])].county_geoid.value_counts().to_dict())
+print('state freq',r.state_code.value_counts().head().to_dict())

@@ -1,0 +1,298 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_jbdjsles/skills/python-gis-spatial-clustering_r001/SKILL.md",
+    "skill_sha256": "38eae80cd2c5eac461d678472711b41248a93909481c3a46fb71508d9b497846",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "341837114544104f8a11957cdbe9c950bbc1ea754e8edaee9f4f7c5869fc983f",
+      "cluster_cases.json": "fd943d8f88b6b281a64228d947e77651982f1ea16426e83caec953e32a3a0a43",
+      "point_cluster.py": "f0ee7aa4954f2d2fb35e387f81764e1eada78e0cd228da1753be063a3dde45ad"
+    },
+    "goal_sha256": "b1c599f834e725ebed3453886d3a8b9012cb4045e171b65f0f6d17a1822cb0b0",
+    "rule_sha256": "7c372d424cc930f79d6cca7eac62b2526d8152f23dc3731e0e2dc844ecd0ed2f",
+    "limitations": [
+      "The tested helper covers only DBSCAN on planar point coordinates, not projections' suitability, inferential statistics, spatial weights, or polygon workflows.",
+      "Executable cases are self-authored geometric examples; no independently supplied reference suite or external semantic review was available.",
+      "Library APIs and statistical practice may change; check the installed versions and adapt parameters and null models to the study."
+    ],
+    "export_hashes": {
+      "SKILL.md": "38eae80cd2c5eac461d678472711b41248a93909481c3a46fb71508d9b497846",
+      "cluster_cases.json": "fd943d8f88b6b281a64228d947e77651982f1ea16426e83caec953e32a3a0a43",
+      "point_cluster.py": "f0ee7aa4954f2d2fb35e387f81764e1eada78e0cd228da1753be063a3dde45ad"
+    }
+  },
+  "goal": {
+    "title": "Python GIS spatial cluster analysis",
+    "purpose": "Guide a Python-based GIS agent to select, implement, interpret, and validate spatial clustering or hotspot analyses without conflating distinct statistical questions.",
+    "intended_tasks": [
+      "Assess spatial data and define the clustering objective",
+      "Choose among density clustering, partitioning, hierarchical clustering, and spatial autocorrelation/hotspot methods",
+      "Prepare coordinate, geometry, weights, and attribute data correctly",
+      "Implement analyses with suitable Python GIS/statistics libraries",
+      "Interpret outputs, diagnose failure modes, and verify results with sensitivity and spatial diagnostics"
+    ],
+    "context": "Assume the future agent receives georeferenced point or polygon data and a user question that may mean grouping nearby features, detecting statistically significant concentrations, or clustering on spatial plus nonspatial attributes. The exact schema, CRS, scale, and inferential goal are unspecified; provide conditional guidance rather than inventing them. Prioritize GeoPandas, Shapely, PySAL/esda/libpysal, and scikit-learn patterns where supported by evidence.",
+    "limits": [
+      "Not a substitute for domain-specific study design, substantive expertise, or disclosure of data provenance and privacy constraints",
+      "Do not promise that a cluster algorithm establishes causality, significance, or a unique natural partition",
+      "Avoid universal distance thresholds, cluster counts, weights, significance cutoffs, or one-method-fits-all prescriptions",
+      "Version-specific APIs must be checked against installed documentation; do not present untested snippets as guaranteed runnable"
+    ],
+    "decisions": [
+      {
+        "id": "objective",
+        "question": "Is the task grouping observations, finding unusual local concentrations/associations, or testing global spatial dependence?",
+        "why_it_matters": "These are different estimands; a clustering algorithm's labels are not automatically inferential hotspot evidence.",
+        "verification": "Restate the target and outcome in plain language; confirm that the selected method produces that outcome and report its null/model assumptions."
+      },
+      {
+        "id": "representation",
+        "question": "What are the analysis units, geometry types, CRS, scale, and relevant attributes?",
+        "why_it_matters": "Distance, aggregation, and spatial weights depend on representation; planar coordinates in a geographic CRS can invalidate distance decisions.",
+        "verification": "Check geometry validity/type, coordinate units and CRS, missingness, duplicates, extent, and whether unit/aggregation choice matches the question."
+      },
+      {
+        "id": "method",
+        "question": "Which method family and parameterization fits the objective and data (density, partition, hierarchy, autocorrelation/hotspot)?",
+        "why_it_matters": "Density methods handle noise and variable cluster shapes differently from fixed-k partitions; local statistics require a weights/null model and multiple-testing care.",
+        "verification": "Document algorithm, parameters, distance/weights, and null model; compare plausible alternatives or parameter neighborhoods and inspect known counterexamples."
+      },
+      {
+        "id": "implementation",
+        "question": "How should spatial geometry, distances, weights, and outputs be computed and stored safely in Python?",
+        "why_it_matters": "CRS units, sparse neighborhood construction, row alignment, and API semantics create consequential silent errors.",
+        "verification": "Use explicit CRS/unit and stable feature IDs; check weight invariants, alignment, labels, and reproducibility on small hand-checkable examples."
+      },
+      {
+        "id": "interpretation",
+        "question": "What do labels/statistics signify, and what claims are unsupported?",
+        "why_it_matters": "Algorithm labels, high-value clusters, and statistically significant local association are not interchangeable; edge and scale effects alter interpretation.",
+        "verification": "Report method-specific meaning, scale, uncertainty/significance where appropriate, and limitations; avoid causal claims."
+      },
+      {
+        "id": "quality",
+        "question": "How can the result be validated and tested for robustness?",
+        "why_it_matters": "A plausible map can arise from parameter choices, spatial scale, projection, outliers, or data errors.",
+        "verification": "Assess input integrity, map and tabular diagnostics, sensitivity to parameters/weights/scale, permutation or held-out checks where suitable, and reproducible outputs."
+      }
+    ]
+  },
+  "rules": {
+    "define_estimand_before_algorithm": {
+      "id": "define_estimand_before_algorithm",
+      "decision_id": "objective",
+      "trigger": "The request uses ambiguous language such as 'cluster' or 'hotspot' without specifying whether it asks for nearby groups, extreme-value concentrations, local association, or overall spatial dependence.",
+      "action": "Clarify or state a bounded interpretation. Use density/partition/hierarchical algorithms for exploratory grouping; use Global Moran's I for overall attribute autocorrelation, Local Moran for local clusters and spatial outliers, and Getis-Ord Gi* for local high/low concentrations. Do not call algorithm labels statistically significant hotspots.",
+      "limits": "Global/local autocorrelation tests answer attribute-neighborhood questions under a chosen spatial weights and null model; they do not discover an objectively true partition or establish causation. If a choice materially changes the answer and clarification is impossible, report conditional alternatives.",
+      "evidence": [
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "Local Moran Statistics.",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        }
+      ],
+      "verification": "State the estimand, method output, and what it does not establish before presenting results."
+    },
+    "project_before_planar_distance": {
+      "id": "project_before_planar_distance",
+      "decision_id": "representation",
+      "trigger": "A distance-based method, buffer, nearest-neighbor calculation, or distance-band weights will use coordinates whose CRS or units are unknown or angular (for example longitude/latitude).",
+      "action": "Verify the source CRS rather than assigning one by guess; transform to an appropriate local projected CRS with meaningful linear units for planar distance calculations, or deliberately use a geodesic/haversine metric with coordinates and units in its required order. Make DBSCAN eps or distance thresholds use the same units as the metric.",
+      "limits": "A projected CRS is only appropriate within its area of use and can distort distances; large, polar, dateline-crossing, or multi-region data may need geodesic distances, regional partitions, or another projection strategy. set_crs assigns interpretation; to_crs transforms coordinates.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Print CRS and axis units, inspect extent against CRS area of use, verify transformed coordinate magnitudes/units, and compare a few known interpoint distances."
+    },
+    "choose_algorithm_to_match_geometry": {
+      "id": "choose_algorithm_to_match_geometry",
+      "decision_id": "method",
+      "trigger": "Exploratory grouping is the goal and the agent must choose a method family or tune density clustering.",
+      "action": "Choose DBSCAN when groups should be spatially connected/density-defined, noise should remain unassigned, and a defensible neighborhood radius and minimum support can be specified. Consider HDBSCAN for varying density; K-means for compact partitions with a meaningful chosen k and scaled features; hierarchical methods when nested structure/dendrogram is useful. For attribute hotspot inference choose local/global spatial statistics rather than treating unsupervised labels as significance.",
+      "limits": "DBSCAN can merge density-connected groups and is sensitive to eps and min_samples; it may perform poorly across strongly varying densities. K-means favors centroid/compact-distance structure and can impose arbitrary partitions. Do not include attribute dimensions without scaling and a substantive rationale.",
+      "evidence": [
+        {
+          "source_id": "src_3ed5cd4267bb0c1c",
+          "text_sha256": "e6f9b0da21f312334b7f8f0ca4070f5d408d7129e31161746e02a62380b48aab",
+          "quote": "The maximum distance between two samples for one to be considered as in the neighborhood of the other.",
+          "url": "https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html",
+          "title": "DBSCAN"
+        }
+      ],
+      "verification": "Inspect cluster sizes, noise fraction, spatial footprints, and parameter-neighborhood stability; confirm each cluster's interpreted spatial and attribute properties against original features."
+    },
+    "define_and_audit_weights": {
+      "id": "define_and_audit_weights",
+      "decision_id": "implementation",
+      "trigger": "A Moran-type local/global statistic or neighborhood-based feature aggregation is being computed.",
+      "action": "Choose weights that encode the actual interaction hypothesis: polygon Queen/Rook contiguity for shared boundaries, KNN or a distance band for point proximity, with row standardization only when its interpretation is appropriate. Keep feature ordering and stable IDs aligned between weights and attribute arrays. Inspect neighbor counts, islands, disconnected components, and asymmetries before statistics.",
+      "limits": "No weights matrix is universally correct. Queen vs Rook differs in whether vertex-only contact counts; distance thresholds can create islands, while KNN forces neighbors even across barriers. The result is conditional on this graph and transformation.",
+      "evidence": [
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "spatial weights instance as W or Graph aligned with y",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        },
+        {
+          "source_id": "src_15dacfd9fed49b09",
+          "text_sha256": "9905fbb4debd2aa76b8989d38f9efc2e0639e981558819afa6aa59e01e38d5e9",
+          "quote": "Rook neighbors are those states that share an edge on their respective borders:",
+          "url": "https://pysal.org/libpysal/stable/user-guide/weights/weights.html",
+          "title": "Spatial Weights - libpysal"
+        }
+      ],
+      "verification": "Assert identical ordered feature IDs before calculation; inspect weights.n, islands, component counts, degree distribution and a plotted sample of neighbor links; manually verify a few boundary/proximity pairs."
+    },
+    "interpret_local_statistics_cautiously": {
+      "id": "interpret_local_statistics_cautiously",
+      "decision_id": "interpretation",
+      "trigger": "Local Moran/LISA or another per-feature significance statistic is used to label clusters, outliers, or hotspots.",
+      "action": "Interpret Local Moran HH/LL as local like-with-like association and HL/LH as spatial outlier patterns only where the statistic is significant under the selected null and weights. Use permutation settings and an explicit seed for reproducibility; account for the many local tests (e.g. an appropriate family-wise or false-discovery procedure) and map both significance and cluster type. For high/low concentration specifically, select an appropriate Gi* statistic rather than inferring it from Moran labels.",
+      "limits": "Local tests depend on weight definition, transformation, permutation design, and multiplicity correction. Do not treat raw p-values as corrected or transfer quadrant codes blindly between API conventions; islands may receive special handling. Significance is not effect size or causation.",
+      "evidence": [
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "values indicate quandrant location 1 HH,  2 LH,  3 LL,  4 HL",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        },
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "conditional randomizations.",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        }
+      ],
+      "verification": "Confirm API quadrant convention and p-value field for installed esda version; report permutation count/seed and correction; compare map against attribute scatterplot / spatial lag and inspect a few local neighborhoods."
+    },
+    "validate_sensitivity_and_outputs": {
+      "id": "validate_sensitivity_and_outputs",
+      "decision_id": "quality",
+      "trigger": "A spatial clustering or hotspot result is ready to interpret or deliver.",
+      "action": "Validate data and output structurally, then test sensitivity to defensible nearby choices of scale, eps/k/neighborhood definition, weights, aggregation, and feature scaling. Summarize cluster size/noise or statistic/p-values, map on context layers, inspect representative and borderline features, and keep IDs/results aligned. Use simulated/known-pattern toy data or hold-out/permutation diagnostics appropriate to the question; publish the parameter choices and limitations.",
+      "limits": "Stability is evidence of robustness to tested alternatives, not proof of truth. Silhouette scores and other generic clustering metrics may reward geometrically neat but substantively wrong groups; use them only alongside domain interpretation. A descriptive cluster label does not imply inferential significance.",
+      "evidence": [
+        {
+          "source_id": "src_3ed5cd4267bb0c1c",
+          "text_sha256": "e6f9b0da21f312334b7f8f0ca4070f5d408d7129e31161746e02a62380b48aab",
+          "quote": "This is the most important DBSCAN parameter to choose appropriately for your data set and distance function.",
+          "url": "https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html",
+          "title": "DBSCAN"
+        }
+      ],
+      "verification": "Re-run from a clean input and fixed random seed; assert one output per retained stable ID, valid label/significance domains, and no CRS/ordering drift; archive code, environment versions, inputs/filters, parameters, weights, and diagnostics."
+    },
+    "choose_hotspot_statistic": {
+      "id": "choose_hotspot_statistic",
+      "decision_id": "method",
+      "trigger": "The request specifically asks where high/low values concentrate rather than merely grouping locations or identifying high-low spatial outliers.",
+      "action": "Use a local concentration statistic such as Getis-Ord Gi* with a weights design suited to the analysis scale; include the focal observation when the intended statistic is Gi*. Report z-scores and significance and inspect the data/neighborhood interpretation. Use Local Moran when the question instead concerns local like-with-like association and outliers.",
+      "limits": "Gi* is conditional on the chosen weights, statistic variant, input variable, and null/inference design. esda's guide notes binary weights for the demonstrated Gi* implementation; check installed API requirements. Correct/interpret multiple local tests carefully; high values alone are not enough to infer elevated risk.",
+      "evidence": [
+        {
+          "source_id": "src_f75d89b68792c1a9",
+          "text_sha256": "3cf80319a80961a979d9cd6963ccf7ba91d29d6413670b6b3b4cc7712bec7e11",
+          "quote": "Weights must be binary.",
+          "url": "https://pysal.org/esda/stable/user-guide/local_getisord.html",
+          "title": "Hotspot Analysis with Getis-Ord G and G*"
+        },
+        {
+          "source_id": "src_f75d89b68792c1a9",
+          "text_sha256": "3cf80319a80961a979d9cd6963ccf7ba91d29d6413670b6b3b4cc7712bec7e11",
+          "quote": "(G-star) tells us",
+          "url": "https://pysal.org/esda/stable/user-guide/local_getisord.html",
+          "title": "Hotspot Analysis with Getis-Ord G and G*"
+        }
+      ],
+      "verification": "Confirm star=True and weight requirements in the installed esda version, verify units and values, map z-scores/significance separately, and compare with Local Moran only if that distinction is relevant."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "two_dense_groups_and_noise",
+          "reference": "Self-authored geometric example: each pair is within eps and has min_samples=2 (including itself), groups are separated by more than eps, isolated point is noise; DBSCAN expansion orders labels by first encountered component.",
+          "origin": "builder_authored",
+          "expected": [
+            0,
+            0,
+            1,
+            1,
+            -1
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0,
+            0,
+            1,
+            1,
+            -1
+          ]
+        },
+        {
+          "id": "singletons_when_min_samples_one",
+          "reference": "Self-authored boundary case: with min_samples=1 each point is core and distances exceed eps, so two distinct clusters result.",
+          "origin": "builder_authored",
+          "expected": [
+            0,
+            1
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "eps_boundary_inclusive",
+          "reference": "Self-authored boundary case for Euclidean distance exactly eps; scikit-learn DBSCAN includes samples at the neighborhood radius.",
+          "origin": "builder_authored",
+          "expected": [
+            0,
+            0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0,
+            0
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/point_cluster.py": "f0ee7aa4954f2d2fb35e387f81764e1eada78e0cd228da1753be063a3dde45ad"
+      },
+      "suite_sha256": "68555f56e59f7e718030539e7b4e79fcdde2fd32ab63a9869c80c41b3b490e85",
+      "draft_sha256": "341837114544104f8a11957cdbe9c950bbc1ea754e8edaee9f4f7c5869fc983f",
+      "asset_hashes": {
+        "SKILL.md": "341837114544104f8a11957cdbe9c950bbc1ea754e8edaee9f4f7c5869fc983f",
+        "cluster_cases.json": "fd943d8f88b6b281a64228d947e77651982f1ea16426e83caec953e32a3a0a43",
+        "point_cluster.py": "f0ee7aa4954f2d2fb35e387f81764e1eada78e0cd228da1753be063a3dde45ad"
+      },
+      "goal_sha256": "b1c599f834e725ebed3453886d3a8b9012cb4045e171b65f0f6d17a1822cb0b0",
+      "rule_sha256": "7c372d424cc930f79d6cca7eac62b2526d8152f23dc3731e0e2dc844ecd0ed2f"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,3 @@
+import geopandas as gpd,os
+r=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/roads_pa.gpkg',where="county_geoid='42027'").to_crs(26918); c=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/counties.geojson'); p=c[c.GEOID=='42027'].to_crs(26918).geometry.iloc[0]
+sel=r[r.MTFCC.isin(['S1100','S1200','S1400'])].copy();sel['inter']=sel.geometry.intersection(p);sel=sel[~sel.inter.is_empty & (sel.inter.length>0)];print(sel.groupby('MTFCC').size()); print('features',len(sel), 'clipped types',sel.inter.geom_type.value_counts().to_dict(), 'length km',sel.inter.length.sum()/1000)

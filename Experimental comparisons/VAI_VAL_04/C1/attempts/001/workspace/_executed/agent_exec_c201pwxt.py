@@ -1,0 +1,2 @@
+import pandas as pd, os
+D=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(os.path.join(D,'pm25_daily.csv')); d['date_local']=pd.to_datetime(d.date_local);q=d[(d.state_fips==42)&(d.date_local.dt.year==2024)]; print('negative', (q.pm25_daily_mean<0).sum(),'NaN',q.pm25_daily_mean.isna().sum(),'badcoords',q.latitude.isna().sum()+q.longitude.isna().sum());

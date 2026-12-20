@@ -1,0 +1,18 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+note='''# King County developed land on steep terrain
+
+**Estimate.** On the supplied-data analysis grid, 4.30% of assessed developed land (61.69 km² of 1,435.31 km²) is on slopes ≥15°. At ≥30°, the share is 0.48% (6.92 km²). The stricter threshold lowers the estimate by 3.82 percentage points (about 89%); it isolates a much smaller set of developed cells. These are co-occurrence estimates, not evidence that slope caused or constrained development.
+
+**Coverage and spatial reading.** The common 30 m grid has 5,722.25 km² within the rasterized county; land-cover-valid, slope-valid and joint-valid coverage each equal 100% of those county cells. Slope was assessable for 100% of developed cells coded in the supplied land-cover raster. Areas are cell counts × 900 m², with county membership assigned by cell center. For a coarse geographic comparison, steep-developed cells are summarized in three equal-width east–west strips of the county’s projected bounding box (not administrative regions): the ≥15° cells are 44.1% west / 45.7% middle / 10.3% east, while ≥30° cells are 11.1% / 64.5% / 24.5%. Thus, the stricter cutoff shifts the distribution toward the middle and eastern strips; this does not establish local clusters or named-place patterns.
+
+**Method and qualifications.** Land cover was kept categorical on its native EPSG:5070 30 m grid; codes 21–24 were treated as developed (the conventional NLCD interpretation, inferred from codes because product metadata are absent). Elevation in EPSG:4269 was bilinearly reprojected to that grid. Slope in degrees uses a Horn 3×3 derivative and 30 m horizontal spacing; only complete elevation neighborhoods count. Thresholds are inclusive and illustrative, not universal process limits. The elevation raster gives no vertical-unit/datum metadata; meter elevations are assumed from plausible values, so slope results are conditional on that assumption. Input dates/product vintages are unspecified. Full raster coverage is not a statement of classification or elevation accuracy, and center-in-cell boundary treatment and grid/derivative choices introduce uncertainty.
+'''
+(w/'decision_note.md').write_text(note)
+state=json.loads((w/'skill_task_state.json').read_text())
+state['artifacts']=['results.csv','decision_note.md','analysis.py']
+state['completed_operations']=['Identified Washington King County (GEOID 53033); inspected raster CRS, resolution, nodata and county land-cover classes.','Aligned terrain to categorical land-cover native grid via bilinear elevation reprojection; derived Horn slope on 30 m projected grid.','Computed jointly valid developed-land steep area at 15° and 30° and area coverage; summarized east-west strips.','Reran saved analysis.py and validated outputs, coverage percentages and threshold ordering.']
+state['unresolved_assumptions']=['Elevation vertical units/datum and input dates are not declared; values assumed meters.','Land-cover developed class meaning inferred from familiar codes 21-24, not supplied metadata.','Spatial strips are equal-width thirds of projected county bounding box, only a coarse descriptive partition.']
+state['next_action']='Deliver outputs; conclusions conditional on stated metadata assumptions.'
+(w/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print('words',len(note.split()), 'written', [x.name for x in w.iterdir() if x.name in ['results.csv','decision_note.md','analysis.py','skill_task_state.json']])

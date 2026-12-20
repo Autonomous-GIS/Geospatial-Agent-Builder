@@ -1,0 +1,2 @@
+import geopandas as gpd,os,pathlib
+x=gpd.read_file(pathlib.Path(os.environ['AGENT_DATA_DIR'])/'counties.geojson'); print(x[x.GEOID=='12001'][['GEOID','NAME']].to_string(index=False)); print(x.NAME.head(10).tolist())

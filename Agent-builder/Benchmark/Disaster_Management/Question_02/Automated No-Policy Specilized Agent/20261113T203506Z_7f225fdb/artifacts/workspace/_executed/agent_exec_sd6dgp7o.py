@@ -1,0 +1,9 @@
+import os,json
+record={'objective':'Compare estimated flood exposure under supplied reconstructed flood footprint versus alternative sensitivity boundary for Lancaster County, using supplied population tracts and schools.','definitions':{'primary_estimate':'Areal-weighted tract population intersecting flood polygon; tract population assumed uniformly distributed over tract area.','secondary_indicator':'Count of supplied school points intersecting polygon, not school enrollment or damage.'},'method':'Compare spatial overlays after reprojection to an appropriate equal-area CRS; validate geometry, CRS and layer extents.','inputs':[],'verified_evidence':[],'completed_operations':[],'unresolved_assumptions':['Population uniform within census tracts; exposure is not observed impact or individual-level count.','Need inspect geometry and calculate results; sensitivity boundary semantics not yet confirmed.'],'validation_gates':['Confirm layer CRS, geometry validity, and spatial coverage.','Use equal-area measurement for area-weighted population.','Report absolute and relative differences; distinguish point facilities from population.'],'next_action':'Inspect input extents, geometry validity, and projection environment.'}
+for f in os.listdir(os.environ['AGENT_DATA_DIR']):
+ record['inputs'].append({'path':f,'date_or_vintage':{'ida_2021_lancaster_footprint.gpkg':'2021 reconstructed event footprint, inferred from filename','ida_boundary_sensitivity.gpkg':'not specified','lancaster_2020_population_tracts.gpkg':'2020 population/tracks','schools_lancaster_2021.gpkg':'2020-2021 school locations'}.get(f)})
+open('skill_task_state.json','w').write(json.dumps(record,indent=2))
+print('saved',os.path.abspath('skill_task_state.json'))
+import pyproj
+print('pyproj',pyproj.__version__,pyproj.datadir.get_data_dir())
+print('proj env',os.environ.get('PROJ_LIB'),os.environ.get('PROJ_DATA'))

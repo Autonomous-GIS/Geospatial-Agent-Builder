@@ -1,0 +1,2 @@
+import geopandas, shapely, pandas, pyogrio, fiona, os
+print('geopandas',geopandas.__version__,'shapely',shapely.__version__,'pandas',pandas.__version__,'pyogrio',pyogrio.__version__,'GDAL',fiona.__gdal_version__)

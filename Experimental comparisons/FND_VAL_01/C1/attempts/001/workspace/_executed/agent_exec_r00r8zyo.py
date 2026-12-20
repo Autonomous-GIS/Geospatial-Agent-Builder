@@ -1,0 +1,21 @@
+import os,pandas as pd, sqlite3, numpy as np
+base=os.environ['AGENT_DATA_DIR']
+acs=pd.read_csv(os.path.join(base,'acs_az.csv'),dtype={'GEOID':str,'state':str,'county':str,'tract':str})
+county=pd.read_csv(os.path.join(base,'county_population.csv'),dtype={'GEOID':str,'state_fips':str,'county_fips':str})
+print('acs shape',acs.shape,'counties',acs.county.value_counts().sort_index().to_dict())
+print('state uniques',acs.state.unique(),'county Maricopa rows',acs[acs.county=='13'].shape)
+mar=acs[(acs.state.str.zfill(2)=='04') & (acs.county.str.zfill(3)=='013')].copy()
+print('acs col types',acs.dtypes.to_dict())
+print('county selected',county[county.county_name.eq('Maricopa County')].to_dict('records'))
+print('mar rows',len(mar),'dups',mar.GEOID.duplicated().sum(),'null pop',mar.total_population_est.isna().sum(),'negative',(mar.total_population_est<0).sum())
+print('sum',mar.total_population_est.sum(),'minmax',mar.total_population_est.min(),mar.total_population_est.max())
+print('geoids examples',mar.GEOID.head().tolist(),mar.GEOID.tail().tolist())
+con=sqlite3.connect(os.path.join(base,'tracts_az.gpkg'))
+bounds=pd.read_sql("select GEOID,STATEFP,COUNTYFP,TRACTCE from tracts where STATEFP='04' and COUNTYFP='013'",con)
+print('gpkg mar rows',len(bounds),'duplicates',bounds.GEOID.duplicated().sum(),'ids sample',bounds.GEOID.head().tolist())
+# Normalize ids
+mar['GEOID_norm']=mar.GEOID.str.replace(r'\\.0$','',regex=True).str.zfill(11)
+bounds['GEOID_norm']=bounds.GEOID.str.zfill(11)
+print('acs vs boundary id unmatched',len(set(mar.GEOID_norm)-set(bounds.GEOID_norm)),len(set(bounds.GEOID_norm)-set(mar.GEOID_norm)))
+print('county identifier details',county[county.county_fips.astype(str).str.zfill(3)=='013'].to_string(index=False))
+print('NAME examples',mar[['NAME','GEOID','total_population_est']].head(3).to_string(index=False))

@@ -1,0 +1,5 @@
+import os,pathlib,json
+W=pathlib.Path(os.environ['AGENT_WORKSPACE']); p=W/'skill_task_state.json'; s=json.loads(p.read_text())
+s['final_artifact_audit']={'status':'passed','checked':['CSV reread: 15 unique county FIPS rows and 11 expected columns','CSV rates independently recomputed from included recorded beds and 2024 population (maximum difference 0.000000465 from six-decimal rounding)','CSV bed and population sums reconcile to eligible input beds (15,307) and Arizona population (7,582,384)','Source reread confirms 144 AZ records, 135 OPEN, 34 OPEN missing bed values, and 15 Arizona population rows'],'remaining_limitations':['Facility bed definition and exact source/population vintages unavailable in supplied metadata.','County-code mismatches and completeness/missing bed uncertainty documented; county inventory rates do not model cross-county access.']}
+p.write_text(json.dumps(s,indent=2)+'\n')
+print('updated final audit status:',s['final_artifact_audit']['status'])

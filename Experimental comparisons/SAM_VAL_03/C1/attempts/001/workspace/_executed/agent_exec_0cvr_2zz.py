@@ -1,0 +1,4 @@
+import os,pandas as pd,geopandas as gpd,numpy as np
+from libpysal.weights import Queen
+from esda import Moran
+D=os.environ['AGENT_DATA_DIR']; df=pd.read_csv(os.path.join(D,'acs_pa.csv'),dtype={'GEOID':str}); g=gpd.read_file(os.path.join(D,'tracts_pa.gpkg'),layer='tracts'); x=g[g.GEOID.str.startswith('42027')].merge(df,on='GEOID',validate='one_to_one').set_index('GEOID',drop=False); x['rate']=x.below_poverty_est/x.poverty_universe_est; x=x[np.isfinite(x.rate)&(x.poverty_universe_est>0)].copy(); w=Queen.from_dataframe(x,use_index=True); w.transform='r'; y=x.loc[w.id_order,'rate'].to_numpy(); m=Moran(y,w,permutations=0); print(len(y),m.I,m.EI, y.mean(),np.median(y), y.min(),y.max(),w.n_components,w.islands); print('ids excluded',set(g[g.GEOID.str.startswith('42027')].GEOID)-set(x.GEOID))

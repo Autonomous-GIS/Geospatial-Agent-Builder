@@ -1,0 +1,2 @@
+import pandas as pd,os
+D=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'facilities_brooklyn.csv'));D['b']=D.bin.astype(str).str.replace(',','',regex=False).str.strip();z=D[D.b=='0'];q=z.groupby(['latitude','longitude']).size();print('zero BIN coordinate groups repeated',sum(q>1),'rows in repeated groups',q[q>1].sum(),'max records',q.max()); print('valid nonzero coordinate zeroBIN groups repeated',sum((q>1)&((q.index.to_frame(index=False).latitude!=0).values)))

@@ -1,0 +1,199 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_8786fo4l/skills/python-terrain-analysis_r001/SKILL.md",
+    "skill_sha256": "dad0aa96f723a2aa45e7fd7d4aa9917b71fa3b433df37bb1365f72f837119d17",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "06ecd055fbd62d1b807d76864e2bac8fbcdc7e101586aff7b00e1fe0defdea77"
+    },
+    "goal_sha256": "bbeb1f5e0fc764e01cd1d14fd25f90e6b8d7e6ab03820dcac2835e0841feff4f",
+    "rule_sha256": "74cc190e3430934977efaeb0d0ec625f81c8d89640ffc4d3c83f1cf38e83ce77",
+    "limitations": [
+      "Provisional conceptual guidance only: no passing executable helper checks; the independent check suite was not configured.",
+      "The code examples are illustrative and not validated against a particular installed GDAL/Rasterio version or dataset.",
+      "No independent benchmark, expert review, or unseen-task evaluation is available; accepted source passages establish documentation semantics but not complete scientific correctness.",
+      "Hydrologic conditioning and routing require case-specific domain judgment; rules are not universal prescriptions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "dad0aa96f723a2aa45e7fd7d4aa9917b71fa3b433df37bb1365f72f837119d17"
+    }
+  },
+  "goal": {
+    "title": "Python terrain analysis for GIS agents",
+    "purpose": "Build reusable guidance for making defensible terrain-analysis choices in Python, implementing common raster/vector workflows, and validating outputs rather than merely running GIS tools.",
+    "intended_tasks": [
+      "Inspect and prepare elevation data for terrain analysis",
+      "Choose and compute slope, aspect, curvature, hillshade, terrain position and hydrologic derivatives when appropriate",
+      "Handle coordinate systems, units, resolution, NoData, edges and terrain-specific artifacts",
+      "Validate results quantitatively and spatially; communicate assumptions and limits"
+    ],
+    "context": "Assume a general-purpose Python GIS agent using common geospatial libraries and DEM data, with no particular region, sensor, software version, project objective, or prescribed output schema. Prefer decision guidance and portable patterns over a single fixed pipeline.",
+    "limits": [
+      "Not a substitute for domain-specific geomorphological or hydrological validation",
+      "Do not assume a particular DEM product, vertical datum, CRS, resolution, or accuracy",
+      "Do not invent universal parameter thresholds or imply terrain derivatives are scale-independent",
+      "Use only software/API details supported for stated versions; label pseudocode and version-dependent behavior",
+      "Hydrologic conditioning and flow-routing outputs require explicit choices and validation, not automatic correction of every depression"
+    ],
+    "decisions": [
+      {
+        "id": "dem_preflight",
+        "question": "Are the DEM's CRS, horizontal/vertical units and datum, resolution, NoData, extent, and quality suitable for the requested terrain operation?",
+        "why_it_matters": "Terrain derivatives are scale- and unit-dependent; geographic coordinates, mismatched units, voids, artifacts, and edge effects can invalidate plausible-looking output.",
+        "verification": "Inspect metadata and representative pixels; confirm projected horizontal units and vertical units/datum or make explicit transformations; test NoData/edge behavior and compare source quality against the task."
+      },
+      {
+        "id": "derivative_choice",
+        "question": "Which terrain derivative and method/scale best answers the actual question?",
+        "why_it_matters": "Slope/aspect, curvature, hillshade, terrain-position measures and hydrologic indices represent different properties and are sensitive to algorithms, neighborhood scale and resolution.",
+        "verification": "State the definition, algorithm, neighborhood/scale, units and interpretation; compare a small known or synthetic surface and assess sensitivity at relevant scales."
+      },
+      {
+        "id": "hydrology_workflow",
+        "question": "Does the task require hydrologic conditioning, and which flow-routing and depression treatment are defensible?",
+        "why_it_matters": "Filling/breaching and D8 versus multiple-flow methods change drainage networks and accumulation; conditioning may erase real closed basins or artifacts.",
+        "verification": "Inspect depressions and outlets against terrain/context; check flow paths, sinks, drainage divides and known controls; report conditioning and routing settings and compare alternatives when consequential."
+      },
+      {
+        "id": "implementation",
+        "question": "Which Python data model and tools preserve georeferencing, units, masks, and scalable processing for the requested operation?",
+        "why_it_matters": "Library defaults, axis/unit assumptions, raster masks, array orientation, block processing and output metadata can silently alter results.",
+        "verification": "Check installed/library API version; preserve transform/CRS/nodata; validate dimensions, bounds, dtype and units; independently calculate a small test case or cross-check a second implementation."
+      },
+      {
+        "id": "result_validation",
+        "question": "How can output correctness, artifacts, and uncertainty be verified for the target terrain product?",
+        "why_it_matters": "A successful tool execution or visually attractive raster does not establish correctness; edge artifacts, flat/aspect conventions and scale effects are frequent.",
+        "verification": "Combine numerical invariants, synthetic surfaces, metadata checks, visual overlays and independent/sample cross-checks; compare against controls or reference data where available and report limitations."
+      }
+    ]
+  },
+  "rules": {
+    "preflight_units_scale": {
+      "id": "preflight_units_scale",
+      "decision_id": "dem_preflight",
+      "trigger": "Before any derivative calculation, when DEM horizontal and elevation units, CRS, nodata or edge coverage are not already explicitly validated.",
+      "action": "Inspect raster CRS, affine transform/resolution, band units, vertical datum metadata, nodata/mask and source quality. Use a suitable local projected metric CRS or account for geographic coordinate scale; convert elevation and horizontal distances to compatible units or pass correct x/y scale factors. Avoid interpolation across voids unless scientifically justified; document edge treatment.",
+      "limits": "A CRS declaration does not prove correct units or vertical datum; unit metadata may be absent or misleading. Degree-to-distance approximations vary spatially; reprojection/resampling changes the surface. GDAL defaults depend on version and recognized metadata.",
+      "evidence": [
+        {
+          "source_id": "src_727d2d31dfe04e68",
+          "text_sha256": "d02745d7d6c983f6dc01de7f9a0ebc18d4ac416cab2fc10f74be0bb60c66a8eb",
+          "quote": "--xscale <XSCALE>                                    Ratio of vertical units to horizontal X axis units",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_slope.html",
+          "title": "gdal raster slope \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_727d2d31dfe04e68",
+          "text_sha256": "d02745d7d6c983f6dc01de7f9a0ebc18d4ac416cab2fc10f74be0bb60c66a8eb",
+          "quote": "By default, the algorithm will\ncompute values at image edges or if a nodata value is found in the 3x3 window,\nby interpolating missing values, unless\n--no-edges\nis specified",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_slope.html",
+          "title": "gdal raster slope \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Record units and CRS in analysis metadata; verify transform/pixel size and masks, sample pixels against source and confirm no-data buffers; run a known planar surface with known unit conversion and ensure derivative matches its expected gradient."
+    },
+    "choose_derivative_scale": {
+      "id": "choose_derivative_scale",
+      "decision_id": "derivative_choice",
+      "trigger": "When choosing slope/aspect/curvature, hillshade or a neighborhood-based terrain index to address a stated geomorphic or spatial question.",
+      "action": "Tie output to question: slope for gradient magnitude, aspect for downslope direction (undefined on flats), curvature for local shape, hillshade for visualization rather than a terrain measurement, and TPI/neighborhood statistics for relative position at a stated neighborhood scale. State algorithm, units, neighborhood/scale and conventions; choose Horn vs Zevenbergen-Thorne explicitly and verify implementation.",
+      "limits": "Derivatives depend on DEM resolution, noise, interpolation, projection and kernel; definitions differ across software. Hillshade is an illumination simulation, not a terrain property. No universally best window or threshold exists. Compare scales where interpretation is parameter-sensitive.",
+      "evidence": [
+        {
+          "source_id": "src_727d2d31dfe04e68",
+          "text_sha256": "d02745d7d6c983f6dc01de7f9a0ebc18d4ac416cab2fc10f74be0bb60c66a8eb",
+          "quote": "--gradient-alg <GRADIENT-ALG>                        Algorithm used to compute terrain gradient. GRADIENT-ALG=Horn|ZevenbergenThorne (default: Horn)",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_slope.html",
+          "title": "gdal raster slope \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_a31cf25936d0fdf1",
+          "text_sha256": "8bc8911c69b11af4a00db63654495894b5151ad0ba896ab91fd23b9b500ab777",
+          "quote": "The aspect value -9999 is used as the nodata value to indicate undefined aspect in flat areas with slope=0.",
+          "url": "https://gdal.org/gdaldem.html",
+          "title": "gdaldem \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Document method, support neighborhood and scale; test a planar ramp and flat patch for slope/aspect conventions, then compare a justified alternate kernel or scale and map areas of material change."
+    },
+    "hydrology_conditioning_routing": {
+      "id": "hydrology_conditioning_routing",
+      "decision_id": "hydrology_workflow",
+      "trigger": "When generating flow direction, contributing area, channel networks or watershed boundaries from a DEM.",
+      "action": "First distinguish real internally drained basins from artifacts and decide if conditioning is needed; select fill, breach, preserve-sink, or explicit depression mask based on hydrologic context. Declare routing method (e.g. D8/SFD vs MFD), boundary/outlet treatment, and whether accumulation is cells or area. Do not silently fill all depressions.",
+      "limits": "Routing algorithms differ in treatment of flats, sinks, edge outlets, NoData and accumulation conventions. A conditioning choice can redirect large drainage areas. GRASS r.watershed version-specific default is MFD, unlike some tools that default D8; inspect tool documentation for installed version.",
+      "evidence": [
+        {
+          "source_id": "src_c8d9995516f81277",
+          "text_sha256": "9de362d0f37a462d558194d33c39c3e0214f577e12d97b4543278b04bb4baa8f",
+          "quote": "SFD (D8) flow (default is MFD)\nSFD: single flow direction, MFD: multiple flow direction",
+          "url": "https://grass.osgeo.org/grass72/manuals/r.watershed.html",
+          "title": "GRASS GIS manual: r.watershed"
+        },
+        {
+          "source_id": "src_c8d9995516f81277",
+          "text_sha256": "9de362d0f37a462d558194d33c39c3e0214f577e12d97b4543278b04bb4baa8f",
+          "quote": "All non-NULL and non-zero cells are considered as real depressions",
+          "url": "https://grass.osgeo.org/grass72/manuals/r.watershed.html",
+          "title": "GRASS GIS manual: r.watershed"
+        }
+      ],
+      "verification": "Map depressions modified by conditioning; inspect flow paths across flats and at outlets, confirm accumulation is nonnegative/consistent with contributing cells or area, compare known streams/watersheds, and report changes among defensible conditioning/routing choices."
+    },
+    "preserve_georeferencing_and_validation": {
+      "id": "preserve_georeferencing_and_validation",
+      "decision_id": "implementation",
+      "trigger": "When reading, transforming, processing or writing DEM or derivative rasters in Python.",
+      "action": "Use Rasterio/GDAL or a terrain library whose APIs match installed versions; keep arrays, CRS and affine transform as separate information. Preserve/explicitly update transform, CRS, nodata/mask, dimensions, resolution and band units when writing; use float outputs where needed and block/window processing for large rasters with adequate kernel halo.",
+      "limits": "Array row increases downward and north-up rasters commonly have negative y pixel size; simplistic north-up gradients can be wrong for rotated/sheared grids. Reprojection/resampling is not metadata editing and can smooth terrain. A successful write/run does not validate product.",
+      "evidence": [
+        {
+          "source_id": "src_4885defb563ee10a",
+          "text_sha256": "47f843638f5523f5b548a3c12dedbd0be6665f9d394f6ef70201cf0cafc386fe",
+          "quote": "The coordinate reference system of a dataset is accessed from its :attr:`.DatasetReader.crs` attribute.",
+          "url": "https://rasterio.readthedocs.io/en/stable/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_4885defb563ee10a",
+          "text_sha256": "47f843638f5523f5b548a3c12dedbd0be6665f9d394f6ef70201cf0cafc386fe",
+          "quote": "Column index increases to the right, and row \nindex increases downward. The mapping of these coordinates to \"world\"\ncoordinates in the dataset's reference system is typically done with an affine\ntransformation matrix.",
+          "url": "https://rasterio.readthedocs.io/en/stable/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Reopen outputs and compare CRS, transform, bounds, resolution, shape, dtype, units and masks to intended values; inspect values and run analytical sanity checks using both a synthetic known surface and selected independent pixels/tool implementation."
+    },
+    "validate_derivative": {
+      "id": "validate_derivative",
+      "decision_id": "result_validation",
+      "trigger": "After producing terrain rasters before interpretation, publishing, or downstream analysis.",
+      "action": "Validate both metadata and numerical behavior with invariants and synthetic surfaces; inspect maps against elevation and known controls; test nodata edges, flats, anomalies and output range; use independent implementation or sample calculations when practical. Keep undefined aspect as masked rather than treating as a valid direction.",
+      "limits": "Visual inspection alone cannot detect unit mistakes or subtle bias; reference data may share source errors. Expected slope/aspect ranges depend on conventions and flags. Do not mistake hillshade brightness or colorized display values for underlying quantitative raster values.",
+      "evidence": [
+        {
+          "source_id": "src_a31cf25936d0fdf1",
+          "text_sha256": "8bc8911c69b11af4a00db63654495894b5151ad0ba896ab91fd23b9b500ab777",
+          "quote": "This command outputs a 32-bit float raster with values between 0\u00b0 and 360\u00b0 representing the azimuth that slopes are facing.",
+          "url": "https://gdal.org/gdaldem.html",
+          "title": "gdaldem \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_727d2d31dfe04e68",
+          "text_sha256": "d02745d7d6c983f6dc01de7f9a0ebc18d4ac416cab2fc10f74be0bb60c66a8eb",
+          "quote": "A nodata value in the target dataset\nwill be emitted if at least one pixel set to the nodata value is found in the\n3x3 window centered around each source pixel.",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_slope.html",
+          "title": "gdal raster slope \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "For derivatives, test flat DEM (slope near zero and aspect undefined), planar ramps with analytically predictable gradient and cardinal aspects, and hillslope orientation; compare selected values with an independent calculation, verify output masks/ranges and map boundary artifacts."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

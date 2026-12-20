@@ -1,0 +1,2 @@
+import pandas as pd,geopandas as gpd,os
+p=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/tracts_az.gpkg'); a=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/acs_az.csv');a.GEOID=a.GEOID.astype(str).str.zfill(11); x=p[p.COUNTYFP=='021'].merge(a,on='GEOID'); print(x.loc[(x.poverty_universe_est==0)|x.poverty_universe_est.isna(),['GEOID','NAMELSAD','poverty_universe_est','below_poverty_est']].to_string(index=False)); print(x[['poverty_universe_est','below_poverty_est']].isna().sum());

@@ -1,0 +1,9 @@
+import os,json
+from pathlib import Path
+w=Path(os.environ['AGENT_WORKSPACE'])
+p=w/'brooklyn_parks_schools_explorer.html'; h=p.read_text()
+h=h.replace('Source dates and update cadence were not provided. Map tiles and Leaflet load from the internet; the data are embedded in this file.','The park and neighborhood files carry metadata timestamps (2026-10-16 and 2026-11-02); the school file has no date fields. These do not verify the underlying data publication date or refresh cadence. Map tiles and Leaflet load from the internet; the data are embedded in this file.')
+p.write_text(h)
+r=w/'README_brooklyn_explorer.txt'; t=r.read_text().replace('Input files do not supply verified publication/update dates. Confirm freshness with data owners before operational or policy use.','Park and NTA files contain metadata timestamps (2026-10-16 and 2026-11-02); the school file has no date fields. These do not establish the underlying source publication date or refresh cadence. Confirm freshness with data owners before operational or policy use.')
+r.write_text(t)
+sp=w/'skill_task_state.json'; s=json.loads(sp.read_text()); s['required_inputs'][0]['provenance']='Provided project input; metadata created_at/updated_at is 2026-10-16; this is not verified as source publication date'; s['required_inputs'][1]['provenance']='Provided project input; metadata created_at/updated_at is 2026-11-02; this is not verified as source publication date'; s['required_inputs'][2]['provenance']='Provided project input; no date fields in the layer'; s['unresolved_assumptions']=['Park/NTA metadata timestamps may reflect ingestion/export rather than source currency; source freshness and update cadence not independently verified','No access-status certification for park properties','External CDN and OSM tiles require internet access; standalone HTML is not fully offline']; sp.write_text(json.dumps(s,indent=2)); print('Updated timestamp disclosure.')

@@ -1,0 +1,16 @@
+import os,pandas as pd,sqlite3
+base=os.environ['AGENT_DATA_DIR']
+a=pd.read_csv(os.path.join(base,'acs_az.csv'),dtype={'GEOID':str,'state':str,'county':str,'tract':str})
+c=pd.read_csv(os.path.join(base,'county_population.csv'),dtype={'GEOID':str})
+print('acs rows',len(a),'unique geo',a.GEOID.nunique(),'null population',a.total_population_est.isna().sum())
+print('county names',a.county.nunique(),a.county.value_counts().head(20).to_dict())
+print('maricopa rows',len(a[a.county=='13']))
+print(a[a.county=='13'][['GEOID','NAME','total_population_est']].head().to_string(index=False))
+print('county matches',c[c.county_name.str.contains('Maricopa',case=False)].to_string(index=False))
+con=sqlite3.connect(os.path.join(base,'tracts_az.gpkg'))
+g=pd.read_sql_query('select GEOID, STATEFP, COUNTYFP, TRACTCE from tracts',con,dtype={'GEOID':str,'STATEFP':str,'COUNTYFP':str,'TRACTCE':str})
+print('tract geo rows',len(g),'unique',g.GEOID.nunique(),'maricopa',len(g[(g.STATEFP=='04')&(g.COUNTYFP=='013')]))
+print('maricopa acs GEOID unique',a[a.county=='13'].GEOID.nunique())
+print('acs vs geo intersection',len(set(a[a.county=='13'].GEOID)&set(g.GEOID)))
+print('acs county fips frequencies',a[['state','county']].drop_duplicates().head(10).to_string(index=False))
+print('geo ids sample',g[(g.STATEFP=='04')&(g.COUNTYFP=='013')].head().to_string(index=False))

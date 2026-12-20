@@ -1,0 +1,252 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_7np3bdn7/skills/python-gis-polygon-shape-analysis_r001/SKILL.md",
+    "skill_sha256": "b932d5733b3198ea561c165ce89e2e3725899adc1525c0a2fa8e6abf51aa0f24",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "2d0373b85bdacae7038999cd55bc06ab836adbd3c068c45f7566057beae0f800",
+      "cases.json": "82e158132bbf1f34dc0979eeae14412d2aa701f785a43e5efd6b9d9598dad69a",
+      "shape_metrics.py": "4ca89d3c06c80980c297f66b0368691e91739ed595b0512f1265c87c0b70337e"
+    },
+    "goal_sha256": "8ba89e8dd625dbc7e51a2f41d645bbc88b435aa523d5aa456c7410d5f4b2e0b3",
+    "rule_sha256": "33d6c287d2d7f4c0c6a9d87fa435ad425a5797e40168becb839ea73c460089ee",
+    "limitations": [
+      "This is general vector-shape guidance; no particular domain, study area, CRS, legal standard, or resolution was supplied.",
+      "Executable helper was tested against self-authored analytical cases only (square, rectangle, hole), plus direct local edge-case checks; no independently supplied reference suite passed.",
+      "No broad benchmark, unseen-task comparison, or independent human review established correctness or improvement over a baseline.",
+      "The helper expects valid planar Polygon/MultiPolygon coordinates and does not validate CRS suitability, repair geometries, handle feature tables, or provide geodesic accuracy guarantees."
+    ],
+    "export_hashes": {
+      "SKILL.md": "b932d5733b3198ea561c165ce89e2e3725899adc1525c0a2fa8e6abf51aa0f24",
+      "cases.json": "82e158132bbf1f34dc0979eeae14412d2aa701f785a43e5efd6b9d9598dad69a",
+      "shape_metrics.py": "4ca89d3c06c80980c297f66b0368691e91739ed595b0512f1265c87c0b70337e"
+    }
+  },
+  "goal": {
+    "title": "Python GIS polygon shape analysis",
+    "purpose": "Enable a GIS agent to select, compute, interpret, and validate polygon geometry and shape metrics in Python without confusing coordinate-system artifacts or topology errors for real shape properties.",
+    "intended_tasks": [
+      "Inspect polygon datasets and coordinate metadata",
+      "Validate and repair polygon geometries cautiously",
+      "Compute area, perimeter, compactness, elongation, rectangularity, convexity, and related shape descriptors when justified",
+      "Compare polygon shapes and summarize results while communicating assumptions and limitations",
+      "Implement reproducible workflows using GeoPandas, Shapely, and pyproj"
+    ],
+    "context": "User requests reusable knowledge for a Python-based GIS agent specializing in polygon shape analysis. No particular dataset, region, metric, software version, or downstream interpretation is specified; assume general-purpose vector GIS analysis and explain choices rather than prescribe one fixed metric suite.",
+    "limits": [
+      "Do not infer a domain-specific meaning or threshold for shape metrics without user/context evidence.",
+      "Do not treat planar metrics in longitude/latitude as valid ground measurements; select an appropriate projected CRS or geodesic method.",
+      "Do not silently discard, dissolve, repair, simplify, or reproject source geometries; document transformations and preserve originals.",
+      "This is geometry/shape analysis guidance, not a substitute for domain-specific statistical inference, cartographic generalization, or legal area measurement requirements."
+    ],
+    "decisions": [
+      {
+        "id": "crs_measurement",
+        "question": "Is the coordinate representation suitable for the requested measurement, and should measurement be planar/projected or geodesic?",
+        "why_it_matters": "Area, perimeter, distances, and derived shape indices can be severely distorted when computed in geographic degrees or an unsuitable projection.",
+        "verification": "Inspect CRS and units; confirm projected suitability for study extent or use geodesic computation; sanity-check known dimensions/area and compare alternative appropriate methods if sensitivity matters."
+      },
+      {
+        "id": "geometry_integrity",
+        "question": "Are polygon inputs valid and appropriate for analysis, and what should happen to invalid or multipart geometries?",
+        "why_it_matters": "Invalid rings, empties, collections, and implicit repair can change area, component count, and shape metrics.",
+        "verification": "Report geometry types, empties, validity reasons, and counts before/after any repair; compare area/component changes and retain source geometry."
+      },
+      {
+        "id": "metric_selection",
+        "question": "Which shape descriptors answer the stated question, and what are their mathematical meanings and limitations?",
+        "why_it_matters": "Metrics encode different properties, depend on scale/resolution and sometimes geometry size, and can be redundant or misleading.",
+        "verification": "Write down formula and units, assess expected bounds, test simple known shapes and scale/rotation behavior, and explain interpretation rather than applying arbitrary thresholds."
+      },
+      {
+        "id": "implementation_validation",
+        "question": "How should metrics be implemented and checked for numerical, API, and data-quality failures?",
+        "why_it_matters": "Zero denominators, NaN/empty results, software version changes, geometry repair, and silent row misalignment can corrupt outputs.",
+        "verification": "Use explicit edge-case handling, preserve feature identifiers, run invariant/simple-shape tests, validate output counts/ranges, and compare selected results with an independent implementation or hand calculation."
+      }
+    ]
+  },
+  "rules": {
+    "use_metric_crs": {
+      "id": "use_metric_crs",
+      "decision_id": "crs_measurement",
+      "trigger": "A task requests physical area, perimeter, compactness, elongation, or any ratio derived from planar area/perimeter.",
+      "action": "Check that CRS is present and appropriate. For local/regional work, choose a suitable projected CRS with relevant distortion properties and linear units; compute planar metrics there. For broad extents or high-accuracy geodesic area needs, use an explicitly ellipsoidal/geodesic method or fit a suitable projection per the analysis. Never treat degrees or Web Mercator as automatically metric ground distances; record CRS, units, and method.",
+      "limits": "No single projection is universally appropriate. A local UTM estimate can be useful only for compact extents in the relevant zone; it is not a blanket global or legal-survey solution. GeoPandas/Shapely operations are planar and ignore Z.",
+      "evidence": [
+        {
+          "source_id": "src_a5d95cdc7febe3d7",
+          "text_sha256": "cf37809be7e7c9e3d4d819ca1925486667309c72d4b50f978109f0bdae20d354",
+          "quote": "Area may be invalid for a geographic CRS using degrees as units; use GeoSeries.to_crs() to project geometries to a planar CRS before using this function. Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Inspect the stored CRS, axis units, projection area-of-use/distortion for the study footprint, and confirm output units. Sanity-check a known feature or compare area/perimeter to an independent geodesic calculation when accuracy or extent warrants."
+    },
+    "repair_cautiously": {
+      "id": "repair_cautiously",
+      "decision_id": "geometry_integrity",
+      "trigger": "Any polygon fails validity checks, is empty/missing, or has a type inconsistent with expected polygon-only inputs.",
+      "action": "Report counts, geometry types, and validity reasons first. Keep original geometry; if repair is warranted, create a separate repaired geometry (for example shapely.make_valid) and inspect resulting types, components, area/perimeter changes, and any collapsed/nonpolygon pieces before deciding how to retain/filter them.",
+      "limits": "Repair changes interpretation and can split polygons or return collections/lines/empty geometries. Do not automatically extract polygon pieces or treat buffer(0) as a lossless universal fix; choose behavior based on data meaning and preserve an audit trail.",
+      "evidence": [
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "When using make_valid on a Polygon, the result can be a GeometryCollection. For this example this is the case when the \u2018linework\u2019 method is used.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Recheck validity after repair, summarize before/after types and counts, and compare area/perimeter and visual examples for all material changes; verify row IDs and output records are preserved."
+    },
+    "select_descriptors": {
+      "id": "select_descriptors",
+      "decision_id": "metric_selection",
+      "trigger": "The analysis asks to characterize or compare polygon shape beyond reporting raw area and perimeter.",
+      "action": "Choose a small set tied to the question. For boundary complexity with size normalization, use square-standardized shape index P/(4\u221aA), where 1 is square and larger values indicate greater perimeter complexity; report perimeter/area only with explicit size dependence. Use elongation/orientation descriptors (e.g. minimum rotated rectangle side ratio) for elongation, and area/convex-hull-area for convexity/solidity. Treat each as an operational descriptor, not a universal \u2018quality\u2019 score.",
+      "limits": "Formulas, bounds, names, and conventions differ between libraries and disciplines. Hole treatment, multipart aggregation, resolution, vertex digitization, and scale affect results. Do not compare incompatible definitions or impose thresholds without domain basis; an oriented rectangle can be unstable for near-symmetric shapes.",
+      "evidence": [
+        {
+          "source_id": "src_6d58cfb23bfc6e26",
+          "text_sha256": "afb059c66d3e9a82d2123c0d2795b8be60e9f85768f2f8747aaa77960fd6a687",
+          "quote": "A problem with this metric as a shape index is that it varies with the size of the patch.",
+          "url": "https://fragstats.org/index.php/fragstats-metrics/patch-based-metrics/shape-metrics/p1-perimeter-area-ratio",
+          "title": "(P1) Perimeter-Area Ratio"
+        },
+        {
+          "source_id": "src_44400fb162fb420e",
+          "text_sha256": "a4239b9ff0799810f532e0aa7e2e2522c621cc47acf9b2803a669817c97d759d",
+          "quote": "SHAPE = 1 when the patch is square and increases without limit as patch shape becomes more irregular.",
+          "url": "https://fragstats.org/index.php/fragstats-metrics/patch-based-metrics/shape-metrics/p2-shape-index",
+          "title": "(P2) Shape Index"
+        }
+      ],
+      "verification": "Record the exact formula and geometry preprocessing, calculate on a square, circle/rectangle or another analytically tractable example, and check expected bounds and behavior under scale, rotation, and added boundary detail."
+    },
+    "validate_metric_outputs": {
+      "id": "validate_metric_outputs",
+      "decision_id": "implementation_validation",
+      "trigger": "Metrics have been computed or feature rows have been filtered, transformed, repaired, exploded, or grouped.",
+      "action": "Keep a stable feature key and align outputs by index/key, not incidental row order. Explicitly handle null/empty geometries and area<=0 before ratios; preserve missing as missing rather than coercing to zero. Check bounds and formulas (area>=0, perimeter>=0, square index>=1 for positive-area polygon), inspect outliers, and test on known geometry including holes and multipart cases. Save method, CRS, software versions, repair choices, and before/after counts.",
+      "limits": "Numerical tolerance and legitimate ranges depend on CRS, geometry and library behavior; no generic outlier threshold guarantees correctness. Multipart-level metrics may use either aggregate boundary/perimeter or individual component approach; state which. A successful operation does not imply semantic validity.",
+      "evidence": [
+        {
+          "source_id": "src_a5d95cdc7febe3d7",
+          "text_sha256": "cf37809be7e7c9e3d4d819ca1925486667309c72d4b50f978109f0bdae20d354",
+          "quote": "Return a Series containing the area of each geometry in the GeoSeries expressed in the units of the CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Run analytically known test cases (e.g. 10-by-10 square gives A=100, P=40, P/(4\u221aA)=1), verify record count and IDs, independently recompute selected metrics, and ensure invalid results are flagged rather than silently modified."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "square_10",
+          "reference": "Analytical 10x10 square; area=100, boundary=40, square index=1, isoperimetric ratio=pi/4.",
+          "origin": "builder_authored",
+          "expected": {
+            "area": 100.0,
+            "perimeter": 40.0,
+            "perimeter_area_ratio": 0.4,
+            "square_shape_index": 1.0,
+            "circular_compactness": 0.7853981633974483,
+            "solidity": 1.0,
+            "rectangularity": 1.0,
+            "elongation": 1.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "area": 100.0,
+            "perimeter": 40.0,
+            "perimeter_area_ratio": 0.4,
+            "square_shape_index": 1.0,
+            "circular_compactness": 0.7853981633974483,
+            "solidity": 1.0,
+            "rectangularity": 1.0,
+            "elongation": 1.0
+          }
+        },
+        {
+          "id": "rectangle_2x10",
+          "reference": "Analytical 2x10 rectangle; area=20, perimeter=24, envelope side ratio=5.",
+          "origin": "builder_authored",
+          "expected": {
+            "area": 20.0,
+            "perimeter": 24.0,
+            "perimeter_area_ratio": 1.2,
+            "square_shape_index": 1.3416407864998738,
+            "circular_compactness": 0.4363323129985824,
+            "solidity": 1.0,
+            "rectangularity": 1.0,
+            "elongation": 5.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "area": 20.0,
+            "perimeter": 24.0,
+            "perimeter_area_ratio": 1.2,
+            "square_shape_index": 1.3416407864998738,
+            "circular_compactness": 0.4363323129985824,
+            "solidity": 1.0,
+            "rectangularity": 1.0,
+            "elongation": 5.0
+          }
+        },
+        {
+          "id": "hole_perimeter",
+          "reference": "10x10 square with 2x2 hole: standard polygon area subtracts hole and perimeter includes inner ring.",
+          "origin": "builder_authored",
+          "expected": {
+            "area": 96.0,
+            "perimeter": 48.0,
+            "perimeter_area_ratio": 0.5,
+            "square_shape_index": 1.224744871391589,
+            "circular_compactness": 0.5235987755982988,
+            "solidity": 0.96,
+            "rectangularity": 0.96,
+            "elongation": 1.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "area": 96.0,
+            "perimeter": 48.0,
+            "perimeter_area_ratio": 0.5,
+            "square_shape_index": 1.2247448713915892,
+            "circular_compactness": 0.5235987755982988,
+            "solidity": 0.96,
+            "rectangularity": 0.96,
+            "elongation": 1.0
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/shape_metrics.py": "4ca89d3c06c80980c297f66b0368691e91739ed595b0512f1265c87c0b70337e"
+      },
+      "suite_sha256": "bf3d71b50f7e6ea31f897f90ac25093ae17c45df9b99b525fc405c1441837240",
+      "draft_sha256": "2d0373b85bdacae7038999cd55bc06ab836adbd3c068c45f7566057beae0f800",
+      "asset_hashes": {
+        "SKILL.md": "2d0373b85bdacae7038999cd55bc06ab836adbd3c068c45f7566057beae0f800",
+        "cases.json": "82e158132bbf1f34dc0979eeae14412d2aa701f785a43e5efd6b9d9598dad69a",
+        "shape_metrics.py": "4ca89d3c06c80980c297f66b0368691e91739ed595b0512f1265c87c0b70337e"
+      },
+      "goal_sha256": "8ba89e8dd625dbc7e51a2f41d645bbc88b435aa523d5aa456c7410d5f4b2e0b3",
+      "rule_sha256": "33d6c287d2d7f4c0c6a9d87fa435ad425a5797e40168becb839ea73c460089ee"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

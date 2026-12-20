@@ -1,0 +1,10 @@
+import geopandas as gpd,pandas as pd,pathlib,os,json,py_compile
+W=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+csv=pd.read_csv(W/'county_roads.csv',dtype={'GEOID':str}); gp=gpd.read_file(W/'county_roads.gpkg',layer='county_roads')
+print('CSV',csv.shape,csv.columns.tolist(),'GPKG',gp.shape,gp.crs,'geoms',gp.geom_type.value_counts().to_dict())
+print('key dup/miss',csv.GEOID.duplicated().sum(),csv.isna().sum().to_dict(),'gpkg key',gp.GEOID.nunique(), 'invalid',(~gp.geometry.is_valid).sum())
+print('county count',len(csv),'population',int(csv.population_2024.sum()),'length sum csv',csv.road_length_km.sum(),'area range',csv.census_land_area_km2.min(),csv.census_land_area_km2.max())
+print('matches attr', (csv.set_index('GEOID').road_length_km-gp.set_index('GEOID').road_length_km).abs().max())
+print(csv.sort_values('road_km_per_land_km2').head(3)[['GEOID','county_name','road_length_km','road_km_per_land_km2','road_km_per_1000_population']].to_string(index=False))
+print('compile');py_compile.compile(str(W/'analysis.py'),doraise=True)
+print('note word count later')

@@ -1,0 +1,3 @@
+import json,os
+from pathlib import Path
+p=Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'; s=json.loads(p.read_text()); s['validation_gates']['javascript_parse']='not checked: Node.js unavailable'; s['validation_gates']['browser_interaction']='not performed in a browser runtime'; s['next_action']='Deliver as an implementation artifact; recommend browser smoke test in target environment before deployment.'; p.write_text(json.dumps(s,indent=2)); print('state updated')

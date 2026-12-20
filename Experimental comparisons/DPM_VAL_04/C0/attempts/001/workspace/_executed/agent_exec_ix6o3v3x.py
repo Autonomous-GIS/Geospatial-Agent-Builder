@@ -1,0 +1,4 @@
+import pandas as pd, geopandas as gpd, os
+c=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/acs_az.csv'); g=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/tracts_az.gpkg')
+p=c[c.county.eq(21)].copy(); print('N',len(p),'null median',p.median_household_income_usd_est.isna().sum(),'null pop',p.total_population_est.isna().sum()); print('missing',p.loc[p.median_household_income_usd_est.isna(),['GEOID','NAME','total_population_est']].to_string(index=False));
+pg=g[g.COUNTYFP.astype(str).str.zfill(3).eq('021')]; print('geo',len(pg)); print('ids unique and match',p.GEOID.astype(str).nunique(),pg.GEOID.nunique(),len(set(p.GEOID.astype(str)) & set(pg.GEOID.astype(str)))); print('unmatched',set(pg.GEOID.astype(str))-set(p.GEOID.astype(str)))

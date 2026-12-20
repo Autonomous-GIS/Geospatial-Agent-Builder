@@ -1,0 +1,404 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_8k5_zz9w/skills/python-gis-land-cover-data-quality_r001/SKILL.md",
+    "skill_sha256": "eead0107f7b5d559450bd2d2518979ece7069976e4363ab7a7bf135582629920",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "b7868dd3d432f524b99ec522fe51e0f85c413391ac8319d7f13d34ac0c3b99f1",
+      "cases.json": "ccc3c92aeff15640ac60ac45e69f27cfd74d96988d085ee8ec57b149440620e5",
+      "landcover_metrics.py": "c0ef2487da0d7276df0ce67686ffaa7775865d7c3712c3685e9fb528fc15e5c1"
+    },
+    "goal_sha256": "fd3af1c9770399bf67683f5d6c40a0856b48141a343f591b74c8e5272b254de7",
+    "rule_sha256": "fe60e69f15bc846059e57703054041751d41dea3fb89a62f280643a858aa23c1",
+    "limitations": [
+      "Provisional: no independently supplied reference test suite or unseen-task evaluation was available; the executable tests are builder-authored hand-computed cases.",
+      "The helper only produces weighted/unweighted confusion-matrix summaries; it does not implement design-based estimators, confidence intervals, GIS file I/O, CRS/grid QA, geometry topology, or temporal diagnostics.",
+      "Rasterio/GeoPandas/Shapely examples and external workflows were not run against real production datasets or an independently provisioned GIS environment; check local package versions and product-specific standards.",
+      "Pattern-based spatial and temporal checks are recommendations for screening, not evidence that a flagged pattern is erroneous."
+    ],
+    "export_hashes": {
+      "SKILL.md": "eead0107f7b5d559450bd2d2518979ece7069976e4363ab7a7bf135582629920",
+      "cases.json": "ccc3c92aeff15640ac60ac45e69f27cfd74d96988d085ee8ec57b149440620e5",
+      "landcover_metrics.py": "c0ef2487da0d7276df0ce67686ffaa7775865d7c3712c3685e9fb528fc15e5c1"
+    }
+  },
+  "goal": {
+    "title": "Python GIS land-cover data quality assessment",
+    "purpose": "Equip a Python-based GIS agent to assess land-cover datasets for fitness for use by selecting appropriate spatial, thematic, temporal, and structural checks; implementing them reproducibly; and communicating uncertainty and verification evidence.",
+    "intended_tasks": [
+      "Profile raster and vector land-cover data and identify schema, CRS, resolution, extent, nodata, class-code, and geometry issues.",
+      "Assess categorical classification quality using suitable reference data and metrics, while accounting for sampling design and class imbalance.",
+      "Assess spatial consistency, topology, coverage, temporal plausibility, and raster/vector alignment where relevant.",
+      "Build reproducible Python workflows with GDAL/Rasterio, GeoPandas, NumPy, Shapely, and scikit-learn as appropriate.",
+      "Report findings, limitations, severity, and fitness-for-use recommendations without overstating accuracy."
+    ],
+    "context": "Assume the agent receives one or more land-cover products, metadata and sometimes independent reference observations. Inputs may be categorical rasters, polygon/vector maps, or both, with incomplete metadata. The capability is data-quality assessment, not land-cover classification or a substitute for domain review.",
+    "limits": [
+      "Do not assume a particular country, classification scheme, sensor, standard, spatial resolution, or intended use; elicit or state what is unknown.",
+      "Do not interpret map/reference agreement as unbiased accuracy unless reference sampling, temporal match, and assessment design support that inference.",
+      "Do not invent class meanings or silently repair data; preserve raw inputs and document any transformations.",
+      "This is not a universal compliance audit: jurisdictional standards, product specifications, and application-specific tolerances take precedence.",
+      "Coverage and temporal plausibility checks are diagnostics, not proof of semantic correctness."
+    ],
+    "decisions": [
+      {
+        "id": "D1",
+        "question": "Which structural, metadata, geospatial, and class-domain checks should be run before interpreting thematic quality?",
+        "why_it_matters": "Misread CRS, nodata, class codes, grid alignment, or invalid geometry can make later metrics meaningless.",
+        "verification": "Test representative raster and vector edge cases and confirm checks distinguish valid categorical data from schema, alignment, CRS, and geometry defects."
+      },
+      {
+        "id": "D2",
+        "question": "When and how should reference-based thematic accuracy be measured and interpreted?",
+        "why_it_matters": "Overall accuracy and unweighted confusion matrices can be biased by sample design, class prevalence, spatial dependence, and reference mismatch.",
+        "verification": "Check metric definitions, orientation, sampling-weighted estimates, class-specific metrics, uncertainty, and limitations against authoritative accuracy-assessment guidance."
+      },
+      {
+        "id": "D3",
+        "question": "Which spatial and temporal consistency diagnostics are appropriate, and what can they establish?",
+        "why_it_matters": "Fragmentation, slivers, gaps, overlap, edge artifacts, and implausible change can flag defects but depend on scale and landscape processes.",
+        "verification": "Verify vector/raster-specific algorithms, boundary conditions, and caveats; use controlled examples where expected diagnostics are known."
+      },
+      {
+        "id": "D4",
+        "question": "How should a Python implementation be made reproducible, scalable, and safely verified?",
+        "why_it_matters": "Large rasters, categorical resampling, nodata handling, and package-version behavior can silently alter results or exhaust resources.",
+        "verification": "Check implementation choices against official API documentation and test nodata, categorical resampling, grid alignment, empty/missing inputs, and reproducibility."
+      },
+      {
+        "id": "D5",
+        "question": "How should findings be translated into a defensible quality report and fitness-for-use conclusion?",
+        "why_it_matters": "A dataset can be structurally sound yet unsuitable for a task; an agent must separate observed defects from assumptions and unsupported claims.",
+        "verification": "Ensure guidance requires evidence-linked findings, uncertainty, scope, severity, and task-specific suitability rather than an arbitrary pass/fail threshold."
+      }
+    ]
+  },
+  "rules": {
+    "structural-preflight": {
+      "id": "structural-preflight",
+      "decision_id": "D1",
+      "trigger": "Before computing thematic metrics or comparing map layers, especially when metadata are incomplete or data are mixed raster/vector.",
+      "action": "Inventory format, band/layer count, data types, CRS, affine transform/grid dimensions, extent, resolution, nodata/mask semantics, valid class codes and attribute schema. Compare raster grids by transform, dimensions, pixel size and alignment, not merely nominal resolution/extent. For vectors inspect null/empty/invalid geometries, expected geometry types, duplicate IDs, class-code domain, overlaps/gaps where specification expects a partition. Treat absent CRS as unknown: do not guess from coordinate magnitude; resolve from provenance or suspend spatial interpretation. Preserve originals; document transforms and repairs.",
+      "limits": "No universal class-code domain, tolerance, topology rule, or acceptable missingness exists. A valid geometry or plausible CRS does not prove positional/thematic correctness. CRS assignment and reprojection differ; do not silently apply either.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_cfb76c2d78f4f513",
+          "text_sha256": "740a62fd09b427011285b831d8376970632cb9ef2418f65c934f722af326279f",
+          "quote": "different coordinate reference system and transform",
+          "url": "https://rasterio.readthedocs.io/en/stable/_sources/topics/reproject.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Test fixtures with valid class value 0 and separate validity mask; nodata; same-resolution but half-cell-shifted grids; absent/mismatched CRS; null/empty/self-intersecting polygon. Confirm preflight reports defects without conflating class zero with nodata or silently assigning a CRS."
+    },
+    "reference-accuracy": {
+      "id": "reference-accuracy",
+      "decision_id": "D2",
+      "trigger": "When independent reference labels/observations exist and the question is whether mapped classes or mapped area estimates are accurate.",
+      "action": "First define target population, map/reference dates, unit of assessment, class crosswalk, sampling frame and intended inference. Prefer probability sampling chosen for the objective and cost; preserve inclusion probabilities/strata/weights. Reference labels require spatial and temporal evidence appropriate to the map and an explicit response protocol (including ambiguous/mixed cases). Build a confusion/error matrix with declared axis order. Report overall accuracy plus per-class user's (precision/commission complement) and producer's (recall/omission complement) accuracy; include support and class prevalence. For stratified or unequal-probability sampling, estimate area-proportion error matrix and metrics using design-consistent weights\u2014not raw counts\u2014and calculate uncertainty consistent with design. Estimate class area from reference labels when estimating area. Report uncertainty and reference-label uncertainty.",
+      "limits": "Convenience or training data, uncertain reference, temporal mismatch, spatial autocorrelation, nonresponse, and map/reference legend mismatch compromise inference. Without design metadata, report only descriptive sample agreement and explicitly do not claim population accuracy, unbiased class area, or design-based confidence intervals. Overall accuracy alone hides rare-class failure. Cohen's kappa is not a substitute for documenting design and class-specific results.",
+      "evidence": [
+        {
+          "source_id": "src_034fef5fec6bb4b4",
+          "text_sha256": "a9f9c0a3c02fc5f4f4d7b89e4af9ff2fdae91c0e6af8223ceded94737e2f694b",
+          "quote": "implement a probability sampling design that is chosen to achieve the priority objectives of accuracy and area estimation",
+          "url": "https://research.wur.nl/en/publications/good-practices-for-estimating-area-and-assessing-accuracy-of-land",
+          "title": "Good practices for estimating area and assessing accuracy of land change"
+        },
+        {
+          "source_id": "src_034fef5fec6bb4b4",
+          "text_sha256": "a9f9c0a3c02fc5f4f4d7b89e4af9ff2fdae91c0e6af8223ceded94737e2f694b",
+          "quote": "implement an analysis that is consistent with the sampling design and response design protocols",
+          "url": "https://research.wur.nl/en/publications/good-practices-for-estimating-area-and-assessing-accuracy-of-land",
+          "title": "Good practices for estimating area and assessing accuracy of land change"
+        },
+        {
+          "source_id": "src_034fef5fec6bb4b4",
+          "text_sha256": "a9f9c0a3c02fc5f4f4d7b89e4af9ff2fdae91c0e6af8223ceded94737e2f694b",
+          "quote": "quantify uncertainty by reporting confidence intervals for accuracy and area parameters",
+          "url": "https://research.wur.nl/en/publications/good-practices-for-estimating-area-and-assessing-accuracy-of-land",
+          "title": "Good practices for estimating area and assessing accuracy of land change"
+        }
+      ],
+      "verification": "Hand-check a tiny confusion matrix with a rare class and an unequal-probability stratified sample; verify axis orientation, weighted vs raw values, producer/user denominator definitions, all class supports, and whether confidence intervals are withheld when the sampling design is unknown."
+    },
+    "spatiotemporal-diagnostics": {
+      "id": "spatiotemporal-diagnostics",
+      "decision_id": "D3",
+      "trigger": "When map geometry, class patterns, edges, coverage or repeated dates can be checked against a product specification, neighboring tiles, comparable maps, or expert expectations.",
+      "action": "Select scale-aware diagnostics: vector invalid/empty geometry; expected non-overlap, gap or coverage tests; sliver and duplicate-feature review; raster edge/nodata halos, isolated pixels, patch-size/adjacency summaries, and tiled seam checks; for multi-date products quantify transitions and flag abrupt changes inconsistent with established class/process constraints. Use maps and samples to localize findings. Treat pattern rules as review flags, not proof; distinguish legitimate fine-grained mosaics and real rapid change from artifacts.",
+      "limits": "Neighborhood filters, minimum mapping units and transition constraints can erase real small features or change information. Geometric validity does not mean accurate boundaries or correct class. Repair tools can alter dimensions/type and rely on assumptions about input rings. Interpret relative to source scale, landscape, class definitions and temporal cadence.",
+      "evidence": [
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "the result can be a GeometryCollection.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Create controlled invalid polygon and raster examples with known gap/overlap, seam, isolated cell and plausible small patch; ensure diagnostics flag them while preserving originals, report geometry changes, and do not automatically label plausible patches as errors."
+    },
+    "implementation-integrity": {
+      "id": "implementation-integrity",
+      "decision_id": "D4",
+      "trigger": "When writing or scaling a Python QA workflow, especially for raster comparisons or large files.",
+      "action": "Use Rasterio/GDAL for raster metadata, masks, windowed I/O and reprojection; GeoPandas/Shapely for vector CRS and geometry checks; NumPy for categorical counts; scikit-learn only for standard confusion-matrix helpers with explicit label order. For categorical rasters use nearest-neighbor when transforming a categorical label map unless a documented aggregation rule (e.g., majority at coarser scale) is the desired estimand; never bilinear/cubic interpolate class IDs. Align grids deliberately, track validity masks separately from class values, exclude invalid pairs, and retain outputs/metadata/logs. Use block/window reads for large rasters; apply window transforms to window-referenced operations. Pin or report library versions and record parameters/seeds.",
+      "limits": "Nearest neighbor preserves a sampled class but is not necessarily an ideal scale-aggregation policy. Resampling changes spatial support; document target grid, transform, resolution and nodata handling. Test package APIs against actual environment. Avoid loading whole rasters when memory is uncertain.",
+      "evidence": [
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "This feature allows you to work on rasters that are larger than your computers RAM",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "The current resampling methods can be found in the rasterio.enums.Resampling class.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_cfb76c2d78f4f513",
+          "text_sha256": "740a62fd09b427011285b831d8376970632cb9ef2418f65c934f722af326279f",
+          "quote": "source and destination",
+          "url": "https://rasterio.readthedocs.io/en/stable/_sources/topics/reproject.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Test a 2x2 categorical raster under each intended warp/resampling, verify no new class codes arise under nearest-neighbor, confirm nodata/valid masks are respected and grid geometry is exact; compare windowed class counts to whole-array counts on a small fixture; rerun with same versions/config and compare outputs."
+    },
+    "fitness-and-reporting": {
+      "id": "fitness-and-reporting",
+      "decision_id": "D5",
+      "trigger": "When synthesizing QA findings into a user-facing conclusion or deciding whether a land-cover product can support an intended use.",
+      "action": "Separate observed results, inferred implications, assumptions and unanswered questions. For each finding state dataset/area/date, metric or observed defect, method/denominator, severity relative to the stated use/specification, uncertainty, and actionable next step. Give fitness-for-use by task, scale, class and time\u2014not a universal good/bad label. State when results are descriptive only because reference design or metadata are insufficient. Include material preprocessing, class crosswalk, exclusions, software versions and reproducibility details. Do not invent pass thresholds; derive them from product requirements or user risk tolerance.",
+      "limits": "A checklist cannot establish compliance where a jurisdictional/product standard applies. Structural validity and internal consistency do not establish semantic accuracy. Missing metadata can limit inference without making every descriptive finding useless.",
+      "evidence": [
+        {
+          "source_id": "src_034fef5fec6bb4b4",
+          "text_sha256": "a9f9c0a3c02fc5f4f4d7b89e4af9ff2fdae91c0e6af8223ceded94737e2f694b",
+          "quote": "document deviations from good practice that may substantially affect the results.",
+          "url": "https://research.wur.nl/en/publications/good-practices-for-estimating-area-and-assessing-accuracy-of-land",
+          "title": "Good practices for estimating area and assessing accuracy of land change"
+        },
+        {
+          "source_id": "src_034fef5fec6bb4b4",
+          "text_sha256": "a9f9c0a3c02fc5f4f4d7b89e4af9ff2fdae91c0e6af8223ceded94737e2f694b",
+          "quote": "reporting the estimated error matrix in terms of proportion of area",
+          "url": "https://research.wur.nl/en/publications/good-practices-for-estimating-area-and-assessing-accuracy-of-land",
+          "title": "Good practices for estimating area and assessing accuracy of land change"
+        }
+      ],
+      "verification": "Review a mock report containing a high overall accuracy but poor rare-class recall, unresolved CRS, and non-probability sample; confirm it reports findings and limitations without an unsupported pass/fail or population-level claim."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "asymmetric_matrix_axes_and_absent_class",
+          "reference": "Hand counts: reference 1 maps as [1,2,2], reference 2 maps to 2; rows are reference and columns mapped. Accuracy denominators are row and column totals.",
+          "origin": "builder_authored",
+          "expected": {
+            "labels": [
+              1,
+              2,
+              3
+            ],
+            "matrix": [
+              [
+                1.0,
+                2.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "total_weight": 4.0,
+            "overall_accuracy": 0.5,
+            "producer_accuracy": [
+              0.3333333333333333,
+              1.0,
+              null
+            ],
+            "user_accuracy": [
+              1.0,
+              0.3333333333333333,
+              null
+            ],
+            "reference_support": [
+              3.0,
+              1.0,
+              0.0
+            ],
+            "mapped_support": [
+              1.0,
+              3.0,
+              0.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "labels": [
+              1,
+              2,
+              3
+            ],
+            "matrix": [
+              [
+                1.0,
+                2.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            "total_weight": 4.0,
+            "overall_accuracy": 0.5,
+            "producer_accuracy": [
+              0.3333333333333333,
+              1.0,
+              null
+            ],
+            "user_accuracy": [
+              1.0,
+              0.3333333333333333,
+              null
+            ],
+            "reference_support": [
+              3.0,
+              1.0,
+              0.0
+            ],
+            "mapped_support": [
+              1.0,
+              3.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "design_weights_change_cell_totals",
+          "reference": "Direct weighted sums: matrix cells [2,1;0,3], row and column denominators define the two class accuracies; diagonal weight 5 of total 6.",
+          "origin": "builder_authored",
+          "expected": {
+            "labels": [
+              1,
+              2
+            ],
+            "matrix": [
+              [
+                2.0,
+                1.0
+              ],
+              [
+                0.0,
+                3.0
+              ]
+            ],
+            "total_weight": 6.0,
+            "overall_accuracy": 0.8333333333333334,
+            "producer_accuracy": [
+              0.6666666666666666,
+              1.0
+            ],
+            "user_accuracy": [
+              1.0,
+              0.75
+            ],
+            "reference_support": [
+              3.0,
+              3.0
+            ],
+            "mapped_support": [
+              2.0,
+              4.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "labels": [
+              1,
+              2
+            ],
+            "matrix": [
+              [
+                2.0,
+                1.0
+              ],
+              [
+                0.0,
+                3.0
+              ]
+            ],
+            "total_weight": 6.0,
+            "overall_accuracy": 0.8333333333333334,
+            "producer_accuracy": [
+              0.6666666666666666,
+              1.0
+            ],
+            "user_accuracy": [
+              1.0,
+              0.75
+            ],
+            "reference_support": [
+              3.0,
+              3.0
+            ],
+            "mapped_support": [
+              2.0,
+              4.0
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/landcover_metrics.py": "c0ef2487da0d7276df0ce67686ffaa7775865d7c3712c3685e9fb528fc15e5c1"
+      },
+      "suite_sha256": "4e315885598a0ba8adb8aa0c0d9d7d29a4fae77b7dce63eec1cb151c2b797a4e",
+      "draft_sha256": "b7868dd3d432f524b99ec522fe51e0f85c413391ac8319d7f13d34ac0c3b99f1",
+      "asset_hashes": {
+        "SKILL.md": "b7868dd3d432f524b99ec522fe51e0f85c413391ac8319d7f13d34ac0c3b99f1",
+        "cases.json": "ccc3c92aeff15640ac60ac45e69f27cfd74d96988d085ee8ec57b149440620e5",
+        "landcover_metrics.py": "c0ef2487da0d7276df0ce67686ffaa7775865d7c3712c3685e9fb528fc15e5c1"
+      },
+      "goal_sha256": "fd3af1c9770399bf67683f5d6c40a0856b48141a343f591b74c8e5272b254de7",
+      "rule_sha256": "fe60e69f15bc846059e57703054041751d41dea3fb89a62f280643a858aa23c1"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

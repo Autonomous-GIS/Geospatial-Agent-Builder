@@ -1,0 +1,2 @@
+import os, subprocess, pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); p=subprocess.run(['python',str(w/'analysis.py')],capture_output=True,text=True); print(p.returncode); print(p.stdout); print(p.stderr[:4000])

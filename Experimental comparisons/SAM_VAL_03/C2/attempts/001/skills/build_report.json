@@ -1,0 +1,333 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_zmtbwju9/skills/python-gis-spatial-autocorrelation_r001/SKILL.md",
+    "skill_sha256": "b635e686eb31f4087a762f9a21a468cdc6a89bd201c8b64d7d7bd77e9ed7a1b0",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "5ec355dc62ce2ecb1d301d64d6b9997080d26a20ec464a0fc17e858d819ee936",
+      "alignment_cases.json": "0f8c06013c39db2e12436fa9629c3b155b591ce2f6564fdcc0f739a42d9d1414",
+      "alignment_checks.py": "e3b722b072f0f5e818b31f022851cc81025d6ec171ef765867d81cabe01bc1cc"
+    },
+    "goal_sha256": "6b50a4982add4d838a5f87944f90a7adbca818119a838bf9dccf1bb6ba39f138",
+    "rule_sha256": "b32bb84f367205dd1b602a78a7d80c0e43c7dbec01f1517ae3a9a3fdbf5e9d3d",
+    "limitations": [
+      "The executable helper only checks ID uniqueness/order/membership and finite-value alignment; it does not validate GIS geometry, CRS, weights construction, statistical inference, or map correctness.",
+      "Six builder-authored helper cases passed; no independently supplied reference suite or user dataset was available, so the GIS/statistical guidance has not been independently benchmarked.",
+      "PySAL APIs and inferential field semantics change by version; future agents must verify against their installed documentation and test actual data."
+    ],
+    "export_hashes": {
+      "SKILL.md": "b635e686eb31f4087a762f9a21a468cdc6a89bd201c8b64d7d7bd77e9ed7a1b0",
+      "alignment_cases.json": "0f8c06013c39db2e12436fa9629c3b155b591ce2f6564fdcc0f739a42d9d1414",
+      "alignment_checks.py": "e3b722b072f0f5e818b31f022851cc81025d6ec171ef765867d81cabe01bc1cc"
+    }
+  },
+  "goal": {
+    "title": "Python GIS spatial autocorrelation analysis",
+    "purpose": "Equip a Python-based GIS agent to choose, implement, interpret, and validate global and local spatial-autocorrelation analyses without conflating statistical association, spatial dependence, and causal explanation.",
+    "intended_tasks": [
+      "Inspect spatial data and define an analysis-ready spatial weights structure",
+      "Choose and compute global statistics for spatial clustering/dependence",
+      "Detect and map local spatial association or clusters with appropriate inference controls",
+      "Interpret results, diagnose sensitivity, and report reproducible GIS workflows"
+    ],
+    "context": "Assume Python GIS work using tabular/geospatial data and commonly available PySAL components, especially libpysal and esda; data may be point, polygon, or raster-derived. The future task, data schema, and exact software versions are unspecified. Guide the agent to inspect installed APIs and data rather than presume a single geometry or workflow.",
+    "limits": [
+      "Focus on exploratory spatial autocorrelation, especially Moran's I and local indicators (Local Moran/LISA); include alternatives such as Getis-Ord only when question warrants them, not as an exhaustive spatial statistics manual.",
+      "Do not imply association is causation, that a significant statistic identifies a mechanism, or that a map alone establishes significance.",
+      "Do not prescribe universal distance thresholds, neighbor counts, transformations, or significance cutoffs; justify them from spatial context and assess sensitivity.",
+      "Account for spatial weights choice, islands/disconnected components, missing data, multiple testing, and inferential assumptions.",
+      "Do not silently expand into spatial regression, geostatistical prediction, or a general GIS tutorial; flag these as adjacent methods when needed."
+    ],
+    "decisions": [
+      {
+        "id": "weights",
+        "question": "How should the spatial weights matrix be constructed, represented, and diagnosed for the study geometry and question?",
+        "why_it_matters": "Weights define the neighborhood relation and can change both statistic and interpretation; bad or disconnected weights can invalidate or sharply limit inference.",
+        "verification": "Check geometry/IDs, symmetry or directionality as intended, neighbor counts, islands/components, row standardization, and sensitivity to substantively plausible alternatives."
+      },
+      {
+        "id": "global_method",
+        "question": "Which global autocorrelation statistic and inference scheme answer the question, and what do the result and null actually mean?",
+        "why_it_matters": "Moran's I, Geary's C, and related measures have different sensitivity and interpretation; asymptotic and permutation inference rely on distinct assumptions.",
+        "verification": "Compare statistic to its appropriate expectation/null, inspect p-value method and permutation settings, verify variable and weights alignment, and test a known synthetic pattern or an independent calculation."
+      },
+      {
+        "id": "local_method",
+        "question": "When and how should local statistics be used to identify local association, and how should multiplicity and local interpretation be handled?",
+        "why_it_matters": "Local indicators are location-specific, dependent tests; uncorrected map-wise significance can overstate discoveries, and local categories depend on centering and neighbor values.",
+        "verification": "Check local statistic and quadrant definitions, conditional/randomization settings, multiplicity treatment, significant locations and their neighbor context; validate with a synthetic cluster and inspect map joins."
+      },
+      {
+        "id": "data_validity",
+        "question": "What data preparation and spatial diagnostics are necessary before interpreting autocorrelation?",
+        "why_it_matters": "Misaligned IDs, invalid/missing values, scale effects, outliers, nonstationary means, and inappropriate areal units can create misleading conclusions.",
+        "verification": "Audit CRS/geometry/unique IDs/nulls, verify values and weights order, inspect distribution and map, document areal unit and denominator/normalization choices, and assess robustness."
+      },
+      {
+        "id": "implementation",
+        "question": "How can a reproducible Python implementation be built and its outputs checked across PySAL versions?",
+        "why_it_matters": "Library APIs and result attributes vary, while silent alignment errors or permutation nondeterminism can produce plausible but wrong output.",
+        "verification": "Inspect installed package versions and API docs, use explicit ID alignment and random seed where supported, run numerical invariants and small counterexamples, and report exact settings."
+      }
+    ]
+  },
+  "rules": {
+    "choose-and-audit-weights": {
+      "id": "choose-and-audit-weights",
+      "decision_id": "weights",
+      "trigger": "When defining or interpreting spatial autocorrelation, before computing any statistic or changing neighborhood structure.",
+      "action": "Choose contiguity, KNN, or a distance-band graph from the spatial support and substantive neighbor process; set stable IDs; inspect ID order, neighbor counts, islands/components and geometry/CRS; document transformations and check plausible alternatives.",
+      "limits": "No universal weights or threshold is correct. Do not silently connect islands or assume row standardization is automatically best. API defaults around GeoDataFrame index/IDs can change, so explicitly set and verify IDs.",
+      "evidence": [
+        {
+          "source_id": "src_15dacfd9fed49b09",
+          "text_sha256": "9905fbb4debd2aa76b8989d38f9efc2e0639e981558819afa6aa59e01e38d5e9",
+          "quote": "Queen neighbors are based on a more inclusive condition that requires only a shared vertex between two states:",
+          "url": "https://pysal.org/libpysal/stable/user-guide/weights/weights.html",
+          "title": "https://pysal.org/libpysal/stable/user-guide/weights/weights.html"
+        },
+        {
+          "source_id": "src_339cd22332b86e79",
+          "text_sha256": "9c8802a9589b4c2b9dcf169463d50d811c76ff23c84fadb7f850ede94af66e1c",
+          "quote": "List of ids without any neighbors.",
+          "url": "https://pysal.org/libpysal/dev/generated/libpysal.weights.DistanceBand.html",
+          "title": "libpysal"
+        }
+      ],
+      "verification": "Assert n and unique IDs align; inspect graph cardinalities/islands/components and map edges; verify intended symmetry/directedness and row sums after transformation; report sensitivity to plausible weight choices."
+    },
+    "select-global-test-and-inference": {
+      "id": "select-global-test-and-inference",
+      "decision_id": "global_method",
+      "trigger": "When asked whether a numeric variable exhibits overall spatial association, before drawing a global conclusion.",
+      "action": "Use global Moran's I for broad linear similarity/dissimilarity across a justified W; consider Geary's C when local squared differences are important, and choose a null and sidedness deliberately. Report statistic, expected/reference value, inference type, p, W and permutation settings.",
+      "limits": "Moran's I is not bounded as a correlation and significance does not measure magnitude or causality. Analytical and permutation p-values are not interchangeable; permutation inference tests a specified randomization null, not model validity. Verify result field semantics against installed esda version.",
+      "evidence": [
+        {
+          "source_id": "src_7a705bc4933685b8",
+          "text_sha256": "f591433fdce613ceb609cb2141e1f6ad265ec4f091f461369fc1b1d0cdf96cbf",
+          "quote": "they are one-tailed.",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran.html",
+          "title": "https://pysal.org/esda/stable/generated/esda.Moran.html"
+        },
+        {
+          "source_id": "src_e275747d03910e4f",
+          "text_sha256": "9498431c6e063df70d63097e4c6224ba983cf2fd392b9ffaab5b29d92128567a",
+          "quote": "If True (default) analytical p-values for Moran are two",
+          "url": "https://github.com/pysal/esda/blob/main/esda/moran.py",
+          "title": "esda/esda/moran.py at main \u00b7 pysal/esda"
+        }
+      ],
+      "verification": "Check y/W alignment, compare I to its documented null expectation, state analytical vs permutation procedure and sidedness, seed/permutations; independently recompute a small example or compare with a matching implementation."
+    },
+    "local-inference-and-multiplicity": {
+      "id": "local-inference-and-multiplicity",
+      "decision_id": "local_method",
+      "trigger": "When identifying where local clusters or spatial outliers occur after global or substantive motivation.",
+      "action": "Use Local Moran/LISA for local like-value association and potential spatial outliers; interpret HH/LL/HL/LH jointly with centered value and spatial lag; distinguish descriptive quadrants from statistically supported local evidence, and address multiple comparisons.",
+      "limits": "Do not treat unadjusted local p-value maps as confirmatory. Local statistic p_sim uses a specific permutation alternative and may be one-sided; verify the installed version's fields and quadrant convention. Getis-Ord targets high/low hotspots, not the same local Moran categories.",
+      "evidence": [
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "null: spatial randomness",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        },
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "for two-sided tests, these values should be multiplied by 2",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        },
+        {
+          "source_id": "src_6a130329871c2373",
+          "text_sha256": "e0701275e15df679ea068b82fce19a7df1af7c93d2e3960762a7903ceaab4b34",
+          "quote": "Hotspot Analysis with Getis- Ord G and G*",
+          "url": "https://pysal.org/esda/stable/user-guide/local.html",
+          "title": "https://pysal.org/esda/stable/user-guide/local.html"
+        }
+      ],
+      "verification": "Check local statistic, p field, quadrant encoding and reference null; apply/report a prespecified multiplicity policy; inspect clusters/outliers and neighbors; verify join by stable IDs and visualize."
+    },
+    "validate-analysis-units": {
+      "id": "validate-analysis-units",
+      "decision_id": "data_validity",
+      "trigger": "Before analysis and again before interpreting output, especially when rows have been filtered, reordered, normalized, or mapped.",
+      "action": "Audit finite values, unique stable IDs, valid geometry and CRS units, observation support, denominators for rates, and alignment of y with W IDs; inspect distribution/map and clearly state preprocessing and support.",
+      "limits": "There is no universal transformation, rate adjustment, aggregation scale, or missing-value policy. Descriptive results may be useful with incomplete metadata, but state assumptions and withhold unsupported inferential claims. Permutation inference does not cure data defects.",
+      "evidence": [
+        {
+          "source_id": "src_55c8c5998bb403da",
+          "text_sha256": "4156d88c89085ea66d3ed9a7991620ec3281140a287076751f052966bfe5d768",
+          "quote": "while keeping the spatial weights matrix",
+          "url": "https://pysal.org/esda/stable/user-guide/global_morans_i.html",
+          "title": "https://pysal.org/esda/stable/user-guide/global_morans_i.html"
+        }
+      ],
+      "verification": "Confirm analyzed row count equals W.n; assert unique IDs, finite y and exact id_order alignment; verify CRS and geometry visually/structurally; inspect missingness, outliers and rate denominators; test the output join by ID."
+    },
+    "implement-reproducibly": {
+      "id": "implement-reproducibly",
+      "decision_id": "implementation",
+      "trigger": "When translating the analysis plan into Python or handing code/results to another analyst.",
+      "action": "Check installed libpysal/esda versions and local API docs; create weights with explicit IDs, align y by id_order, set transformation/permutation count/seed explicitly where supported, and retain the analysis settings with results.",
+      "limits": "Do not copy result attribute names or random-seed behavior across versions without checking. The guide's code is illustrative; exact API compatibility and islands handling depend on installed packages/data.",
+      "evidence": [
+        {
+          "source_id": "src_36ce91139f0ae718",
+          "text_sha256": "86f647ef33dbf9eb71233c65632d50e7dae440c817dff3edb8a90838094f65f4",
+          "quote": "number of random permutations",
+          "url": "https://pysal.org/esda/stable/generated/esda.Moran_Local.html",
+          "title": "esda"
+        },
+        {
+          "source_id": "src_e275747d03910e4f",
+          "text_sha256": "9498431c6e063df70d63097e4c6224ba983cf2fd392b9ffaab5b29d92128567a",
+          "quote": "Set random number generator seed so we can replicate the example",
+          "url": "https://github.com/pysal/esda/blob/main/esda/moran.py",
+          "title": "esda/esda/moran.py at main \u00b7 pysal/esda"
+        }
+      ],
+      "verification": "Run a small known example, assert row/ID alignment and expected result dimensions, rerun with fixed seed to check reproducibility, and compare a hand-computed or independently implemented statistic with matching weights and normalization."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "aligned_finite",
+          "reference": "Self-authored invariant: identical unique IDs in order and finite value per row pass.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid": true,
+            "errors": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid": true,
+            "errors": []
+          }
+        },
+        {
+          "id": "same_members_different_order",
+          "reference": "Self-authored counterexample: order divergence must be flagged even when membership agrees.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid": false,
+            "errors": [
+              "id_order_mismatch"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid": false,
+            "errors": [
+              "id_order_mismatch"
+            ]
+          }
+        },
+        {
+          "id": "missing_weights_id",
+          "reference": "Self-authored counterexample: unequal ID sets invalidate alignment.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid": false,
+            "errors": [
+              "id_membership_mismatch"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid": false,
+            "errors": [
+              "id_membership_mismatch"
+            ]
+          }
+        },
+        {
+          "id": "duplicate_ids",
+          "reference": "Self-authored counterexample: duplicates make row identity ambiguous.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid": false,
+            "errors": [
+              "duplicate_data_ids",
+              "duplicate_weights_ids"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid": false,
+            "errors": [
+              "duplicate_data_ids",
+              "duplicate_weights_ids"
+            ]
+          }
+        },
+        {
+          "id": "missing_value",
+          "reference": "Self-authored edge case: None cannot be converted to a finite analysis value.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid": false,
+            "errors": [
+              "nonfinite_value_at_1"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid": false,
+            "errors": [
+              "nonfinite_value_at_1"
+            ]
+          }
+        },
+        {
+          "id": "length_mismatch_nan",
+          "reference": "Self-authored edge case: non-finite values are rejected.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid": false,
+            "errors": [
+              "nonfinite_value_at_1"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid": false,
+            "errors": [
+              "nonfinite_value_at_1"
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/alignment_checks.py": "e3b722b072f0f5e818b31f022851cc81025d6ec171ef765867d81cabe01bc1cc"
+      },
+      "suite_sha256": "f7c25fd282db0d93c8141000f3bf382819ef41a12290f7602a7e6899f196f8f9",
+      "draft_sha256": "5ec355dc62ce2ecb1d301d64d6b9997080d26a20ec464a0fc17e858d819ee936",
+      "asset_hashes": {
+        "SKILL.md": "5ec355dc62ce2ecb1d301d64d6b9997080d26a20ec464a0fc17e858d819ee936",
+        "alignment_cases.json": "0f8c06013c39db2e12436fa9629c3b155b591ce2f6564fdcc0f739a42d9d1414",
+        "alignment_checks.py": "e3b722b072f0f5e818b31f022851cc81025d6ec171ef765867d81cabe01bc1cc"
+      },
+      "goal_sha256": "6b50a4982add4d838a5f87944f90a7adbca818119a838bf9dccf1bb6ba39f138",
+      "rule_sha256": "b32bb84f367205dd1b602a78a7d80c0e43c7dbec01f1517ae3a9a3fdbf5e9d3d"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

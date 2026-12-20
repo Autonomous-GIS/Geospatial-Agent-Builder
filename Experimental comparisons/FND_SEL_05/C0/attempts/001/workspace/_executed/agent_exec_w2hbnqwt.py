@@ -1,0 +1,4 @@
+import os, pandas as pd, geopandas as gpd, numpy as np
+b=os.environ['AGENT_DATA_DIR']; h=pd.read_csv(b+'/hospitals.csv'); tr=gpd.read_file(b+'/tracts_wa.gpkg'); ac=pd.read_csv(b+'/acs_wa.csv',dtype={'GEOID':str})
+king=tr[tr.COUNTYFP.astype(str).str.zfill(3)=='033'].copy(); print(king[['GEOID','NAMELSAD']].head().to_string(index=False)); print(ac[(ac.county.astype(str).str.zfill(3)=='033')][['GEOID','total_population_est']].head().to_string(index=False)); print('matched',king.GEOID.isin(ac.GEOID).sum(), 'pop null',ac.total_population_est.isna().sum());
+wa=h[(h.state=='WA')&(h.status=='OPEN')].copy(); print('zero beds',sum(wa.beds.fillna(0).eq(0)),'bed summary',wa.beds.describe().to_dict());

@@ -1,0 +1,2 @@
+import geopandas as gpd,pandas as pd,os
+D=os.environ['AGENT_DATA_DIR']; a=pd.read_csv(D+'/acs_pa.csv',dtype={'GEOID':str}); ta=gpd.read_file(D+'/tracts_pa.gpkg'); c=ta[ta.COUNTYFP=='027']; print(c.GEOID[c.GEOID.isin(a.GEOID)].count(),len(c)); x=a[a.GEOID.isin(c.GEOID)];print(x[x.poverty_universe_est<=0][['GEOID','poverty_universe_est','below_poverty_est','NAME']].to_string(index=False)); print(x.shape)

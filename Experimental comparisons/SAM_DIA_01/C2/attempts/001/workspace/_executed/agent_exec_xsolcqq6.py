@@ -1,0 +1,2 @@
+import pathlib,os,pandas as pd,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); d=pd.read_csv(w/'tract_road_method_comparison.csv',dtype={'GEOID':str}); print(d.head(3).to_string(index=False));print('columns',d.columns.tolist());print('sums',{c:round(float(d[c].sum()),6) for c in d.columns if c.endswith('_km')});print('audit exists', (w/'audit.md').exists(),'state exists',(w/'skill_task_state.json').exists())

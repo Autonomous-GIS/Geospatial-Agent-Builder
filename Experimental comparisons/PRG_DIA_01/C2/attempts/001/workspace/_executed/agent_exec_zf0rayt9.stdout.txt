@@ -1,0 +1,17 @@
+bounds (280741.821081051, 3597246.821973586, 496291.9650363793, 3768108.8491575746) origin 275000 3575000 point POINT (275100 3575100) floats 0.004 0.004
+def adversarial_ownership_test(ox,oy,tile_m,ncol,nrow):
+    x,y=ox+tile_m,oy+tile_m
+    gs=[Point(x,y),Point(x,y+tile_m),
+        LineString([(ox+100,oy+100),(ox+3*tile_m+100,oy+100)]),
+        LineString([(x,oy+100),(x,oy+tile_m-100)])]
+    anchors=[g if g.geom_type=="Point" else shapely.point_on_surface(g) for g in gs]
+    rr,cc=owner_indices(np.asarray(anchors,dtype=object),ox,oy,tile_m,ncol,nrow)
+    owners=[(int(r),int(c)) for r,c in zip(rr,cc)]
+    expected=[(1,1),(2,1),(0,1),(0,1)]
+    if owners!=expected: raise AssertionError(f"ownership {owners}; expected {expected}")
+    lens=np.array([g.length for g in gs]); emitted=np.zeros(len(gs))
+    for i,_ in enumerate(owners): emitted[i]+=lens[i]
+    if not np.allclose(lens,emitted,rtol=0,atol=1e-12): raise AssertionError("measure conservation failed")
+    return owners,lens.tolist()
+
+

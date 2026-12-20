@@ -1,0 +1,192 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_sdljiyeo/skills/python-gis-raster-extraction-masking_r001/SKILL.md",
+    "skill_sha256": "f263b9006d9137c06a92aae0a2f38df244b760bfdc0c10c5c07a7a0191fbd948",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "96c40409ec77ead31885e5f88a16bd702490c48bb00da50a954a62602100e6dd"
+    },
+    "goal_sha256": "ddebb4739bb5915bf28c4d76b4cbaae81929bf58a3a7a9bdd8865f13e89263df",
+    "rule_sha256": "8b43f577c67e8d2e8aaf5e696f3742bb310a8f809ac8247cf20e0bf91dca9d2c",
+    "limitations": [
+      "Provisional conceptual guidance; no executable helper or passing code checks were supplied, and no independently supplied reference suite was available.",
+      "Documentation inspected reflects Rasterio 1.4.4\u20131.6.0 development/current docs and GeoPandas development docs; users must verify API signatures and behaviors against installed versions.",
+      "No project-specific input datasets, CRS, output schema, or pixel-inclusion requirement were supplied, so none is assumed.",
+      "Publication is not a claim of semantic validation or universal correctness."
+    ],
+    "export_hashes": {
+      "SKILL.md": "f263b9006d9137c06a92aae0a2f38df244b760bfdc0c10c5c07a7a0191fbd948"
+    }
+  },
+  "goal": {
+    "title": "Python GIS raster extraction and masking",
+    "purpose": "Build a reusable capability for a Python-based GIS agent to select, implement, and verify raster extraction and masking workflows without assuming a particular input schema or objective.",
+    "intended_tasks": [
+      "Extract raster values at point, line, or polygon features",
+      "Clip or mask rasters using vector geometries, raster masks, or AOI extents",
+      "Handle CRS, nodata, rasterization, pixel inclusion, and output-grid choices",
+      "Validate resulting values, masks, metadata, and spatial alignment"
+    ],
+    "context": "Assume common Python geospatial tools may include rasterio, geopandas, shapely, numpy, and possibly xarray/rioxarray; actual versions, data types, CRS, objectives, and output expectations are task-specific and must be inspected. The agent should distinguish sampling from clipping/masking and select methods based on the required result.",
+    "limits": [
+      "Do not silently choose pixel inclusion rules, resampling, output resolution, or nodata semantics when they affect results; ask where possible, otherwise state explicit assumptions.",
+      "Do not imply extraction creates statistical summaries unless the requested statistic and overlap rules are specified.",
+      "Do not assume all rasters are single-band, north-up, projected, or have a meaningful nodata value.",
+      "This skill covers raster extraction and masking, not a general GIS tutorial or remote sensing interpretation."
+    ],
+    "decisions": [
+      {
+        "id": "method",
+        "question": "What extraction or masking operation and algorithm match the desired output geometry and semantics?",
+        "why_it_matters": "Point sampling, zonal extraction, geometry masking, and raster-grid masking yield different values, inclusion behavior, and output shapes.",
+        "verification": "Check requested output type, operation semantics, feature/pixel inclusion behavior, and compare a small hand-checkable example."
+      },
+      {
+        "id": "spatial",
+        "question": "Are input geometries and rasters spatially compatible, and which target grid/CRS should govern the result?",
+        "why_it_matters": "CRS or affine-transform mistakes can produce empty, shifted, or misleading outputs; reprojection and resampling may alter values.",
+        "verification": "Inspect CRS, transform, bounds, dimensions, resolution, and overlap; confirm alignment after any reprojection."
+      },
+      {
+        "id": "validity",
+        "question": "How should nodata, masks, bands, pixel inclusion, and boundary cells be interpreted?",
+        "why_it_matters": "Incorrect validity or inclusion rules change extracted values and output masks, especially around boundaries and in multiband or masked rasters.",
+        "verification": "Inspect nodata and mask metadata, test edge cases and known pixels, and reconcile counts/values against an independent small calculation."
+      },
+      {
+        "id": "output",
+        "question": "What output representation and metadata must be preserved or changed?",
+        "why_it_matters": "An array can be numerically plausible yet unusable if its transform, CRS, nodata, dtype, dimensions, or feature identifiers are wrong.",
+        "verification": "Reopen output and validate shape, profile, CRS, transform, nodata/mask, feature IDs, and representative values."
+      }
+    ]
+  },
+  "rules": {
+    "choose-extraction-by-output": {
+      "id": "choose-extraction-by-output",
+      "decision_id": "method",
+      "trigger": "When the task says extract but has not clarified whether it needs point values, polygon/line zone values or statistics, or a clipped raster.",
+      "action": "Match method to output: rasterio.sample for point-coordinate pixel values; rasterio.mask.mask for a raster array clipped/masked by vector geometries; rasterization or a zonal-statistics implementation to associate cells with feature zones. State pixel inclusion and whether raw cells or summaries are needed; do not conflate them.",
+      "limits": "Point sampling returns values from containing raster pixels, not interpolation or a polygon statistic. Geometry masking does not calculate zonal summaries. Specify bands and handle outside-extent coordinates explicitly.",
+      "evidence": [
+        {
+          "source_id": "src_90a9d9bbd73adebb",
+          "text_sha256": "003a2a2a111a6573190a98e443ea2e6ebd8ab6838f0a3d45a6ed40273be1e8b5",
+          "quote": "Pairs of x, y coordinates in the dataset\u2019s reference system.",
+          "url": "https://rasterio.readthedocs.io/en/latest/api/rasterio.sample.html",
+          "title": "rasterio 1.5.1 documentation"
+        },
+        {
+          "source_id": "src_9409b855f2128b8b",
+          "text_sha256": "7990657621e2203eb838523ea78b4c3a5cedb111ed02678cf738ff1f59f193bd",
+          "quote": "out_image\n,\nout_transform\n=\nrasterio\n.\nmask\n.\nmask\n(\nsrc\n,\nshapes\n,\ncrop\n=\nTrue\n)",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masking-by-shapefile.html",
+          "title": "Masking a raster using a shapefile"
+        }
+      ],
+      "verification": "Confirm output dimensions/schema and test a tiny raster with known values and a geometry or coordinate whose selected cells can be enumerated."
+    },
+    "check-crs-and-grid": {
+      "id": "check-crs-and-grid",
+      "decision_id": "spatial",
+      "trigger": "Before sampling points, applying vector masks, rasterizing geometries, or reprojecting raster values.",
+      "action": "Read raster CRS/transform/shape/bounds and vector CRS/bounds. Transform vector coordinates to the raster CRS when the vector CRS is known; do not merely relabel coordinates. Check spatial overlap. Preserve the existing raster grid if only vector overlay is required; if raster reprojection is required, explicitly establish destination CRS, grid, resampling and nodata handling.",
+      "limits": "Do not guess missing CRS. Reprojection/resampling alters raster grid and may alter values. Complex projection boundaries, dateline-crossing geometries, and non-affine georeferencing need additional care.",
+      "evidence": [
+        {
+          "source_id": "src_b84744a298087b9c",
+          "text_sha256": "d9f556acf671a036d4f2b54fe4203cdbef18f19b7b3231b5816827f7d7a0324d",
+          "quote": "assign CRS without re-projection",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/reference/api/geopandas.GeoDataFrame.to_crs.html",
+          "title": "GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        },
+        {
+          "source_id": "src_fe2d8963eada7273",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "different coordinate reference system and transform.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "After coordinate transformation, verify bounds overlap the raster and that known reference coordinates map to plausible pixels. After any warp, reopen and inspect destination CRS, affine transform, resolution/dimensions and expected resampling behavior."
+    },
+    "interpret-nodata-masks": {
+      "id": "interpret-nodata-masks",
+      "decision_id": "validity",
+      "trigger": "When sampling or masking values, applying statistics, or writing a masked raster.",
+      "action": "Inspect nodata metadata and raster masks; keep outside geometry/extent separate from source nodata and valid values. Treat NumPy masked-array True as invalid and GDAL valid-data mask nonzero as valid. Never assume zero is nodata without evidence, and choose output fill/mask representation that does not collide with valid data.",
+      "limits": "Mask values may be per-band and file formats/drivers differ in nodata and mask persistence. Outside extent behavior for sampling differs from valid in-bounds nodata. Resolve each deliberately.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "True\nvalues in a masked array\u2019s mask indicate\nthat the corresponding data elements are invalid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "non-zero elements (typically 255) indicate that the\ncorresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Use a small raster containing valid zero and a separate nodata cell; verify masked-array and GDAL mask polarity, valid counts, and mask/nodata behavior after reopening written output."
+    },
+    "preserve-output-grid-metadata": {
+      "id": "preserve-output-grid-metadata",
+      "decision_id": "output",
+      "trigger": "When creating a clipped/masked raster, sampling table, or rasterized selection.",
+      "action": "For cropped arrays, update dimensions and transform from the masking result while preserving correct CRS, band count/order, dtype, nodata or mask semantics. For a non-cropped mask, retain source grid metadata. Reopen output and verify metadata and representative values. Keep stable feature identifiers in tabular results.",
+      "limits": "Do not assume copying the source profile alone updates crop dimensions/transform or serializes a NumPy masked-array mask. Choose explicit nodata or dataset mask writing based on output driver and dtype.",
+      "evidence": [
+        {
+          "source_id": "src_9409b855f2128b8b",
+          "text_sha256": "7990657621e2203eb838523ea78b4c3a5cedb111ed02678cf738ff1f59f193bd",
+          "quote": "crop=True\nin this example, the extent of the raster is also set to be the extent of the features in the shapefile.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masking-by-shapefile.html",
+          "title": "Masking a raster using a shapefile"
+        },
+        {
+          "source_id": "src_9409b855f2128b8b",
+          "text_sha256": "7990657621e2203eb838523ea78b4c3a5cedb111ed02678cf738ff1f59f193bd",
+          "quote": "updated spatial transform and raster height and width",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masking-by-shapefile.html",
+          "title": "Masking a raster using a shapefile"
+        }
+      ],
+      "verification": "Reopen output and compare CRS, transform, bounds, dimensions, bands, dtype, nodata/mask flags and known retained cell values to expected source/crop information."
+    },
+    "choose-pixel-inclusion": {
+      "id": "choose-pixel-inclusion",
+      "decision_id": "validity",
+      "trigger": "When a polygon or line is rasterized or used to select pixels near geometry boundaries.",
+      "action": "Choose center-based inclusion or all-touched based on the requested spatial semantics, state the choice, and keep it identical in extraction and verification. For overlapping per-feature labels, define order/priority because later rasterized shapes overwrite earlier values.",
+      "limits": "The two policies can select different cells, with large relative differences for narrow/small features; no one rule is universally correct.",
+      "evidence": [
+        {
+          "source_id": "src_d75d3dc79549246d",
+          "text_sha256": "17b17b1f88e31e251b396f20deec89ed7ed3d2b1b7f9ffafdecb509f7e31f7f0",
+          "quote": "By default, only pixels whose center is within the polygon or that\nare selected by Bresenham's line algorithm will be burned in.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/features.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_d75d3dc79549246d",
+          "text_sha256": "17b17b1f88e31e251b396f20deec89ed7ed3d2b1b7f9ffafdecb509f7e31f7f0",
+          "quote": "You can specify ``all_touched=True`` to burn in all pixels touched by the geometry.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/features.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Use a tiny grid and boundary-crossing geometry to enumerate selected cells independently under the stated rule; include a small feature where center and all-touched yield different results."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

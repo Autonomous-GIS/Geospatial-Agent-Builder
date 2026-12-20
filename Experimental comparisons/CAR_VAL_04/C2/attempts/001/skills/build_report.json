@@ -1,0 +1,326 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_c97rpg22/skills/python-gis-terrain-validation_r001/SKILL.md",
+    "skill_sha256": "98241327fa965f48876f4bcc07a0fca4e16bb8d138c1081f45117819c5c7cb09",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "769aecd496c559b608c4218f249d317a6179085cf86051ac594303b68de07cc6",
+      "cases_terrain_validation.json": "3a8a6978d58303c04230690930a970183b355d07578f4e06e41d223e714e2a61",
+      "terrain_validation.py": "33beebdcb0e3830202847d84b4fbfb106f1ef5b7d703c223421de4fc8c5450ae",
+      "tests_terrain_validation.py": "97bf07b92c772e448261540be8baaaab066591f2208dab4c1583cc9e135f4c75"
+    },
+    "goal_sha256": "27c298d12bbf4f80266211c8989a1dc92445145a538e47f2a132ad73eef0235d",
+    "rule_sha256": "54a16416453e6147ed324fb4f31245b340598b178734154c280fa31112913e28",
+    "limitations": [
+      "Validation guidance is general and does not certify compliance with any named mapping specification; consult the current governing standard and local product requirements.",
+      "The included Python helper summarizes residuals only; it does not align rasters, select suitable independent checkpoints, assess spatial dependence, propagate reference uncertainty, or determine compliance.",
+      "Executable checks are self-authored test cases for the residual-summary helper, not independent scientific validation of the full GIS workflow.",
+      "No independently supplied test suite was configured, and no external review or unseen-task evaluation was performed.",
+      "GDAL/Rasterio defaults and APIs are version-dependent; verify installed versions and actual derivative behavior, especially geographic CRS and high latitudes."
+    ],
+    "export_hashes": {
+      "SKILL.md": "98241327fa965f48876f4bcc07a0fca4e16bb8d138c1081f45117819c5c7cb09",
+      "cases_terrain_validation.json": "3a8a6978d58303c04230690930a970183b355d07578f4e06e41d223e714e2a61",
+      "terrain_validation.py": "33beebdcb0e3830202847d84b4fbfb106f1ef5b7d703c223421de4fc8c5450ae",
+      "tests_terrain_validation.py": "97bf07b92c772e448261540be8baaaab066591f2208dab4c1583cc9e135f4c75"
+    }
+  },
+  "goal": {
+    "title": "Python-based GIS terrain map validation",
+    "purpose": "Equip a GIS agent to validate terrain rasters and terrain-derived map products with defensible checks, distinguish data defects from expected terrain behavior, and report limits without overstating accuracy.",
+    "intended_tasks": [
+      "Inspect raster metadata, CRS, grid geometry, units, nodata and spatial coverage",
+      "Validate elevation/DEM surfaces using available reference elevations or independent data",
+      "Run spatial and terrain-specific diagnostics for artifacts, voids, spikes, seams, hydrologic plausibility, slope/aspect, and derived terrain products",
+      "Implement reproducible checks with Python geospatial tools and communicate evidence, uncertainty, and corrective next steps"
+    ],
+    "context": "Assume inputs are georeferenced raster terrain data, sometimes with vector reference features or a second raster. Future input schema, terrain type, vertical datum, accuracy class, and software versions are not specified. Scope includes both descriptive QA when no independent truth exists and accuracy assessment when appropriate reference data are supplied.",
+    "limits": [
+      "Validation is not equivalent to terrain correction, cartographic styling, or certification against a particular mapping specification; identify the governing specification when one exists.",
+      "Do not invent universal accuracy thresholds, acceptable slope limits, or hydrologic requirements; use documented product requirements or label diagnostics as exploratory.",
+      "Without an independent, suitable reference, report internal consistency and artifacts\u2014not absolute positional/elevation accuracy.",
+      "Do not assume all elevation rasters are bare-earth DEMs; distinguish DSM, DTM, bathymetry, and mixed surfaces where known.",
+      "Python library behavior is version-dependent; provide adaptable implementation patterns and verify installed API signatures rather than promising untested end-to-end pipelines."
+    ],
+    "decisions": [
+      {
+        "id": "input_contract",
+        "question": "Are the raster grid, coordinate reference system, units, nodata, vertical reference, coverage, and terrain-surface semantics adequate and compatible for the intended checks?",
+        "why_it_matters": "Misinterpreted grids, units, datum, or masks can make valid terrain look defective and can invalidate comparisons or derivatives.",
+        "verification": "Inspect raster metadata and representative valid/masked cells; check CRS axis/unit semantics, affine transform, dimensions, bounds, resolution, band type, nodata/mask, and source documentation. Explicitly record unresolved semantics."
+      },
+      {
+        "id": "reference_design",
+        "question": "Can supplied reference data support an independent, spatially appropriate accuracy assessment, and what comparison design is defensible?",
+        "why_it_matters": "Residuals are meaningful only with compatible datums/surfaces, independent sampling, valid co-registration, and suitable reference uncertainty; spatial dependence can overstate effective sample size.",
+        "verification": "Document reference provenance, surface type, accuracy, vertical/horizontal reference, sampling and exclusion rules; inspect residual maps and distributions, bias, robust spread/RMSE where justified, and spatial clustering. Separate internal checks from external accuracy claims."
+      },
+      {
+        "id": "artifact_diagnostics",
+        "question": "Which terrain-specific diagnostics are appropriate, interpretable, and actionable for these data and use case?",
+        "why_it_matters": "Voids, spikes, seams, striping, interpolation artifacts, and edge effects require different checks; terrain derivatives can amplify benign noise or create false alarms.",
+        "verification": "Use masks and scale-aware local or neighborhood diagnostics plus visual/map inspection; compare multiple scales or derivatives where appropriate, and verify flagged cells against source/reference/context before declaring defects."
+      },
+      {
+        "id": "derived_product_validity",
+        "question": "Are slope, aspect, hillshade, contours, or hydrologic products correctly derived from the source terrain and fit for their stated use?",
+        "why_it_matters": "Incorrect units, grid spacing, edge handling, resampling, or algorithm choices propagate errors into terrain products and can mimic source-data issues.",
+        "verification": "Recompute a small controlled sample or independent implementation using documented units, CRS/grid spacing, masks, and parameters; test known synthetic surfaces and inspect outputs, seams, extrema, and edge behavior."
+      },
+      {
+        "id": "decision_and_reporting",
+        "question": "What conclusions and remediation can be supported by the available evidence, and how should uncertainty and incomplete evidence be communicated?",
+        "why_it_matters": "A reliable validator must separate failures, warnings, and unassessed properties rather than assert a universal pass/fail from arbitrary thresholds.",
+        "verification": "Tie every finding to a stated requirement or reproducible diagnostic, quantify affected extent/count and severity when possible, preserve a machine-readable audit trail, and distinguish observed facts, assumptions, and untested claims."
+      }
+    ]
+  },
+  "rules": {
+    "gate_on_data_semantics": {
+      "id": "gate_on_data_semantics",
+      "decision_id": "input_contract",
+      "trigger": "Before comparing rasters, interpreting nodata, or computing derivatives, whenever one or more grid/CRS/unit/surface/mask properties are undocumented, suspicious, or potentially incompatible.",
+      "action": "Inspect CRS and axis units, affine/grid dimensions and bounds, pixel spacing, elevation band units/scale/offset, nodata and dataset masks, valid coverage, and source meaning (bare-earth, surface, bathymetric, etc.). Preserve the original grid and mask; align inputs explicitly only after selecting an analysis grid/resampling method. If units or vertical reference remain unknown, restrict conclusions to descriptive checks unaffected by them and state that limits accuracy and derivative results.",
+      "limits": "Do not infer vertical datum or surface semantics from numeric ranges alone. Do not treat all zero-valued cells as void or all declared nodata values as invalid without checking the dataset mask and context. Rasterio mask polarity differs between GDAL-style masks and NumPy masked arrays. Record library versions and metadata assumptions.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid. Other elements are invalid, or nodata elements.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        },
+        {
+          "source_id": "src_8a6e613cfc61d4cd",
+          "text_sha256": "8bc8911c69b11af4a00db63654495894b5151ad0ba896ab91fd23b9b500ab777",
+          "quote": "In general, it assumes that x, y and z units are identical.",
+          "url": "https://gdal.org/en/stable/programs/gdaldem.html",
+          "title": "https://gdal.org/en/stable/programs/gdaldem.html"
+        }
+      ],
+      "verification": "Use rasterio.open to compare CRS, transform, width/height, bounds, resolution, band units/scales/offsets, nodata/nodatavals, masks and tags; check sample zero/nodata cells against mask and metadata. Validate horizontal and vertical references using metadata/source records, not guesses. Make the mask explicit (e.g. masked=True / read_masks()!=0) before any numeric summary."
+    },
+    "reference_accuracy_only_if_independent": {
+      "id": "reference_accuracy_only_if_independent",
+      "decision_id": "reference_design",
+      "trigger": "When a user asks for absolute accuracy or a compliance/pass statement and candidate reference elevations, checkpoints, or another DEM are available.",
+      "action": "First document independence, horizontal co-registration, vertical datum/units, reference uncertainty, surface compatibility, sampling domain/terrain or land-cover strata, and exclusions. Sample the candidate at valid reference locations using a documented interpolation/cell strategy; compute signed residuals and map them. Report n, mean bias, median, RMSEz, MAE, spread and absolute-error quantiles appropriate to the governing method, with strata and caveats. Keep holdout checkpoints independent of calibration. If these conditions fail or no suitable reference exists, report descriptive diagnostics only; do not convert internal agreement into absolute accuracy.",
+      "limits": "An RMSE or percentile alone does not prove compliance; apply the named current specification, its checkpoint requirements, sampling design, accuracy class, and any reference-error treatment. Avoid claiming statistical independence for clustered/spatially dependent samples. A second DEM may differ by surface definition, acquisition date, resolution, or processing rather than error. State the sign convention for residuals.",
+      "evidence": [
+        {
+          "source_id": "src_9a98e996a1673174",
+          "text_sha256": "164a940f7422e2a2da539077c87ead83b8fc7c92a4371471e3f9c9f4d5461023",
+          "quote": "This type of reporting should only be based on a set of independent checkpoints.",
+          "url": "https://courses.ems.psu.edu/geog892/book/export/html/709",
+          "title": "Vertical Accuracy Standards for Geospatial Data"
+        },
+        {
+          "source_id": "src_38769947c70dad7d",
+          "text_sha256": "0e5d754f539e1fd152c2cba5c678fb0abd4584d88d841a422516b50658ca29b8",
+          "quote": "The U.S. Geological Survey evaluates absolute vertical accuracy of the lidar and lidar-derived bare earth digital elevation model (DEM) data at the project level.",
+          "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/NV_Southern_D23/NV_Southern_3_D23/reports/USGS_NV_Southern_3_D23_Summary_Report.pdf",
+          "title": "USGS_NV_Southern_3_D23_Summary_Report_12_10_2024_140417"
+        }
+      ],
+      "verification": "Retain one residual record per checkpoint with coordinates, source ID, stratum, sampled candidate value, reference value, mask/exclusion reason, and residual sign. Recompute metrics from the residual table; check n, missingness, bias and RMSE against a small manually calculated example and map residuals for clustering or systematic spatial/land-cover trends. Compare results only to the exact cited current standard."
+    },
+    "diagnose_artifacts_without_false_alarms": {
+      "id": "diagnose_artifacts_without_false_alarms",
+      "decision_id": "artifact_diagnostics",
+      "trigger": "When no independent truth is available or when suspicious voids, steps, seams, spikes, striping, edge effects, or unexpected terrain behavior are reported.",
+      "action": "Run diagnostics only after masking invalid cells: coverage/void counts and connected components; robust local residuals against a neighborhood or reference surface; seam profiles across tile boundaries; histograms and map/derivative views at several scales. Treat any statistical flag as a candidate, not a defect. Check the source, mask, terrain context, acquisition boundaries, and independent imagery/reference before classifying. Preserve spatial patterns and affected extent in findings.",
+      "limits": "No universal elevation range, slope maximum, neighborhood size, or outlier cutoff is valid across all terrain/products. Natural cliffs, cliffs/coast, cliffs created by edits, mine pits, water, canopy, building surfaces, and raster edges can resemble defects. Local filters and derivatives can suppress genuine features or amplify benign noise. A dataset without reference can only establish internal inconsistency/possible artifacts, not absolute accuracy.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "Metadata in the dataset declares that values of 0 will be interpreted as invalid data or nodata pixels.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        },
+        {
+          "source_id": "src_38769947c70dad7d",
+          "text_sha256": "0e5d754f539e1fd152c2cba5c678fb0abd4584d88d841a422516b50658ca29b8",
+          "quote": "Visual review is performed on .tif bare earth rasters at a 1:5,000 or larger viewing scale to validate point cloud geometry, raster processing methodology, point classification, and breaklines.",
+          "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/NV_Southern_D23/NV_Southern_3_D23/reports/USGS_NV_Southern_3_D23_Summary_Report.pdf",
+          "title": "USGS_NV_Southern_3_D23_Summary_Report_12_10_2024_140417"
+        }
+      ],
+      "verification": "For each flagged area, produce georeferenced map/overlay and tabulate valid-data count, flagged-cell count/area, connected patch sizes, distribution, and thresholds/parameters. Inspect candidate cells against source imagery or source elevations; compare multiple neighborhood scales and edge/tile status. Confirm the mask has not removed legitimate zero elevations and review representative false-positive/negative cases."
+    },
+    "derive_terrain_products_with_correct_scale": {
+      "id": "derive_terrain_products_with_correct_scale",
+      "decision_id": "derived_product_validity",
+      "trigger": "When validating or generating slope, aspect, hillshade, TRI/TPI, contours, or hydrologic products from elevation data.",
+      "action": "Confirm source surface, horizontal CRS/grid spacing, vertical units and scale/offset first. For slope/aspect/hillshade, use a metric projected grid where appropriate or correctly account for horizontal and vertical unit ratios; inspect the installed GDAL version and specify scale behavior explicitly rather than relying on version-dependent defaults. Document algorithm (e.g., Horn vs Zevenbergen\u2013Thorne), resampling, edge/nodata treatment, output units (slope degrees vs percent; aspect azimuth convention), and parameters. Check products on simple synthetic planes/known slopes and against a second implementation or known outputs. For hydrology, assess sinks/flats and flow behavior against product intent; don't assume every depression is erroneous.",
+      "limits": "GDAL's automatic scale determination for gdaldem slope/hillshade is version-specific (documented starting GDAL 3.11) and geographic-CRS accuracy may be poor at high latitudes; follow its documentation for version and CRS. Resampling may alter terrain, derivatives amplify noise, and a visually plausible hillshade does not establish source accuracy. Hydrologic conditioning is task-dependent; do not fill every sink blindly.",
+      "evidence": [
+        {
+          "source_id": "src_8a6e613cfc61d4cd",
+          "text_sha256": "8bc8911c69b11af4a00db63654495894b5151ad0ba896ab91fd23b9b500ab777",
+          "quote": "In general, it assumes that x, y and z units are identical.",
+          "url": "https://gdal.org/en/stable/programs/gdaldem.html",
+          "title": "https://gdal.org/en/stable/programs/gdaldem.html"
+        },
+        {
+          "source_id": "src_8a6e613cfc61d4cd",
+          "text_sha256": "8bc8911c69b11af4a00db63654495894b5151ad0ba896ab91fd23b9b500ab777",
+          "quote": "Note that for geographic CRS, the result for source datasets at high latitudes may be incorrect, and prior reprojection to a polar projection might be needed.",
+          "url": "https://gdal.org/en/stable/programs/gdaldem.html",
+          "title": "https://gdal.org/en/stable/programs/gdaldem.html"
+        }
+      ],
+      "verification": "Check units and grid spacing numerically, inspect GDAL/rasterio versions and actual options, and calculate a synthetic plane (e.g., rise/run yields arctan(rise/run)); verify slope units and aspect convention. Compare an interior window to a trusted independent computation, check nodata and border behavior separately, and validate contours against known elevations or flow direction against known drainage when relevant."
+    },
+    "report_evidence_not_universal_pass_fail": {
+      "id": "report_evidence_not_universal_pass_fail",
+      "decision_id": "decision_and_reporting",
+      "trigger": "At the conclusion of a terrain validation, when evidence is mixed, incomplete, descriptive only, or compared against a named product requirement.",
+      "action": "Return findings as pass/fail only for explicit, traceable requirements; otherwise use warning, observed, or not assessed. Separate metadata/mask/grid integrity, internal artifact diagnostics, independent accuracy, derivative correctness, and intended-use fitness. Quantify counts, footprint, locations, severity, parameters, sample size, residual sign, assumptions, exclusions, and software versions. State the requirement and its applicable scope; identify unresolved uncertainty and recommend a next measurement/check rather than force a binary verdict.",
+      "limits": "Do not claim absolute accuracy without an adequate independent reference or claim conformance to a mapping standard from an RMSE alone. Example USGS QL/class criteria are specific to the cited edition/quality level/terrain type, not general defaults. Secondary teaching pages may summarize an older standard; use current governing specification for compliance.",
+      "evidence": [
+        {
+          "source_id": "src_38769947c70dad7d",
+          "text_sha256": "0e5d754f539e1fd152c2cba5c678fb0abd4584d88d841a422516b50658ca29b8",
+          "quote": "Data are produced to meet 9.8 cm absolute vertical accuracy at the 95-percent confidence level in non-vegetated, open terrain.",
+          "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/NV_Southern_D23/NV_Southern_3_D23/reports/USGS_NV_Southern_3_D23_Summary_Report.pdf",
+          "title": "USGS_NV_Southern_3_D23_Summary_Report_12_10_2024_140417"
+        },
+        {
+          "source_id": "src_9a98e996a1673174",
+          "text_sha256": "164a940f7422e2a2da539077c87ead83b8fc7c92a4371471e3f9c9f4d5461023",
+          "quote": "This type of reporting should only be based on a set of independent checkpoints.",
+          "url": "https://courses.ems.psu.edu/geog892/book/export/html/709",
+          "title": "Vertical Accuracy Standards for Geospatial Data"
+        }
+      ],
+      "verification": "Review every claim against a stored finding/requirement/metric and ensure the report distinguishes observed data from assumptions. Confirm all claimed counts and residual statistics reproduce from retained inputs; confirm the cited standard revision, target class, domain and reference protocol are stated. If no requirement exists, avoid invented pass/fail labels."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "signed_bias_not_hidden",
+          "reference": "Manual calculation: mean=(\u22123+4)/2, RMSE=sqrt((9+16)/2), sample SD uses ddof=1; NumPy linear 95th percentile of [3,4] is 3.95.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 2,
+            "bias": 0.5,
+            "median": 0.5,
+            "rmse": 3.5355339059,
+            "mae": 3.5,
+            "sd": 4.9497474683,
+            "p95_abs": 3.95
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 2,
+            "bias": 0.5,
+            "median": 0.5,
+            "rmse": 3.5355339059327378,
+            "mae": 3.5,
+            "sd": 4.949747468305833,
+            "p95_abs": 3.95
+          }
+        },
+        {
+          "id": "exclude-invalid-and-explicit-mask",
+          "reference": "None converts to NaN and is excluded; explicit valid mask excludes 9; single value gives metrics 1, sample SD unavailable.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 1,
+            "bias": 1.0,
+            "median": 1.0,
+            "rmse": 1.0,
+            "mae": 1.0,
+            "sd": null,
+            "p95_abs": 1.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 1,
+            "bias": 1.0,
+            "median": 1.0,
+            "rmse": 1.0,
+            "mae": 1.0,
+            "sd": null,
+            "p95_abs": 1.0
+          }
+        },
+        {
+          "id": "empty-no-valid-residuals",
+          "reference": "Defined empty-input behavior; no metrics are meaningful without observations.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 0,
+            "bias": null,
+            "median": null,
+            "rmse": null,
+            "mae": null,
+            "sd": null,
+            "p95_abs": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 0,
+            "bias": null,
+            "median": null,
+            "rmse": null,
+            "mae": null,
+            "sd": null,
+            "p95_abs": null
+          }
+        },
+        {
+          "id": "constant-offset-remains-bias",
+          "reference": "Direct computation on a constant residual vector: bias and RMSE remain 2, sample standard deviation is 0.",
+          "origin": "builder_authored",
+          "expected": {
+            "n": 3,
+            "bias": 2.0,
+            "median": 2.0,
+            "rmse": 2.0,
+            "mae": 2.0,
+            "sd": 0.0,
+            "p95_abs": 2.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "n": 3,
+            "bias": 2.0,
+            "median": 2.0,
+            "rmse": 2.0,
+            "mae": 2.0,
+            "sd": 0.0,
+            "p95_abs": 2.0
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/terrain_validation.py": "33beebdcb0e3830202847d84b4fbfb106f1ef5b7d703c223421de4fc8c5450ae"
+      },
+      "suite_sha256": "c6c2665d79b1e23e7f1f10604e6918d66b7079c8dd41472de975de7681868646",
+      "draft_sha256": "769aecd496c559b608c4218f249d317a6179085cf86051ac594303b68de07cc6",
+      "asset_hashes": {
+        "SKILL.md": "769aecd496c559b608c4218f249d317a6179085cf86051ac594303b68de07cc6",
+        "cases_terrain_validation.json": "3a8a6978d58303c04230690930a970183b355d07578f4e06e41d223e714e2a61",
+        "terrain_validation.py": "33beebdcb0e3830202847d84b4fbfb106f1ef5b7d703c223421de4fc8c5450ae",
+        "tests_terrain_validation.py": "97bf07b92c772e448261540be8baaaab066591f2208dab4c1583cc9e135f4c75"
+      },
+      "goal_sha256": "27c298d12bbf4f80266211c8989a1dc92445145a538e47f2a132ad73eef0235d",
+      "rule_sha256": "54a16416453e6147ed324fb4f31245b340598b178734154c280fa31112913e28"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

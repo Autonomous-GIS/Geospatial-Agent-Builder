@@ -1,0 +1,12 @@
+# King County hospital proximity: decision note
+
+## Finding
+**A countywide count is not an adequate representation of geographic proximity.** The source records 29 unique recorded OPEN hospitals assigned to King County. That is a county inventory count, not an access statistic. For 495 King County census tracts, straight-line distance from each tract centroid to the nearest recorded OPEN Washington hospital has median **3.2 km**, 90th percentile **8.0 km**, and maximum **35.0 km**. The farthest tract is Census Tract 328 (53033032800); its nearest recorded WA facility is in King County.
+
+## Geographic exceptions
+Using explicit screening cutoffs, **23/495 (4.6%)** tract centroids are at least 10 km from a recorded OPEN WA hospital; **4/495 (0.8%)** are at least 20 km away. Those tracts contain an estimated 116,838 (5.1%) and 16,538 (0.7%) residents, respectively. The four >=20-km tracts are 315.02, 325, 327.06 and 328 (20.6–35.0 km). These are tract-level population overlays, not counts of people individually measured at home. The nearest recorded provider is outside King County for 9 tracts (1.8%), confirming that county borders must not limit the proximity search. Restricting destinations to King County alone adds a median 0.0 km to tract distances (maximum 3.4 km).
+
+## Strength and limits
+Evidence is **strong for rejecting the count as a measure of within-county geographic variation**, because one count cannot distinguish the observed tract distance distribution and long-distance tails. It is **not evidence that residents lack care or that service is insufficient**. Distances are geometric, from tract centroids (point-on-surface sensitivity changes the >=10-km count from 23 to 22 (one tract differs) and the >=20-km count from 4 to 3 (one differs)), not road travel, actual residence locations, capacity, eligibility, quality, or travel barriers. Hospital inventory status/date and dataset completeness are unspecified; only records marked OPEN in the supplied data are included. Cross-county candidates are included within Washington; out-of-state sources are not evaluated. ACS tract population estimates provide weighting context but do not convert tract centroids into individual access measures. Cutoffs of 10 and 20 km are descriptive screens, not clinical standards.
+
+**Decision:** Keep the count only as a county inventory descriptor; pair it with tract-level proximity distribution and tail measures for spatial assessment.

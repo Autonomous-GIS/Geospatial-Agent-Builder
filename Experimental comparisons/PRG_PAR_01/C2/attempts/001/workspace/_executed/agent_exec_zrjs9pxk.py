@@ -1,0 +1,19 @@
+import os,pathlib,json,datetime
+w=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+p=w/'nearest_hospital.py'
+for i,line in enumerate(p.read_text().splitlines(),1):
+ if 'tie' in line.lower() or 'sort eligible' in line: print(i,line)
+state={
+ "objective":"Assign each King County, Washington census tract to the nearest recorded OPEN hospital and classify near/far at two distance thresholds.",
+ "definitions":{"tract_population":"Input tracts_wa.gpkg features filtered by STATEFP=53 and COUNTYFP=033 (King County FIPS 53033).","distance_anchor":"Census internal point coordinates INTPTLAT/INTPTLON, not polygon boundary or centroid.","distance_metric":"WGS84 ellipsoidal point-to-point geodesic distance; miles; unconstrained straight-line separation, not network/travel access.","hospital_population":"All input hospitals.csv records with status OPEN, across the supplied inventory states; no geographic/state restriction.","classifications":"NEAR if geodesic distance <= threshold, otherwise FAR; thresholds used in output are 10 and 25 miles.","tie_policy":"All minima within 1 micrometre considered tied; deterministic first sorted string hospital_id chosen, with source row order as secondary sort. Tie count exported."},
+ "selected_method":"Vectorized pyproj.Geod(ellps=WGS84).inv for each tract internal point against all OPEN hospital coordinates; exact minimum per tract. Reusable function exposes configurable two thresholds and path/DataFrame inputs.",
+ "required_inputs":[{"path":"input/tracts_wa.gpkg","observed":"GPKG layer tracts; 1,784 Washington census tract multipolygons; EPSG:4326; 495 King County tracts; internal-point coordinates present."},{"path":"input/hospitals.csv","observed":"1,703 hospital records, 1,604 status OPEN and 99 CLOSED; OPEN coordinates non-null and within valid lon/lat ranges; 5 states represented."}],
+ "evidence_artifacts":["Workspace/nearest_hospital.py","Workspace/king_nearest_hospital.csv","Workspace/test_nearest.py"],
+ "completed_operations":["Inspected source schemas, CRS, counts, statuses, and coordinate ranges.","Implemented function with filtering, input validation, geodesic distance, tie handling, and NEAR/FAR fields.","Generated 495-row CSV.","Ran 4 unittest cases successfully, including OPEN filtering, stable tie resolution, threshold classification/inclusive boundary, and invalid inputs.","Validated all output tract GEOIDs exactly match King County source IDs; all matched hospital IDs are OPEN; independently brute-force checked geodesic minima for first, middle, and last output rows to <5e-9 miles."],
+ "output_summary":{"tract_count":495,"classification_10_mi":{"NEAR":490,"FAR":5},"classification_25_mi":{"NEAR":495,"FAR":0},"distance_miles_min":0.08908801,"distance_miles_median":1.99631331,"distance_miles_max":23.3520413,"unique_nearest_hospitals":31},
+ "assumptions_and_limits":["User did not specify the two thresholds; selected 10 and 25 miles as explicit defaults, configurable by function caller.","The source inventory is the hospital universe; unrecorded or absent hospitals are not represented.","Geodesic proximity ignores road networks, access restrictions, travel time, service capacity, and barriers.","The supplied hospital data has no stated observation date in the examined schema; results reflect the file contents, not a guaranteed current inventory."],
+ "validation_gates":{"crs_units":"Point coordinates are lon/lat degrees, explicitly processed geodesically (not planar degree distance).","cardinality":"495 unique King County GEOIDs retained; all have a nearest OPEN hospital.","distance_reference":"Three independent all-hospital Geod.inv brute-force checks passed within 5e-9 miles.","tests":"4/4 passed."},
+ "next_action":"Deliver the three requested artifacts and disclose threshold/default/model assumptions."
+}
+(w/'skill_task_state.json').write_text(json.dumps(state,indent=2)+'\n')
+print('state saved',w/'skill_task_state.json')

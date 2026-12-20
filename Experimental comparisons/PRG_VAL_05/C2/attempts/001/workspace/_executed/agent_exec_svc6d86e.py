@@ -1,0 +1,5 @@
+import os,json
+from pathlib import Path
+out=Path(os.environ['AGENT_WORKSPACE'])
+p=out/'decision_note.md'; s=p.read_text(); s=s.replace('Inputs are EPSG:4326 and geometries are valid. Measurements use WGS84 ellipsoidal geodesics, not planar degree lengths.','Inputs are EPSG:4326 and geometries are valid; county polygons have no positive-area overlap. Measurements use WGS84 ellipsoidal geodesics, not planar degree lengths. The supplied files carry no reference-date metadata, so this is the supplied spatial snapshot, not a dated vintage.'); p.write_text(s)
+p=out/'skill_task_state.json'; st=json.loads(p.read_text()); st['verified_evidence'].update({'WA_county_geometries_valid':True,'positive_area_county_overlaps':0,'source_reference_date':'Not present in supplied input metadata'}); st['validation_gates'].append('Reporting county polygons non-overlapping in area: passed; 0 positive-area overlaps among 39 polygons'); st['unresolved_assumptions'].append('Input data vintage/date is not identified in file metadata.'); p.write_text(json.dumps(st,indent=2)); print('words',len(s.split()))

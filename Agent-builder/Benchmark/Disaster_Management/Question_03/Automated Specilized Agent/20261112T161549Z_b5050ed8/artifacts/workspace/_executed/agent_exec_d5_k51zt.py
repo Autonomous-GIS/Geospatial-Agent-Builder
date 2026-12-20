@@ -1,0 +1,19 @@
+import os,geopandas as gpd,pandas as pd
+W=os.environ['AGENT_WORKSPACE'];D=os.environ['AGENT_DATA_DIR']
+tr=gpd.read_file(os.path.join(D,'lancaster_2020_population_tracts.gpkg')).to_crs(26918);fo=gpd.read_file(os.path.join(D,'ida_2021_lancaster_footprint.gpkg')).to_crs(26918);u=fo.geometry.union_all();tr['pop2020']=pd.to_numeric(tr['P1_001N']);tr['overlap_sqkm']=tr.geometry.intersection(u).area/1e6;tr['estimate']=tr['pop2020']*tr.geometry.intersection(u).area/tr.area
+ix=tr[tr.overlap_sqkm>0].sort_values('estimate',ascending=False)
+lines=['# Retrospective internal situation report: Hurricane Ida flooding, Lancaster County, PA','', '**Purpose:** Internal, retrospective screening from supplied files only. Not an operational update.','','## Assessment','', 'The supplied 2021 Ida footprint has 29 polygons covering **0.798 km²** in central Lancaster County. It intersects **5** 2020 census tracts. Area-weighted allocation of tract population gives **~864 residents** within the mapped footprint, assuming uniform population across each tract. This is not a verified count of people flooded, present at the time, displaced, or harmed.','','The 2020–21 school point inventory has **0 of 114** points within the footprint. The nearest is Burrowes Sch at **~498 m straight-line**; that does not establish campus impact, access, or operating status.','','The supplied daily Conestoga gauge file reports 317 cfs on 31 Aug, **13,800 cfs on 2 Sep 2021** (series maximum), and 1,850 cfs on 3 Sep. The CSV has no station coordinates, stage, datum, or flood threshold, so discharge is context only and does not verify the flood polygons.','','## Tract screening (uniform-within-tract area allocation)','','| 2020 census tract | 2020 population | Footprint overlap (km²) | Estimated population* |','|---|---:|---:|---:|']
+for _,r in ix.iterrows():
+ lines.append(f"| {r['NAMELSAD']} | {int(r['pop2020']):,} | {r['overlap_sqkm']:.3f} | {r['estimate']:.0f} |")
+lines += [f"| **Total / union area** | — | **{ix['overlap_sqkm'].sum():.3f}** | **{ix['estimate'].sum():.0f}** |",'', '*Estimate = 2020 tract population × intersected footprint area ÷ tract area. Uniform distribution is a simplifying assumption; this is a screening estimate, not an impact count.','','## Data limitations and use','', '- Footprint source, derivation, resolution, timestamp, and observed-versus-modelled status are undocumented.','- No depth/duration, damage/loss, casualties, evacuation, road closure, shelter, or service-status records were provided.','- Tract population is from 2020; schools are 2020–21 point locations, not event-time status.','- Geometries were valid; footprint was fully inside tract coverage with no positive-area tract overlaps; computations used EPSG:26918.','- Only supplied files were used and not independently verified. This product is not an operational map, life-safety assessment, or complete impact record.','','**Artifacts:** `ida_2021_lancaster_incident_map.png` and `.pdf`; this report `.pdf`; `tract_exposure_screening.csv`; gauge-window chart `.png`.']
+open(os.path.join(W,'ida_2021_lancaster_situation_report.md'),'w').write('\n'.join(lines)+'\n')
+print('markdown saved')
+# verify artifacts and pdf render capability
+for f in ['ida_2021_lancaster_incident_map.png','ida_2021_lancaster_incident_map.pdf','ida_2021_lancaster_situation_report.pdf','ida_2021_lancaster_situation_report.md','tract_exposure_screening.csv','ida_2021_lancaster_gauge_window.png']:
+ p=os.path.join(W,f);print(f,os.path.getsize(p))
+try:
+ import fitz
+ doc=fitz.open(os.path.join(W,'ida_2021_lancaster_situation_report.pdf'));print('pdf pages',len(doc))
+ for i in range(len(doc)):
+  pix=doc[i].get_pixmap(matrix=fitz.Matrix(1.25,1.25),alpha=False);pix.save(os.path.join(W,f'sitrep_page_{i+1}.png'))
+except Exception as e:print('pdf render unavailable',repr(e))

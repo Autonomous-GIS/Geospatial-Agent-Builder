@@ -1,0 +1,2 @@
+import pandas as pd,os
+h=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); az=h[(h.state=='AZ')&(h.status=='OPEN')]; print(len(az),len(az[az.type=='GENERAL ACUTE CARE']),h.hospital_id.duplicated().sum()); print(az.latitude.isna().sum(),az.longitude.isna().sum(),az.latitude.between(31,37).sum(),az.longitude.between(-115,-108).sum()); print(az.loc[~(az.latitude.between(31,37)&az.longitude.between(-115,-108)),['hospital_id','latitude','longitude']].to_string(index=False))

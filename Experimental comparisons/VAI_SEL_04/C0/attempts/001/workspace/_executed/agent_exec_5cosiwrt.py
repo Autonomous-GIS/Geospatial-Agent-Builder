@@ -1,0 +1,2 @@
+print(y.groupby(['site_num','poc','sample_duration']).agg(n=('pm25_daily_mean','size'),days=('date_local','nunique')).to_string())
+print(y[y.site_num.isin([8,64,1301,1376])].sort_values(['site_num','date_local','poc','sample_duration']).head(30).to_string(index=False))

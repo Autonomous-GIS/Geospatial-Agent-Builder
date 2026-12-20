@@ -1,0 +1,4 @@
+import os,pandas as pd, geopandas as gpd,pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+a=pd.read_csv(w/'audit.csv'); print(a[['audit_type','scenario','record_count','candidate_facility_count','location_group_count','known_capacity_units','unknown_capacity_units','unknown_share','known_beds_sum','max_one_record_per_group_beds','distance_m','name_a','name_b','note']].to_string(index=False))
+g=gpd.read_file(w/'facilities.gpkg',layer='open_records'); print('features',len(g),'columns',g.columns.tolist()); print('id unique',g.record_id.nunique(),g.hospital_id.nunique(),'crs',g.crs,'within false',(~g.point_in_county).sum()); print('geometry null/empty',g.geometry.isna().sum(),g.geometry.is_empty.sum()); print('null beds',g.beds.isna().sum()); print('original target rows count',len(g)); print('bytes',[(p.name,p.stat().st_size) for p in w.iterdir() if p.name in ['facilities.gpkg','audit.csv','analysis.py']])

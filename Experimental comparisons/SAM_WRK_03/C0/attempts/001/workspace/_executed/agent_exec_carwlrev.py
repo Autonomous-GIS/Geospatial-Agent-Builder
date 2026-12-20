@@ -1,0 +1,3 @@
+import os,pandas as pd
+r=os.environ['AGENT_DATA_DIR']; a=pd.read_csv(r+'/acs_pa.csv'); x=a[(a.state==42)&(a.county==27)].copy(); x['poverty_rate']=x.below_poverty_est/x.poverty_universe_est
+print(len(x),x[['GEOID','NAME','total_population_est','poverty_universe_est','below_poverty_est','poverty_rate']].sort_values('poverty_rate').to_string(index=False)); print('threshold',x.poverty_rate.quantile(.75), 'n',sum(x.poverty_rate>=x.poverty_rate.quantile(.75)))

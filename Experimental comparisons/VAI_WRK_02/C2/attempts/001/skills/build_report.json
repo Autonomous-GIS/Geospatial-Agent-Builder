@@ -1,0 +1,298 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_se_y17l2/skills/python-raster-coverage_r001/SKILL.md",
+    "skill_sha256": "3833e05607b949c8c6848c6e1a90ecbd81d3cfee89dfe759b0a5e3029d31b731",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "3310c6a8d166f6638c161aab90225506f7aebca3c721d342463fab18b3cbefec",
+      "cases.json": "b3ffbead42a583d355b69e28be5c320db4ec935a1233f09ded075c811df5d3ce",
+      "coverage_math.py": "329b76b90748edfa4db01cd02bcf0a7b890700c2dfcf866f9f462f0928dfb9c5"
+    },
+    "goal_sha256": "0ac3e4c0ffbf71f0e1c6b420cf1e818d61aad63e53c988fa06aeb0db93dce666",
+    "rule_sha256": "bb9d1c21c7cdb514c7c3a7c5965b2c90bfdbe510ed88a4ea8d55ab959de40162",
+    "limitations": [
+      "No independent reference-suite evaluation or external expert review was available; helper tests are self-authored count/arithmetic checks only.",
+      "The Rasterio code pattern computes coverage only within the raster's array extent; whole-AOI coverage requires a correctly defined full-AOI analysis grid and explicit warp behavior.",
+      "No particular AOI schema, product-specific validity/QA rules, acceptable percentage threshold, exact area method, or application-specific grid was supplied.",
+      "The package is guidance, not a tested end-to-end GIS workflow for every CRS, rotated/GCP/RPC dataset, raster format, or antimeridian case."
+    ],
+    "export_hashes": {
+      "SKILL.md": "3833e05607b949c8c6848c6e1a90ecbd81d3cfee89dfe759b0a5e3029d31b731",
+      "cases.json": "b3ffbead42a583d355b69e28be5c320db4ec935a1233f09ded075c811df5d3ce",
+      "coverage_math.py": "329b76b90748edfa4db01cd02bcf0a7b890700c2dfcf866f9f462f0928dfb9c5"
+    }
+  },
+  "goal": {
+    "title": "Python raster coverage assessment",
+    "purpose": "Build reusable guidance for a Python GIS agent to assess whether raster datasets spatially cover a requested area and how much of that area contains valid, usable pixels, with reproducible diagnostics.",
+    "intended_tasks": [
+      "Inspect one or more georeferenced rasters and an area of interest (AOI)",
+      "Measure geometric footprint coverage and valid-pixel coverage, including coverage gaps and overlaps",
+      "Compare/aggregate multiple tiles or dates without confusing metadata footprint with usable observations",
+      "Report CRS, resolution, nodata/mask, alignment, and boundary assumptions alongside results"
+    ],
+    "context": "Assume common GDAL-backed Python GIS tooling (Rasterio, NumPy, optionally GeoPandas/Shapely/pyproj) and locally accessible rasters/vector AOIs. The user seeks a reusable capability, not a fixed input schema or a particular coverage threshold. Treat \u201ccoverage\u201d as both spatial footprint and valid data coverage; distinguish them explicitly.",
+    "limits": [
+      "Do not assume a raster's rectangular bounds are its true data footprint or that nodata metadata fully represents invalid pixels.",
+      "Do not prescribe a universal acceptable coverage threshold; it depends on the user's analytical objective.",
+      "Do not silently reproject/resample datasets for exact area statistics; state target grid and resampling implications.",
+      "Coverage assessment is not a substitute for positional accuracy, thematic accuracy, temporal completeness, or suitability assessment.",
+      "No hidden input schema, dataset, AOI, CRS, pixel interpretation, or acceptance criterion is assumed."
+    ],
+    "decisions": [
+      {
+        "id": "footprint",
+        "question": "How should raster geometric footprint intersecting an AOI be measured and distinguished from valid-data coverage?",
+        "why_it_matters": "Raster bounds often overstate coverage (rotated grids, masked edges, internal gaps); geometric intersection alone does not establish usable data.",
+        "verification": "Check CRS-aware AOI intersection, pixel/grid semantics, and compare footprint and valid coverage metrics using a small known geometry or pixel-count example."
+      },
+      {
+        "id": "validity",
+        "question": "Which validity indicators should define usable pixels, including nodata, masks, alpha, and application-specific invalid values?",
+        "why_it_matters": "Ignoring masks/nodata or treating valid zero values as missing can radically change coverage.",
+        "verification": "Inspect dataset band masks, nodata, alpha/color interpretation and representative pixel samples; test masked and valid-zero cases."
+      },
+      {
+        "id": "grid",
+        "question": "When may coverage be computed directly and when must rasters/AOIs be transformed or placed on a common grid?",
+        "why_it_matters": "Mismatched CRS, resolution, transforms, alignment, or pixel area can invalidate counts and mosaics.",
+        "verification": "Check CRS, affine transform, dimensions, pixel size/orientation, and document any warp/grid chosen; independently validate a controlled overlap."
+      },
+      {
+        "id": "aggregation",
+        "question": "How should coverage across multiple rasters/tiles be combined without double counting or conflating dates/bands?",
+        "why_it_matters": "Summed per-file areas may double count overlaps; union coverage and valid coverage depend on band, time, and validity rule.",
+        "verification": "Use pixel-wise union/count on an explicitly defined target grid or geometry union; test overlapping and disjoint tiles against expected totals."
+      },
+      {
+        "id": "report",
+        "question": "What metrics, assumptions, and diagnostics should a useful coverage result include, and how should it be validated?",
+        "why_it_matters": "A percentage without denominator, pixel semantics, or failure diagnostics is misleading and hard to reproduce.",
+        "verification": "Reconcile area/pixel counts, percentages, AOI denominator, uncovered region, CRS/grid, validity rules, and boundary behavior on an independent small test."
+      }
+    ]
+  },
+  "rules": {
+    "coverage-distinguish-footprint-and-valid": {
+      "id": "coverage-distinguish-footprint-and-valid",
+      "decision_id": "footprint",
+      "trigger": "An agent must determine whether a raster covers an AOI, particularly when only bounds/intersection are available or data contain nodata/masked regions.",
+      "action": "Report geometric grid-footprint overlap separately from valid-pixel coverage. Rasterize the AOI on the raster grid with an explicit boundary rule, intersect the AOI pixel-selection mask with the selected band's validity mask, and present selected AOI pixels, valid pixels, and percent. Do not call bounds overlap 'data coverage'.",
+      "limits": "Pixel-selected coverage is a grid-based approximation, not exact continuous area intersection; disclose center/Bresenham versus all-touched behavior. For rotated or non-affine georeferencing, use the actual transform/appropriate georeferencing mechanism rather than axis-aligned bounds alone.",
+      "evidence": [
+        {
+          "source_id": "src_7c815a03bec9e28a",
+          "text_sha256": "0d76ab2142095ddff4678f5a05b12d76edc2d1c735327856cc98f196ee392528",
+          "quote": "If False (default), include a pixel only if its center is within one of the shapes, or if it is selected by Bresenham\u2019s line algorithm.",
+          "url": "https://rasterio.readthedocs.io/en/latest/api/rasterio.mask.html",
+          "title": "rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "The (GT(0),GT(3)) position is the top left corner of the top left pixel of the raster.",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "On a tiny known raster/AOI, inspect the AOI pixel mask and confirm selected count under the chosen all_touched setting; ensure out-of-raster AOI area is reflected as uncovered rather than omitted from the denominator."
+    },
+    "respect-band-validity": {
+      "id": "respect-band-validity",
+      "decision_id": "validity",
+      "trigger": "Defining usable raster cells for coverage, especially when nodata sentinels, masks, alpha, or multiband requirements may be present.",
+      "action": "Inspect nodata values, per-band mask flags/read_masks, dataset mask and color interpretation; use the selected band's mask for single-band coverage, or explicitly combine per-band masks (usually AND when all required bands must be valid). Treat mask nonzero as valid and NumPy masked-array mask True as invalid. Apply domain-specific exclusions only when justified and recorded.",
+      "limits": "Dataset-wide mask semantics may differ from per-band semantics; do not assume all bands are required or that a zero pixel is nodata. No mask means all cells may appear valid to the file format even if semantically invalid. Verify source metadata against samples/domain knowledge.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "some of the valid data have values so low they\u2019ve been rounded during processing to zero.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Create/check cases containing valid zero, nodata sentinel, external/internal mask, and band disagreement; compare read_masks/read(masked=True) outputs with the selected validity rule."
+    },
+    "common-grid-before-comparison": {
+      "id": "common-grid-before-comparison",
+      "decision_id": "grid",
+      "trigger": "Coverage must be compared across rasters with differing CRS, transforms, pixel sizes, or grids, or exact area statistics are requested.",
+      "action": "Transform AOI geometry into each raster CRS for independent per-raster stats. For pixel-wise union/overlap, define an explicit target CRS, affine transform, extent, and resolution, then warp validity masks onto that grid using a documented inclusion/resampling policy. Keep categorical validity masks nearest-neighbor unless a different conservative rule is explicitly required.",
+      "limits": "A reprojection changes sampling and may alter edge coverage; a default output grid is only a convenience, not an analytically neutral choice. Do not compare raw pixel counts across differing ground pixel areas. Geographic-degree pixels and projected map-area pixels are not automatically equal-area ground cells.",
+      "evidence": [
+        {
+          "source_id": "src_0bc7eaaa67b8480a",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "rasterio.warp.reproject()",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=warp",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        },
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "The affine transform consists of six coefficients returned by GDALDataset::GetGeoTransform()",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Print and compare CRS, transform, width/height and resolution; warp a small synthetic validity mask to a defined grid and verify expected source/destination pixel correspondence and nodata edges."
+    },
+    "union-without-double-counting": {
+      "id": "union-without-double-counting",
+      "decision_id": "aggregation",
+      "trigger": "Coverage across multiple tiles, scenes, dates, or bands is requested.",
+      "action": "Choose the aggregation question first: union of any valid data, all required sources valid, per-source coverage, or temporal availability. For same aligned grid, combine boolean validity arrays with OR for any-source union or AND for all-source intersection; count union pixels once, not sum of per-file areas. For nonaligned grids, first define and document a common grid; keep dates/bands separate unless aggregation is intended.",
+      "limits": "Different dates are not interchangeable observations. A mosaic's overlap precedence and source priority are distinct from union coverage. Area-weighted aggregation needs appropriate cell areas or exact geometry methods; raw counts only represent grid cells.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "Nodata masks allow you to identify regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_0bc7eaaa67b8480a",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "rasterio.warp.reproject()",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=warp",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        }
+      ],
+      "verification": "Test two synthetic masks: disjoint cells must give union count equal to both sets combined, overlaps count once, and all-source coverage must exclude cells absent from either source."
+    },
+    "report-auditable-coverage": {
+      "id": "report-auditable-coverage",
+      "decision_id": "report",
+      "trigger": "Presenting a raster coverage result or determining whether it meets a user-specified criterion.",
+      "action": "Report metric definition and denominator, selected band(s), validity rule, AOI CRS/repair/transform, raster CRS/grid, pixel inclusion rule, counts, percent, footprint overlap, uncovered areas/gaps, overlaps, and warnings. Separate descriptive results from acceptance decisions; apply only a user/task-specified threshold and say when it is absent.",
+      "limits": "Pixel fraction is not exact AOI area fraction, especially at boundaries, in geographic CRS, on rotated/non-equal-area grids, or with all_touched. Use fractional pixel intersections or vector area calculations for exact area weighting, with a suitable area CRS/geodesic method. An empty denominator is undefined, not 0% or 100%.",
+      "evidence": [
+        {
+          "source_id": "src_7c815a03bec9e28a",
+          "text_sha256": "0d76ab2142095ddff4678f5a05b12d76edc2d1c735327856cc98f196ee392528",
+          "quote": "If shapes do not overlap the raster and crop=True, a ValueError is raised. Otherwise, a warning is raised.",
+          "url": "https://rasterio.readthedocs.io/en/latest/api/rasterio.mask.html",
+          "title": "rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_300fb2f3328cd017",
+          "text_sha256": "b3c6bb54aaf36cc66ba948501368affc8f862247522bfefd8c266a0e1a2732ac",
+          "quote": "By default, mask is intended for use as a numpy mask, where pixels that overlap shapes are False.",
+          "url": "https://rasterio.readthedocs.io/en/latest/api/rasterio.features.html",
+          "title": "rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Reconcile AOI-selected cell count, valid cell count and percent; manually inspect a tiny case and map uncovered cells/geometry; state no pass/fail if no threshold supplied."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "ordinary-counts",
+          "reference": "Self-authored arithmetic: three AOI cells, two valid within AOI.",
+          "origin": "builder_authored",
+          "expected": {
+            "aoi_cells": 3,
+            "valid_aoi_cells": 2,
+            "invalid_aoi_cells": 1,
+            "coverage_percent": 66.66666666666667
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "aoi_cells": 3,
+            "valid_aoi_cells": 2,
+            "invalid_aoi_cells": 1,
+            "coverage_percent": 66.66666666666667
+          }
+        },
+        {
+          "id": "all-valid-but-valid-zero-is-just-a-valid-boolean",
+          "reference": "Self-authored boolean-array count; helper receives validity flags rather than raw pixel values.",
+          "origin": "builder_authored",
+          "expected": {
+            "aoi_cells": 2,
+            "valid_aoi_cells": 2,
+            "invalid_aoi_cells": 0,
+            "coverage_percent": 100.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "aoi_cells": 2,
+            "valid_aoi_cells": 2,
+            "invalid_aoi_cells": 0,
+            "coverage_percent": 100.0
+          }
+        },
+        {
+          "id": "empty-aoi",
+          "reference": "Self-authored empty denominator edge case; percent is undefined.",
+          "origin": "builder_authored",
+          "expected": {
+            "aoi_cells": 0,
+            "valid_aoi_cells": 0,
+            "invalid_aoi_cells": 0,
+            "coverage_percent": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "aoi_cells": 0,
+            "valid_aoi_cells": 0,
+            "invalid_aoi_cells": 0,
+            "coverage_percent": null
+          }
+        },
+        {
+          "id": "out-of-footprint-invalid",
+          "reference": "Self-authored whole-AOI denominator including two source-uncovered cells encoded false in valid_cells.",
+          "origin": "builder_authored",
+          "expected": {
+            "aoi_cells": 3,
+            "valid_aoi_cells": 1,
+            "invalid_aoi_cells": 2,
+            "coverage_percent": 33.333333333333336
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "aoi_cells": 3,
+            "valid_aoi_cells": 1,
+            "invalid_aoi_cells": 2,
+            "coverage_percent": 33.333333333333336
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/coverage_math.py": "329b76b90748edfa4db01cd02bcf0a7b890700c2dfcf866f9f462f0928dfb9c5"
+      },
+      "suite_sha256": "9ddf28aee32b76d756ec1ba994442e3612fa32ee8a603db69f0e9b706c5a6d32",
+      "draft_sha256": "3310c6a8d166f6638c161aab90225506f7aebca3c721d342463fab18b3cbefec",
+      "asset_hashes": {
+        "SKILL.md": "3310c6a8d166f6638c161aab90225506f7aebca3c721d342463fab18b3cbefec",
+        "cases.json": "b3ffbead42a583d355b69e28be5c320db4ec935a1233f09ded075c811df5d3ce",
+        "coverage_math.py": "329b76b90748edfa4db01cd02bcf0a7b890700c2dfcf866f9f462f0928dfb9c5"
+      },
+      "goal_sha256": "0ac3e4c0ffbf71f0e1c6b420cf1e818d61aad63e53c988fa06aeb0db93dce666",
+      "rule_sha256": "bb9d1c21c7cdb514c7c3a7c5965b2c90bfdbe510ed88a4ea8d55ab959de40162"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

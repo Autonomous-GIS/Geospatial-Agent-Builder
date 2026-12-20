@@ -1,0 +1,12 @@
+import os, pandas as pd, geopandas as gpd
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'acs_fl.csv')
+df=pd.read_csv(p, dtype={'GEOID':str})
+print('rows',len(df),'county distinct',df.county.nunique(),'states',df.state.unique())
+md=df[(df.state==12)&(df.county==86)].copy()
+print('county 86 rows',len(md)); print(md.head().to_string(index=False)); print(md.tail().to_string(index=False))
+print('missing',md.isna().sum().to_dict()); print('income stats',md.median_household_income_usd_est.describe(percentiles=[.01,.05,.1,.5,.9,.95,.99]).to_dict())
+print('income sentinels',md.median_household_income_usd_est.value_counts(dropna=False).head(10).to_dict())
+g=os.path.join(os.environ['AGENT_DATA_DIR'],'tracts_fl.gpkg')
+gdf=gpd.read_file(g)
+print(gdf.shape, gdf.crs, list(gdf.columns));print(gdf.head(2).drop(columns='geometry').to_string(index=False)); print(gdf.dtypes.to_dict())
+print(gdf[['GEOID']].head() if 'GEOID' in gdf else '')

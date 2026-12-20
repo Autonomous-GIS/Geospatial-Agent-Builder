@@ -1,0 +1,3 @@
+import os, geopandas as gpd,pandas as pd
+r=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/roads_az.gpkg')
+print('MTFCC',r.MTFCC.value_counts(dropna=False).to_dict()); print('RTTYP',r.RTTYP.value_counts(dropna=False).to_dict()); print('county missing',r.county_geoid.isna().sum(),'unique',r.county_geoid.nunique()); print('dup ids',r.LINEARID.duplicated().sum()); print(r.groupby('county_geoid').size().sort_values().head(5).to_dict())

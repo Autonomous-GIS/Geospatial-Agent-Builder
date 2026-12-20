@@ -1,0 +1,223 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_0ceivo1j/skills/python-gis-census-pipelines_r001/SKILL.md",
+    "skill_sha256": "0f9fa839f42d127d5712983a3020782781d04c37c196dc9c25c6ebc8486dd0c7",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "8c546a261ea33ba4cfa7beb297d0f37ce88dd024546fcf9eaada382fa20365c8"
+    },
+    "goal_sha256": "c70af88138a4a1cd5906a2c217d561343472d9e41e677b45af44fbb852be04d4",
+    "rule_sha256": "dcaeb5fb7cff57335fc0d476fda85aa3264c67390c7e6997d249a63d4686b7dd",
+    "limitations": [
+      "Provisional conceptual guidance only; no executable helper or current passing code checks are included.",
+      "No independently supplied reference suite or benchmark was available; no comparative evaluation of future answers was performed.",
+      "Evidence is strongest for scoped U.S. Census/ACS examples and GeoPandas concepts; confirm current source release and installed library/driver behavior for each deployment.",
+      "Not a substitute for official census methodology, local standards, disclosure rules, or domain review."
+    ],
+    "export_hashes": {
+      "SKILL.md": "0f9fa839f42d127d5712983a3020782781d04c37c196dc9c25c6ebc8486dd0c7"
+    }
+  },
+  "goal": {
+    "title": "Python GIS census data pipelines",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to acquire, validate, transform, analyze, and export census data with spatial integrity and reproducibility.",
+    "intended_tasks": [
+      "Plan census data workflows from an explicit population/geography/time question",
+      "Acquire tabular and geospatial census data from documented sources or local files",
+      "Normalize identifiers and schemas; join attributes to boundary geometries",
+      "Handle coordinate systems, spatial operations, aggregation, and rates responsibly",
+      "Validate outputs and diagnose common pipeline errors",
+      "Produce documented, reproducible GIS-ready outputs"
+    ],
+    "context": "Assume Python GIS tooling may include pandas, geopandas, shapely, pyproj, requests or official APIs, and file/database formats such as GeoPackage. User gives no country, census program, geographic level, year, or use case; guide must require these be established rather than presuppose US Census or one API. Unattended build: make bounded assumptions and be useful across common census workflows.",
+    "limits": [
+      "Not a substitute for official source documentation, legal/statistical disclosure rules, or domain expertise",
+      "Do not assume geographies, variable definitions, identifiers, coordinate systems, or API behavior are universal across countries or census releases",
+      "Avoid unsupported demographic interpretation, causal claims, or improvised missing-value treatment",
+      "Focus on reusable Python pipeline decisions and validation rather than a fixed end-to-end schema"
+    ],
+    "decisions": [
+      {
+        "id": "scope",
+        "question": "What source, census vintage, population concept, geography, and output are needed, and can requested data be compared across time?",
+        "why_it_matters": "Different censuses/releases and geographic vintages define measures and boundaries differently; seemingly compatible records may not be comparable.",
+        "verification": "Record source/release, reference time, table/variable definitions, geography and identifier scheme, and check comparability notes and coverage."
+      },
+      {
+        "id": "acquisition",
+        "question": "How should official data and matching boundaries be acquired and their provenance preserved?",
+        "why_it_matters": "Unpinned endpoints, mismatched vintages, partial downloads, and implicit boundary choices undermine reproducibility and joins.",
+        "verification": "Check source documentation, downloaded file/API metadata, expected row/geography coverage, and retain provenance and stable inputs."
+      },
+      {
+        "id": "schema",
+        "question": "How should identifiers, types, missing/suppressed values, and table structure be normalized without corrupting meaning?",
+        "why_it_matters": "Leading-zero loss and conflating missing, zero, or suppressed values cause bad joins and misleading statistics.",
+        "verification": "Inspect schemas and sentinels; compare key uniqueness, null counts, row counts and representative records before and after normalization."
+      },
+      {
+        "id": "spatial",
+        "question": "How to select and validate CRS and spatial transformations or aggregation?",
+        "why_it_matters": "CRS mismatches, invalid geometries, and inappropriate area/centroid operations produce spatial errors or wrong allocation.",
+        "verification": "Inspect CRS metadata and units, validate geometry and feature counts, test spatial relations/area changes, and use appropriate projected CRS for metric operations."
+      },
+      {
+        "id": "analysis",
+        "question": "Which census statistic and geographic operation are valid for the question, especially rates and crosswalks?",
+        "why_it_matters": "Counts are not rates; denominators, universes, time periods, and areal weighting choices alter interpretation and uncertainty.",
+        "verification": "Verify definitions/universes/units, recompute sample statistics, check totals and denominators, and document crosswalk weights and assumptions."
+      },
+      {
+        "id": "export",
+        "question": "How to deliver an interoperable, reproducible result and establish it is correct?",
+        "why_it_matters": "A visually plausible map can hide schema, CRS, encoding, truncation, and analytical errors.",
+        "verification": "Reopen exported data independently; check driver/layers, CRS, geometry type, schema, nulls, feature counts, identifiers, totals, and provenance."
+      }
+    ]
+  },
+  "rules": {
+    "scope_vintage_definition": {
+      "id": "scope_vintage_definition",
+      "decision_id": "scope",
+      "trigger": "Before selecting tables or boundaries, whenever a census workflow lacks an explicit statistical concept, time/vintage, geographic level, or comparability basis.",
+      "action": "Define those dimensions and intended output first. Check source definitions and boundary vintage; treat boundary changes and differing survey reference periods as comparability issues, not labels. For U.S. ACS, choose one-year versus pooled multiyear estimates for the target geography and currency/reliability tradeoff; multiyear estimates are period estimates, not point-in-time observations.",
+      "limits": "ACS guidance is U.S.-specific and the cited handbook is from 2020; verify current release rules. Do not infer comparability from matching names or code shape.",
+      "evidence": [
+        {
+          "source_id": "src_19cf171faba72bb9",
+          "text_sha256": "822109b2ea334987620acce555640f828d3dfd7b8517004436e51c4f3e4ce58b",
+          "quote": "The full GEOID for many levels of geography combines both the FIPS codes and Census Bureau codes.",
+          "url": "https://census.gov/programs-surveys/geography/guidance/geo-identifiers.html",
+          "title": "Understanding Geographic Identifiers (GEOIDs)"
+        },
+        {
+          "source_id": "src_2668531801d7469f",
+          "text_sha256": "15502ded77ad96de60b1e4d8359a313a2e0b7c7bb0396688f956a073f8dc37ac",
+          "quote": "all \u201cperiod\u201d estimates derived from a sample collected over a period of time",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch03.pdf",
+          "title": "3. Understanding and Using ACS Single-Year and Multiyear Estimates"
+        }
+      ],
+      "verification": "Persist source/program, release/table/variable, universe, reference period, geography and boundary vintage in run metadata. Confirm requested geography is covered and review official comparability notes before interpreting trends."
+    },
+    "acquire_paired_inputs": {
+      "id": "acquire_paired_inputs",
+      "decision_id": "acquisition",
+      "trigger": "When census attributes must be spatially joined to boundaries or downloaded from a changing API.",
+      "action": "Acquire the statistical data and geometry from official release documentation, verify compatible geographic vintage and level, capture endpoint/query/parameters and file provenance, and compare coverage with expected geographies before processing. For U.S. Census data, inspect current identifier-field definitions (e.g. GEOID/GEOIDFQ) rather than assume a legacy field name.",
+      "limits": "Official source URLs and attribute names change; do not rely on an unversioned URL or a field-name assumption. Preserve raw inputs and avoid replacing them during transforms.",
+      "evidence": [
+        {
+          "source_id": "src_19cf171faba72bb9",
+          "text_sha256": "822109b2ea334987620acce555640f828d3dfd7b8517004436e51c4f3e4ce58b",
+          "quote": "Data users rely on GEOIDs to join the appropriate demographic data",
+          "url": "https://census.gov/programs-surveys/geography/guidance/geo-identifiers.html",
+          "title": "Understanding Geographic Identifiers (GEOIDs)"
+        },
+        {
+          "source_id": "src_dbddcc677e23b871",
+          "text_sha256": "7ab22312b1976de4752885b2e78ec19fc341ed89e77cba35848ebb2460f7d0d4",
+          "quote": "The GEOIDFQ attribute facilitates joining Census Bureau spatial data to Census Bureau summary file data",
+          "url": "https://census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.2020.html",
+          "title": "Cartographic Boundary Files"
+        }
+      ],
+      "verification": "Log source URLs, release date/vintage, API query parameters, retrieval timestamp, checksums where feasible, and software versions. Compare downloaded row count and geography keys to source coverage/metadata; inspect sample rows and expected geography level."
+    },
+    "normalize_validate_join": {
+      "id": "normalize_validate_join",
+      "decision_id": "schema",
+      "trigger": "Before an attribute join or aggregation, especially if identifiers were read as numeric or products encode geographies differently.",
+      "action": "Inspect schemas and sentinel/annotation conventions; normalize identifiers as strings using source-defined components/widths, preserve leading zeros, and use a validated merge cardinality (`validate=`) plus an indicator or anti-join audit. Stop and explain duplicate keys, unmatched records, or unexpected row multiplication; do not silently deduplicate or convert suppressed/unknown values to zero.",
+      "limits": "Widths and hierarchy components vary by country and geography. Use source documentation, never blanket zero-padding guesses. Missing/null sentinel semantics are source-specific.",
+      "evidence": [
+        {
+          "source_id": "src_19cf171faba72bb9",
+          "text_sha256": "822109b2ea334987620acce555640f828d3dfd7b8517004436e51c4f3e4ce58b",
+          "quote": "To make these county FIPS codes unique, the state FIPS codes are added to the front of each county",
+          "url": "https://census.gov/programs-surveys/geography/guidance/geo-identifiers.html",
+          "title": "Understanding Geographic Identifiers (GEOIDs)"
+        },
+        {
+          "source_id": "src_2be4748efe177b35",
+          "text_sha256": "f9a7f7c30565839f94bf999064a01f7776b1f6e206176f2101af266b22d6b7fb",
+          "quote": "In general, it is recommended to use the merge() method called from the spatial dataset.",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/user_guide/mergingdata.html",
+          "title": "Merging data \u2014 GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        }
+      ],
+      "verification": "Before and after merge: assert uniqueness at the intended key level, record duplicate counts, compare unmatched key sets both directions, inspect key examples, and verify feature and row counts plus selected joined values. Confirm GeoDataFrame and active geometry survive."
+    },
+    "crs_spatial_ops": {
+      "id": "crs_spatial_ops",
+      "decision_id": "spatial",
+      "trigger": "Before distance, area, overlay, buffer, spatial join, or geometry export when inputs have missing, different, or unsuitable coordinate reference systems.",
+      "action": "Check CRS metadata and coordinate plausibility before any transform. Use `set_crs` only to correctly assign known missing metadata; use `to_crs` to transform coordinates. Reproject both inputs to a suitable common CRS before metric area/distance or spatial operations; select a region-appropriate projection and disclose its units/limitations.",
+      "limits": "Never guess a CRS from coordinates alone or overwrite CRS metadata to silence a mismatch. Transformations may fail or distort across datelines/large extents; an appropriate local projection depends on analysis.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "data can be re-projected using the GeoDataFrame.to_crs() command",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_2be4748efe177b35",
+          "text_sha256": "f9a7f7c30565839f94bf999064a01f7776b1f6e206176f2101af266b22d6b7fb",
+          "quote": "In a spatial join, two geometry objects are merged based on their spatial relationship to one another.",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/user_guide/mergingdata.html",
+          "title": "Merging data \u2014 GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        }
+      ],
+      "verification": "Assert CRS is defined and matches intended target, inspect bounds and units, check geometry validity/empties and feature counts, and compare known features or distances/areas in a test location before and after transform. Validate expected spatial-join multiplicity and unmatched features."
+    },
+    "statistics_rates_aggregation": {
+      "id": "statistics_rates_aggregation",
+      "decision_id": "analysis",
+      "trigger": "When deriving rates/percentages, comparing releases, aggregating census units, or translating data across geographies.",
+      "action": "Use documented numerator, denominator, universe, units, and time basis; compute ratios from compatible counts rather than averaging area percentages. Guard against zero/unknown denominators and report missingness. Sum counts only when categories/geographies are mutually exclusive and totals are substantively compatible. For cross-vintage boundaries use a documented crosswalk/allocation method; areal weighting assumes uniform distribution within source units, while population-weighted allocation requires suitable ancillary data. Preserve/propagate uncertainty where the source provides it; do not treat ACS estimates as exact counts.",
+      "limits": "Crosswalk weights and uncertainty methods are data-dependent; do not choose a universal allocation rule. ACS pooled estimates are not independent point-year values; check current official estimates/MOE guidance before combining or comparing them.",
+      "evidence": [
+        {
+          "source_id": "src_2668531801d7469f",
+          "text_sha256": "15502ded77ad96de60b1e4d8359a313a2e0b7c7bb0396688f956a073f8dc37ac",
+          "quote": "an ACS 5-year estimate includes data collected over a 60-month period",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch03.pdf",
+          "title": "3. Understanding and Using ACS Single-Year and Multiyear Estimates"
+        },
+        {
+          "source_id": "src_2668531801d7469f",
+          "text_sha256": "15502ded77ad96de60b1e4d8359a313a2e0b7c7bb0396688f956a073f8dc37ac",
+          "quote": "multiyear estimates",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch03.pdf",
+          "title": "3. Understanding and Using ACS Single-Year and Multiyear Estimates"
+        }
+      ],
+      "verification": "Recompute sample rates by hand from component counts; validate denominator universe/time/geography and range plausibility; reconcile aggregated counts to source totals with documented exclusions; inspect MOEs/annotations and test known source units against crosswalk weights (sum weights per source geography where expected)."
+    },
+    "export_verify": {
+      "id": "export_verify",
+      "decision_id": "export",
+      "trigger": "When delivering a GIS dataset or reusable census pipeline result to another analyst or software environment.",
+      "action": "Choose an output format that supports required geometry types, CRS, field names/types, nulls, encodings, and layers; GeoPackage is a good default for vector delivery, while GeoParquet suits analytical interchange when consumers support it. Pin/document Python and geospatial library versions, schema, CRS, source provenance, transformations and caveats. Reopen the exported artifact and independently audit structure and analytical content; a successful write or attractive map is not proof of correctness.",
+      "limits": "Driver capabilities differ; format choice depends on recipient and workflow. No format preserves every field or application-specific behavior; check actual driver limits and deployed library versions.",
+      "evidence": [
+        {
+          "source_id": "src_13a0bbeb4e194fe1",
+          "text_sha256": "7f56b774f96911633749223db67be6cd601362c2907fd5e8c548fc54cec90951",
+          "quote": "GeoDataFrame.to_file",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/reference/api/geopandas.GeoDataFrame.to_file.html",
+          "title": "GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        }
+      ],
+      "verification": "Read the output back with an independent reader; check layer names, CRS, feature counts, geometry types/validity, schema and field truncation, null/sentinel counts, unique geography keys, join coverage, representative values and aggregate totals. Record software versions and confirm the file opens in intended target software."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

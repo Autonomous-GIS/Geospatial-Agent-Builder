@@ -1,0 +1,10 @@
+import pandas as pd, os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')
+df=pd.read_csv(p)
+print(df.shape, df.dtypes.to_dict())
+print(df.date_local.min(),df.date_local.max())
+df['date_local']=pd.to_datetime(df.date_local,errors='coerce')
+y=df[(df.state_fips==48)&(df.county_fips==453)&(df.date_local.dt.year==2024)].copy()
+print('county 2024 records',len(y),'IDs',y[['state_fips','county_fips','site_num','poc']].drop_duplicates().shape[0])
+print('site ids',y.site_num.nunique())
+print(y.groupby(['site_num','poc']).agg(rows=('date_local','size'),lat_n=('latitude','nunique'),lon_n=('longitude','nunique'),lat=('latitude','first'),lon=('longitude','first'),start=('date_local','min'),end=('date_local','max')).to_string())

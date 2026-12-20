@@ -1,0 +1,2 @@
+import os
+W=os.environ['AGENT_WORKSPACE']; s=open(W+'/recommendation.md').read(); print(s[-1100:]); print('CSV lines',sum(1 for _ in open(W+'/county_indicators.csv')),'rec bytes',os.path.getsize(W+'/recommendation.md'))

@@ -1,0 +1,27 @@
+F
+=================================== FAILURES ===================================
+____________________ test_center_vs_all_touched_and_nodata _____________________
+
+tmp_path = PosixPath('/tmp/gis_run_6oqpqpc5/workspace/_tmp/pytest-of-unknown/pytest-3/test_center_vs_all_touched_and0')
+
+    def test_center_vs_all_touched_and_nodata(tmp_path):
+        path = tmp_path / "tiny.tif"
+        # 3x3, 10 m cells; 0 is NoData, 21/22 are developed, 41 is not.
+        data = np.array([[21, 41, 21], [41, 0, 41], [22, 41, 41]], dtype="uint8")
+        with rasterio.open(path, "w", driver="GTiff", height=3, width=3, count=1,
+                           dtype="uint8", crs="EPSG:5070", transform=from_origin(0, 30, 10, 10),
+                           nodata=0) as dst:
+            dst.write(data, 1)
+        # Center samples cover five valid cells; the east edge also touches a third column.
+        zones = gpd.GeoDataFrame({"id": ["partial"]}, geometry=[box(4, 4, 21, 26)], crs="EPSG:5070")
+        out = estimate_zonal_share(path, zones, "id", developed_classes={21, 22})
+        row = out.iloc[0]
+        assert row.center_valid_cells == 5
+>       assert row.center_developed_cells == 3
+E       assert np.int64(2) == 3
+E        +  where np.int64(2) = id                                               partial\nzone_area_km2                                   0.000374\ncell...pp_all_touched_minus_center        -2.5\nvalid_cell_count_difference                            3\nName: 0, dtype: object.center_developed_cells
+
+test_analysis.py:23: AssertionError
+=============================== warnings summary ===============================
+test_analysis.py::test_center_vs_all_touched_and_nodata
+  /bigdata/s0/abk6234/conda_envs/gis_skill_builder/lib/python3.11/site-packages/rasterio/transform.py:178: Pending

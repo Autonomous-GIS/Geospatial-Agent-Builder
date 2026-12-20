@@ -1,0 +1,16 @@
+import os,json,datetime
+from pathlib import Path
+ws=Path(os.environ['AGENT_WORKSPACE']); D=Path(os.environ['AGENT_DATA_DIR'])
+state={
+ 'objective':'Prepare a documented, analysis-ready Brooklyn facilities dataset from supplied source files.',
+ 'definitions':{'record':'One source CSV row representing a facility record; source uid treated as record identifier, not inferred physical-entity identity.','spatial_support':'Source point locations; facility source geometry is WKT in EPSG:2263 (NAD83 / New York Long Island, US survey feet), confirmed against supplied longitude/latitude. 148 records have no usable point geometry.','temporal_support':'No observation/reference date supplied in source metadata; source vintage unknown.'},
+ 'selected_method':'Retain all facility records and source attributes; type coordinate and identifier fields; parse only supplied point WKT (do not map 0,0 sentinels); attach an explicitly derived point-within 2020 NTA code/name from supplied Brooklyn NTA polygons; keep supplied NTA code distinct; package point and source polygon layers in GeoPackage plus flat CSV and documentation.',
+ 'required_inputs':[{'path':str(D/'facilities_brooklyn.csv'),'date':'unknown in supplied files','units':'source attributes; coordinates in feet per EPSG:2263 for x/y; lon/lat in decimal degrees','provenance':'user-supplied file; SHA-256 to be recorded in manifest'}, {'path':str(D/'nta_brooklyn.gpkg'),'date':'unknown in supplied files','units':'boundary geometry in EPSG:4326; 69 NTA features','provenance':'user-supplied GeoPackage; SHA-256 to be recorded in manifest'}],
+ 'verified_evidence':{'csv_rows':10030,'csv_columns':38,'unique_nonnull_uid':10030,'source_borough':'all BROOKLYN / borocode 3','source_points':9882,'missing_source_geometry':148,'coordinate_crs_check':'EPSG:2263 to EPSG:4326 transform matches supplied lat/lon within 1.1e-10 degrees max for non-null points; WKT vs x/y max difference ~2e-5 ft (source x/y rounded).','nta_source_layer':'nta_brooklyn: 69 features, EPSG:4326, valid geometries'},
+ 'verified_artifacts':[],
+ 'completed_operations':['Inspected input inventory, schemas, row counts, identifiers, CRS, nulls and coordinate fields.','Tested source point CRS using independent coordinate transformation and reviewed NTA overlay counts.'],
+ 'unresolved_assumptions':['Provider, publication/version dates, license, definitions of several source attributes, and intended analytic use are not in supplied files.','Source uid is unique in this file but stability across updates is unknown.','Point-in-polygon NTA is derived for comparison, not substituted for source nta2020.'],
+ 'validation_gates':['Preserve 10,030 row count and all unique UIDs; no records dropped.','Validate typed schema, non-null source record IDs, geometry null handling, CRS, valid point geometries, derived NTA join cardinality.','Reopen output files independently and reconcile counts, keys, CRS, fields, and derived assignment outcomes.'],
+ 'next_action':'Build GeoPackage, flat CSV, field dictionary, source manifest, QC report, and README; run independent read-back checks.'}
+(ws/'skill_task_state.json').write_text(json.dumps(state,indent=2)+'\n')
+print(ws/'skill_task_state.json')

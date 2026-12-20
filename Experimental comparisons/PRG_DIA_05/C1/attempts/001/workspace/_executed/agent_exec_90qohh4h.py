@@ -1,0 +1,3 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']);p=w/'decision_note.md';s=p.read_text().replace('Checked 40 geographically spread tracts against exhaustive WGS84 inverses','Checked 40 tracts sampled at evenly spaced row indices against exhaustive WGS84 inverses');p.write_text(s)
+p=w/'skill_task_state.json';d=json.loads(p.read_text());d['verified_evidence']['independent_checks']='GeographicLib exhaustive WGS84 inverse comparisons on 40 evenly spaced tract rows (all 1,604 destinations each): no winner differences; maximum selected-distance difference 3.6e-13 km. Full-dataset Haversine differs on one close pair; raw unscaled degree ranking differs on 110 tracts.';p.write_text(json.dumps(d,indent=2));print(len(s.split()))

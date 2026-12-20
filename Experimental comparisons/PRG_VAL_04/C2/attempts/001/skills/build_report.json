@@ -1,0 +1,199 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_u8tfs3b_/skills/python-gis-demographic-rate-aggregation_r001/SKILL.md",
+    "skill_sha256": "01f6ade7b37df78be1dfd7c9b6b045cd8fb25a1a9ce18fb3d43ca8d8050746fc",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "e9c4498111fea3079b31281a3a32bdcef92887b0edc93d71af82ea4294b68e52",
+      "rate_helper_cases.json": "18d4dc52cbaa3613c73ac870fc3e27e50a62f8172a9dc13b76db5416430c0b59",
+      "rate_helpers.py": "2393efcf72f64b77851ac0de882b0406c90c5777957c637ecb29008c63227838"
+    },
+    "goal_sha256": "6b8dd3e2619349bfc6471134224e36bc1418b58ade0653254198a7b53780446a",
+    "rule_sha256": "75ad06fd7c6fced6163ab722177d3d2535189b010b91f4a9b5a944ea2ee7dbae",
+    "limitations": [
+      "Verification suite is self-authored arithmetic/helper cases only; no independent reference suite or unseen-task evaluation was available.",
+      "Spatial crosswalking and allocation choices remain dataset-specific; no single universally valid boundary interpolation method is prescribed.",
+      "Uncertainty, survey-design variance, disclosure suppression thresholds, and jurisdiction-specific reporting requirements require source- and context-specific methods."
+    ],
+    "export_hashes": {
+      "SKILL.md": "01f6ade7b37df78be1dfd7c9b6b045cd8fb25a1a9ce18fb3d43ca8d8050746fc",
+      "rate_helper_cases.json": "18d4dc52cbaa3613c73ac870fc3e27e50a62f8172a9dc13b76db5416430c0b59",
+      "rate_helpers.py": "2393efcf72f64b77851ac0de882b0406c90c5777957c637ecb29008c63227838"
+    }
+  },
+  "goal": {
+    "title": "Python GIS demographic rate aggregation",
+    "purpose": "Build reusable guidance for a Python-based GIS agent that aggregates demographic counts and rates across geographic units, chooses valid crude or standardized estimands, implements spatial aggregation safely, and verifies results.",
+    "intended_tasks": [
+      "Aggregate demographic numerators and denominators from small areas to larger areas or user-defined zones",
+      "Compute crude rates and proportions from compatible counts",
+      "Compute direct age-standardized rates when age-specific counts and denominators plus a standard population are available",
+      "Join results to GIS geometries, handle boundary/CRS issues, and produce auditable tabular or spatial outputs",
+      "Diagnose why published or independently calculated rates disagree"
+    ],
+    "context": "Assume inputs may be CSV/GeoPackage/Shapefile or similar tabular/spatial data, Python (pandas/GeoPandas and standard scientific libraries), population-based demographic measures, and a target geography defined by IDs, containment, or spatial overlay. User did not specify jurisdiction, health outcome, privacy regime, time period, exact metric, software versions, or whether standardized estimates are required; future agents must establish these rather than infer them. Distinguish count aggregation, crude rates, proportions, and age-standardized rates.",
+    "limits": [
+      "Do not imply that rate values themselves can ordinarily be summed or averaged to aggregate areas; aggregate compatible numerators and denominators or use an explicitly defined weighted/standardized estimator.",
+      "Do not invent denominators, allocate counts across boundaries without a justified method, or present unstable/suppressed estimates as exact.",
+      "This is methodological GIS guidance, not a jurisdiction-specific disclosure policy, epidemiologic causal analysis, or substitute for official published estimates.",
+      "Do not promise geographic crosswalk accuracy where source/target boundaries, vintage, or allocation weights are unknown."
+    ],
+    "decisions": [
+      {
+        "id": "metric",
+        "question": "What estimand is requested, and should it be computed from pooled counts as a crude rate, as a proportion, or by direct age standardization?",
+        "why_it_matters": "These answer different questions. Arithmetic averaging or summing rates is generally invalid, while crude and standardized rates can differ materially due to population composition.",
+        "verification": "Record the formula, unit, scale, time period, denominator definition, standard population if applicable; independently recompute a toy example and reconcile numerator/denominator totals."
+      },
+      {
+        "id": "geography",
+        "question": "How should records be assigned from source to target geography: exact ID crosswalk, containment, area-weighted interpolation, or another defensible method?",
+        "why_it_matters": "Spatial assignment and crosswalking can alter counts and denominators; CRS, boundary vintage, overlaps, and partial coverage introduce errors.",
+        "verification": "Check key uniqueness and unmatched IDs, CRS/geometry validity, overlay coverage and assignment multiplicity, and conservation of counts/weights within justified tolerance."
+      },
+      {
+        "id": "data_quality",
+        "question": "Are numerator, denominator, age/time/geography categories compatible and sufficiently complete, and are missing, zero, suppressed, or unreliable values handled distinctly?",
+        "why_it_matters": "An apparently valid rate can be biased or undefined when populations or event counts are mismatched, missing, suppressed, or zero.",
+        "verification": "Audit join cardinality, nulls, duplicate keys, population positivity, category coverage, suppression flags, and summed source totals before and after aggregation."
+      },
+      {
+        "id": "implementation",
+        "question": "Which implementation path and numeric/spatial operations are safe for this dataset and desired output?",
+        "why_it_matters": "Pandas joins and GIS overlays can silently duplicate/drop records, use inconsistent CRS or units, and create invalid geometries or non-reproducible outputs.",
+        "verification": "Use explicit aggregation keys and join validation, preserve input identifiers, assert invariants, test edge cases, and reopen output to compare schema, geometry, CRS, and computed values."
+      }
+    ]
+  },
+  "rules": {
+    "choose_rate_estimand": {
+      "id": "choose_rate_estimand",
+      "decision_id": "metric",
+      "trigger": "A task asks for demographic rates or comparison across areas/time, especially where age composition may vary.",
+      "action": "Define numerator, at-risk denominator, period, population universe, scale, and estimand. For pooled crude rate, sum compatible events and denominators by target, then calculate scale * sum(events)/sum(denominator); do not sum or simply average rates. For proportions, use numerator divided by its explicitly defined base population. If aligned age-specific counts/denominators and a specifically selected standard population exist, direct-standardize by calculating age-specific rates and weighting them by the standard distribution; label this as age-adjusted, not observed crude burden. Do not silently substitute a standard.",
+      "limits": "Pooled rates require compatible event definitions, denominators, time and coverage. Direct standardization requires aligned age bands, valid denominators, and standard weights covering those bands. Other methods and complex-survey variance need their own methods.",
+      "evidence": [
+        {
+          "source_id": "src_74c6537bd063ba64",
+          "text_sha256": "172decc74a86d933d0b2aa97d5cd0e24505d9475ab067c4ac2239b79ac57ae54",
+          "quote": "Age adjustment, using the direct method, is the\napplication of observed age-speci\ufb01c rates to a standard age\ndistribution",
+          "url": "https://cdc.gov/nchs/data/statnt/statnt20.pdf",
+          "title": "Statistical Notes No. 20 (1/01)"
+        }
+      ],
+      "verification": "Hand-calculate a small pooled example. For standardized rates, verify weights sum to one, age bands align, and result equals weighted age-specific rates. Report units and selected standard."
+    },
+    "assign_geography_defensibly": {
+      "id": "assign_geography_defensibly",
+      "decision_id": "geography",
+      "trigger": "Source records must be assigned or translated to target polygons and no exact, authoritative target ID is already available.",
+      "action": "Prefer an official ID crosswalk or documented source-to-target correspondence. For point observations, select an explicit spatial predicate and deterministic tie/boundary policy; GeoPandas sjoin returns spatial matches, not a unique demographic allocation by itself. For areal count data with mismatched boundaries, use an appropriate population/dasymetric or other defensible crosswalk only when weights and assumptions are available; area weighting assumes uniform within-source distribution and is not automatically valid for demographic rates. Do not duplicate full small-area counts into every intersecting target. If no defensible assignment exists, report limitation rather than fabricate allocation.",
+      "limits": "Spatial operations need same CRS; area/distance operations require suitable projected CRS. GeoPandas operations are planar. Point-on-boundary or overlapping polygons can produce multiple matches; resolve and audit. Polygon interpolation can be sensitive to boundary vintage and ancillary data; do not claim precision unsupported by crosswalk.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "'intersects'\n: True if geometries intersect (boundaries and interiors)",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check source and target CRS, geometry validity, target-key uniqueness, unmatched features, and count of matches per source ID; verify assignment policy for boundary cases. For weighted allocation, validate weights per source sum to expected covered fraction and reconcile allocated totals."
+    },
+    "audit_compatibility_uncertainty": {
+      "id": "audit_compatibility_uncertainty",
+      "decision_id": "data_quality",
+      "trigger": "Input counts, denominators, strata, survey estimates, suppression markers, or missing values are being combined into an aggregate rate.",
+      "action": "Before aggregation, align category definitions, time period, population universe, age bands and geography vintage; distinguish zero from missing, suppressed, not applicable, and invalid denominator. Reject or explicitly handle duplicate keys and incomplete categories. For ACS-derived estimates, carry uncertainty through the derived numerator/denominator/rate using the applicable Census procedure; the handbook gives a root-sum-square method for aggregated count MOEs, but ratio/rate MOEs need separate formulas and assumptions. Do not treat missing/suppressed cells as zero or hide unstable estimates without documenting policy.",
+      "limits": "The simple root-sum-square MOE calculation is specific to Census ACS guidance and its assumptions; estimates may have dependence/design details needing another method. Local disclosure rules and reliability thresholds vary; do not invent universal suppression cutoffs.",
+      "evidence": [
+        {
+          "source_id": "src_307d99c9b862eb43",
+          "text_sha256": "ae177b6a7b57026d81382e36333b182b48c6098fa153a39ea66b3f7c078412e2",
+          "quote": "To calculate the MOE for aggregated count data:\n1.\nObtain the MOE of each component estimate.\n2.\nSquare the MOE of each component estimate.\n3.\nSum the squared MOEs.\n4.\nTake the square root of the sum of the squared MOEs.",
+          "url": "https://census.gov/content/dam/Census/library/publications/2018/acs/acs_general_handbook_2018_ch08.pdf",
+          "title": "8. Calculating Measures of Error for Derived Estimates"
+        }
+      ],
+      "verification": "Produce a data-quality summary with null/suppressed/zero counts, duplicate keys, unmatched join rows, invalid/zero denominators, period/universe agreement, and source-total reconciliation. Where estimates have MOEs, verify calculations using the source-specific prescribed method and retain estimate/MOE metadata."
+    },
+    "implement_auditable_pipeline": {
+      "id": "implement_auditable_pipeline",
+      "decision_id": "implementation",
+      "trigger": "Implementing tabular joins, spatial joins, group aggregation, and output generation in Python.",
+      "action": "Use stable, normalized geography IDs and explicit aggregation keys; assert uniqueness before merge and use pandas merge validation (for example, validate='many_to_one') where cardinality is expected. Aggregate numerator and denominator independently, derive rate afterward, then attach results to target geometry with a validated key merge. Use GeoPandas sjoin only for predicate-based matching with deliberate join type/predicate and inspect unmatched/multiple matches; use overlay/intersections only when the analysis requires geometry intersections. Keep canonical counts unrounded, preserve units and provenance, and export metadata including CRS, geography vintage, formula, scale, period, and source.",
+      "limits": "Library APIs change; check installed versions and actual parameter signatures. Spatial joins are planar, so do not assume geodesic or 3D behavior. Avoid blind geometry repair or reprojection without preserving/auditing the original CRS and feature identity.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert expected row counts and join cardinality, source and target total reconciliation, no unexpected null results, valid output geometries and CRS, and independently recompute selected rows. Reopen exported output and compare its schema, CRS, IDs, counts, and rates against the in-memory result."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "pooled_rate_hand_calc",
+          "reference": "Hand calculation: 10/1000*100000 = 1000.",
+          "origin": "builder_authored",
+          "expected": 1000.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 1000.0
+        },
+        {
+          "id": "pooled_scale_invariance",
+          "reference": "Self-authored invariant: scaling both counts and denominators equally preserves rate.",
+          "origin": "builder_authored",
+          "expected": 1000.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 1000.0
+        },
+        {
+          "id": "direct_standardized_hand_calc",
+          "reference": "Hand calculation: (.25*.01 + .75*.02)*100000 = 1750.",
+          "origin": "builder_authored",
+          "expected": 1750.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 1749.9999999999998
+        },
+        {
+          "id": "zero_event_rate",
+          "reference": "No events with a positive pooled denominator yields zero rate.",
+          "origin": "builder_authored",
+          "expected": 0.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 0.0
+        }
+      ],
+      "module_hashes": {
+        "draft/rate_helpers.py": "2393efcf72f64b77851ac0de882b0406c90c5777957c637ecb29008c63227838"
+      },
+      "suite_sha256": "f4bcd7924bf1e126de060382d649c0bb013cf45859bcac5a966edc2fa4d4d176",
+      "draft_sha256": "e9c4498111fea3079b31281a3a32bdcef92887b0edc93d71af82ea4294b68e52",
+      "asset_hashes": {
+        "SKILL.md": "e9c4498111fea3079b31281a3a32bdcef92887b0edc93d71af82ea4294b68e52",
+        "rate_helper_cases.json": "18d4dc52cbaa3613c73ac870fc3e27e50a62f8172a9dc13b76db5416430c0b59",
+        "rate_helpers.py": "2393efcf72f64b77851ac0de882b0406c90c5777957c637ecb29008c63227838"
+      },
+      "goal_sha256": "6b8dd3e2619349bfc6471134224e36bc1418b58ade0653254198a7b53780446a",
+      "rule_sha256": "75ad06fd7c6fced6163ab722177d3d2535189b010b91f4a9b5a944ea2ee7dbae"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

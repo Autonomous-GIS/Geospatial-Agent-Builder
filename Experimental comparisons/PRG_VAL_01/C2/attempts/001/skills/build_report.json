@@ -1,0 +1,255 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_qqxh2drt/skills/python-geospatial-data-testing_r001/SKILL.md",
+    "skill_sha256": "afaefac24d5fe46570e9314735036630280511b8ad8a37597d69335533a72261",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "c122879cd32422f9a2c44c29039b450812388820901232a60a287c7e2bbc78dc"
+    },
+    "goal_sha256": "ba51df4111584c138fd25c3b730e2cbd5b472b03a5c7aa898f5320881549b0d4",
+    "rule_sha256": "33d38c582a55226c69823a0f282ae55465a3eb7ae2461d53775ce8d6fe80dc3f",
+    "limitations": [
+      "Provisional conceptual guidance; no executable helper functions or passing executable checks are included. The package has not been independently validated against a supplied reference suite.",
+      "APIs and semantics depend on installed GeoPandas, Shapely, Rasterio/GDAL, PyProj, NumPy, pytest and driver versions; verify pinned versions and project-specific docs.",
+      "No domain specification, sample data, target schema, CRS requirements, raster grid, or accuracy tolerance was provided. The skill intentionally gives conditional checks rather than universal acceptance thresholds.",
+      "A fresh baseline-versus-skill comparison was advisory only and explicitly did not establish correctness or independent validation."
+    ],
+    "export_hashes": {
+      "SKILL.md": "afaefac24d5fe46570e9314735036630280511b8ad8a37597d69335533a72261"
+    }
+  },
+  "goal": {
+    "title": "Python geospatial data testing",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to design, implement, and interpret tests of geospatial data, transformations, and analytical outputs.",
+    "intended_tasks": [
+      "Assess spatial and tabular data invariants",
+      "Test vector geometry and CRS correctness",
+      "Test raster structure, values, transforms, and alignment",
+      "Validate geospatial transformations and overlay/measurement results",
+      "Select suitable Python test tools and explain verification"
+    ],
+    "context": "Assume the future agent works in Python with common GIS data formats and libraries, but its exact stack, project, input schema, and acceptance criteria are unspecified. Guide it to discover those before prescribing tests. Focus on testing geospatial data and code; do not assume a specific domain or one mandatory workflow.",
+    "limits": [
+      "Do not replace domain-specific acceptance criteria with generic validity checks.",
+      "Do not claim CRS metadata proves coordinates are correctly located.",
+      "Do not prescribe universal tolerances, coordinate systems, raster resolutions, or topology rules; derive them from purpose and documented precision.",
+      "Do not assume all datasets fit in memory or that optional GIS dependencies are installed.",
+      "Distinguish data quality checks from correctness of analytical methods and from software unit/integration tests."
+    ],
+    "decisions": [
+      {
+        "id": "scope",
+        "question": "What is the object under test and what constitutes correctness: source data, a transformation, an analytical result, an export, or a pipeline?",
+        "why_it_matters": "The test oracle, scope, and suitable assertions differ; generic validity alone cannot establish analytical correctness.",
+        "verification": "Identify explicit requirements and expected invariants, then ensure each test traces to one and does not assert unsupported domain assumptions."
+      },
+      {
+        "id": "vector",
+        "question": "Which vector checks (schema, nulls, geometry, CRS, topology, attributes, spatial relations) are appropriate and what geometry semantics/tolerances apply?",
+        "why_it_matters": "Geometry validity and spatial correctness are distinct, and repair or strict topological assertions can change meaning.",
+        "verification": "Use targeted checks and independently inspect representative failures; compare CRS, bounds, geometry types, validity, and expected relations against documented requirements."
+      },
+      {
+        "id": "raster",
+        "question": "Which raster checks (dimensions, bands, dtype, nodata, geotransform, CRS, alignment, values) are required, and how should floating-point or resampling differences be treated?",
+        "why_it_matters": "Raster equality depends on grid alignment, nodata interpretation, and numerical tolerances; metadata similarity alone is insufficient.",
+        "verification": "Check grid parameters and nodata explicitly, then compare values using a justified tolerance or an independent expected fixture; test edge/nodata cases."
+      },
+      {
+        "id": "implementation",
+        "question": "Which Python testing and geospatial libraries are available, and how should checks scale to large or file-backed datasets?",
+        "why_it_matters": "GeoPandas/Shapely, Rasterio/GDAL, PyProj, and pytest have different APIs and optional dependency constraints; eager loading can fail at scale.",
+        "verification": "Inspect installed and project-pinned versions, run minimal representative tests, and ensure tests cover deterministic edge cases without requiring unrestricted data loading."
+      },
+      {
+        "id": "oracle",
+        "question": "How can expected outcomes be established and result correctness independently verified?",
+        "why_it_matters": "Tests without a sound oracle can encode the implementation's own mistake; plausibility and self-comparison do not establish correctness.",
+        "verification": "Trace assertions to specifications, known-answer fixtures, independent computation, or reviewed invariants; report unverified assumptions and test both positive and negative cases."
+      }
+    ]
+  },
+  "rules": {
+    "gdf_compare": {
+      "id": "gdf_compare",
+      "decision_id": "vector",
+      "trigger": "Comparing a GeoDataFrame result to an expected GeoDataFrame/fixture.",
+      "action": "Use geopandas.testing.assert_geodataframe_equal with CRS checking enabled; set row-order, geometry-type, normalization, and equality strictness deliberately to match contract rather than disabling checks to make flaky comparisons pass.",
+      "limits": "Exact topological equality is not proof data are in the correct place; ignoring row/column order is valid only when order is not part of the contract. API options vary across GeoPandas versions; check installed docs/pins.",
+      "evidence": [
+        {
+          "source_id": "src_3e148ff046928e12",
+          "text_sha256": "4439b3bc4aca8a2122c9e3b60c2d66c843eb4ebf128e872c8717cee8859d0ace",
+          "quote": "If true, ignore the order of rows & columns",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.testing.assert_geodataframe_equal.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        },
+        {
+          "source_id": "src_3e148ff046928e12",
+          "text_sha256": "4439b3bc4aca8a2122c9e3b60c2d66c843eb4ebf128e872c8717cee8859d0ace",
+          "quote": "If check_frame_type is True, then also check that the crs matches.",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.testing.assert_geodataframe_equal.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        },
+        {
+          "source_id": "src_3e148ff046928e12",
+          "text_sha256": "4439b3bc4aca8a2122c9e3b60c2d66c843eb4ebf128e872c8717cee8859d0ace",
+          "quote": "If True, use geom_equals_exact. if False, use geom_equals.",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.testing.assert_geodataframe_equal.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        }
+      ],
+      "verification": "Run a negative fixture differing only in CRS and another differing in geometry/order to establish that configured comparisons catch contractually significant changes."
+    },
+    "raster_masks": {
+      "id": "raster_masks",
+      "decision_id": "raster",
+      "trigger": "Checking raster validity or comparing raster values in the presence of nodata, alpha, or mask bands.",
+      "action": "Inspect per-band masks with Rasterio read_masks/read(masked=True) and treat nonzero GDAL valid-mask values as valid; compare both masks and values only where the comparison contract says cells are valid.",
+      "limits": "Do not infer valid cells from a single sentinel when an explicit mask/alpha may govern; mask conventions and multiband dataset-mask logic matter. This does not verify georeferencing or correct values.",
+      "evidence": [
+        {
+          "source_id": "src_0c3ff5ab5b05275c",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html?highlight=NoData",
+          "title": "Nodata Masks \u2014 rasterio 1.5.1.dev0 documentation"
+        },
+        {
+          "source_id": "src_0c3ff5ab5b05275c",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "The other kind of mask is a",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html?highlight=NoData",
+          "title": "Nodata Masks \u2014 rasterio 1.5.1.dev0 documentation"
+        }
+      ],
+      "verification": "Create a small raster fixture containing valid zero-valued data and masked cells; verify valid-mask polarity, mask alignment, and value comparisons exclude invalid cells."
+    },
+    "crs_label_transform": {
+      "id": "crs_label_transform",
+      "decision_id": "vector",
+      "trigger": "Input CRS metadata is missing/suspect or a pipeline transforms geometry between coordinate reference systems.",
+      "action": "Treat CRS assignment and coordinate reprojection as different operations: assign/override CRS only when authoritative evidence identifies what existing coordinates mean; use to_crs for coordinate conversion. Verify known control coordinates/bounds and plausible area of use, not just the output CRS label.",
+      "limits": "No automated CRS metadata inspection proves coordinates are correctly located. CRS authority, axis order, datum operation/grid availability, and area of use can affect results; escalate if source CRS is uncertain.",
+      "evidence": [
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "There are two relevant operations for projections: setting a projection and re-projecting.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Use a small known coordinate fixture and test the transformed control point against a separately documented expected location/tolerance; ensure a CRS-label-only change does not pass as a reprojection."
+    },
+    "test_oracle": {
+      "id": "test_oracle",
+      "decision_id": "oracle",
+      "trigger": "A test asserts a GIS output against an expected value or reference dataset.",
+      "action": "Derive the expected outcome from the explicit contract, a reviewed known-answer fixture, a control point, or an independent computation; use GIS-aware equality assertions and test meaningful negative cases. Don't use self-comparison or plausibility as the sole oracle.",
+      "limits": "A software assertion verifies only the coded condition. Independent computation can repeat shared assumptions or library behavior; report oracle provenance and any remaining uncertainty.",
+      "evidence": [
+        {
+          "source_id": "src_3e148ff046928e12",
+          "text_sha256": "4439b3bc4aca8a2122c9e3b60c2d66c843eb4ebf128e872c8717cee8859d0ace",
+          "quote": "If True, use geom_equals_exact. if False, use geom_equals.",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.testing.assert_geodataframe_equal.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        },
+        {
+          "source_id": "src_3e148ff046928e12",
+          "text_sha256": "4439b3bc4aca8a2122c9e3b60c2d66c843eb4ebf128e872c8717cee8859d0ace",
+          "quote": "If check_frame_type is True, then also check that the crs matches.",
+          "url": "https://geopandas.org/en/latest/docs/reference/api/geopandas.testing.assert_geodataframe_equal.html",
+          "title": "GeoPandas 1.1.2.dev98+g9cbc0d2f9.d20260511 documentation"
+        }
+      ],
+      "verification": "Mutate a known-good fixture in a requirement-relevant way (e.g., change CRS, coordinate, mask, or expected ID) and confirm the assertion fails; independently recompute at least one known-answer example."
+    },
+    "pytest_matrix": {
+      "id": "pytest_matrix",
+      "decision_id": "implementation",
+      "trigger": "The same GIS function or assertion must behave correctly across multiple input families, edge conditions, or optional dependency environments.",
+      "action": "Use pytest fixtures for reusable test setup and parametrization for distinct input cases; keep independent cases distinguishable and report failures per case. Keep environment-dependent integrations separate from core logic checks.",
+      "limits": "Parametrization does not create an oracle; do not combine unrelated cases into opaque combinations or require optional GIS packages for tests that do not need them. Consult version-pinned pytest documentation.",
+      "evidence": [
+        {
+          "source_id": "src_f3a297c9ed48b521",
+          "text_sha256": "b8c4e11cdde33d114d19c2aecf41486525cbf010f8107739c728c73d8af6b1ec",
+          "quote": "pytest enables test parametrization at several levels:",
+          "url": "https://docs.pytest.org/en/stable/how-to/parametrize.html",
+          "title": "How to parametrize fixtures and test functions"
+        },
+        {
+          "source_id": "src_f3a297c9ed48b521",
+          "text_sha256": "b8c4e11cdde33d114d19c2aecf41486525cbf010f8107739c728c73d8af6b1ec",
+          "quote": "@pytest.mark.parametrize allows one to define multiple sets of arguments and fixtures at the test function or class.",
+          "url": "https://docs.pytest.org/en/stable/how-to/parametrize.html",
+          "title": "How to parametrize fixtures and test functions"
+        }
+      ],
+      "verification": "Run a parametrized example with one failing edge case and confirm pytest identifies the particular case; check non-GIS tests run in a minimal dependency environment where feasible."
+    },
+    "test_scope": {
+      "id": "test_scope",
+      "decision_id": "scope",
+      "trigger": "Starting validation of an unfamiliar geospatial dataset, operation, output, or pipeline.",
+      "action": "Name the object under test and acceptance contract first; separate input quality, algorithm semantics, export/round-trip behavior, and pipeline integration. Select assertions only for requirements that apply to that object.",
+      "limits": "If project specification/reference data are missing, report defensible descriptive checks separately from unverified analytical correctness; do not invent domain rules or reject solely for missing nonessential metadata.",
+      "evidence": [
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "For a sample task, map each acceptance criterion to one or more assertions and each assertion back to its source; remove checks with no requirement or explicit rationale."
+    },
+    "validity_vs_topology": {
+      "id": "validity_vs_topology",
+      "decision_id": "vector",
+      "trigger": "Using per-feature geometry-validity checks to decide whether a multi-feature layer satisfies spatial topology requirements.",
+      "action": "Treat geometry well-formedness and between-feature relations as separate properties. If overlap/gap/containment/adjacency matters, test the specified spatial predicate between relevant features (use spatial indexing for scale) and explicit boundary behavior.",
+      "limits": "Shapely predicates answer geometric relations, not whether overlap is permitted by domain policy; the correct rule, coordinate precision, and performance approach depend on the dataset contract.",
+      "evidence": [
+        {
+          "source_id": "src_669abeccacc8d416",
+          "text_sha256": "280cdfb8bf8af400e789621fd1a5f1cec1166a3c54f2da6c906428790173f041",
+          "quote": "Return True if a geometry is well formed.",
+          "url": "https://shapely.readthedocs.io/en/stable/predicates.html",
+          "title": "Predicates \u2014 Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_669abeccacc8d416",
+          "text_sha256": "280cdfb8bf8af400e789621fd1a5f1cec1166a3c54f2da6c906428790173f041",
+          "quote": "Return True if A and B spatially overlap.",
+          "url": "https://shapely.readthedocs.io/en/stable/predicates.html",
+          "title": "Predicates \u2014 Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Test a pair of individually valid polygons that overlap and confirm the geometry-validity check passes while a separate prohibited-overlap assertion fails; test a touching-only pair according to chosen predicate semantics."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

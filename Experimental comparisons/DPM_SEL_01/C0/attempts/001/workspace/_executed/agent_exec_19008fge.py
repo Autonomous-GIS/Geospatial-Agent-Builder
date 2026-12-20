@@ -1,0 +1,2 @@
+import pandas as pd,os
+D=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); print(D[D.state=='AZ'].name.value_counts(dropna=False).head(20).to_string()); print(D[D.state=='AZ'][['hospital_id','name','county','status','beds']].head(20).to_string(index=False))

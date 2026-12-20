@@ -1,0 +1,2 @@
+import pandas as pd, os
+W=os.environ['AGENT_WORKSPACE'];df=pd.read_csv(os.path.join(W,'results.csv'));print(df[df.open_hospital_count_within_10km>0][['GEOID','open_hospital_count_within_10km','hospital_names_distances_within_10km']].to_string(index=False));print('word count',len(open(os.path.join(W,'decision_note.md')).read().split()))

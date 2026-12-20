@@ -1,0 +1,207 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_0k_rkm24/skills/python-gis-point-pattern-analysis_r001/SKILL.md",
+    "skill_sha256": "87259f79af54ddfac64ae74fc874d17268cbf6fe6ca31cc359f02e3a2f40d225",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "a403cd0d52af1fae9d51b24bd0980e47fed915c38d6399e6b5e8d208f98037bc"
+    },
+    "goal_sha256": "4d285268bb45d2c6f2e80b19ce45b5c4f8d7095953a929fa478974be5130fab8",
+    "rule_sha256": "73c9defb5f1bfd7380da9f88eb76af2e75a5d243a8a563145db0fc93fab061f0",
+    "limitations": [
+      "Provisional conceptual guidance only: no runnable helper functions were included, and no executable checks passed.",
+      "No independently supplied reference suite was available; run_checks(null) confirmed none configured.",
+      "Fresh baseline-versus-skill comparison was advisory and explicitly did not establish correctness or independent improvement.",
+      "Sources cover pointpats 2.5.5/2.6.0 docs, current GeoPandas CRS docs, SciPy gaussian_kde docs, and a 2023 methods tutorial; versions and APIs should be checked against the actual runtime.",
+      "No real user dataset, domain-specific observation design, advanced spatial window correction, or broad-scale/geodesic workflow was empirically tested."
+    ],
+    "export_hashes": {
+      "SKILL.md": "87259f79af54ddfac64ae74fc874d17268cbf6fe6ca31cc359f02e3a2f40d225"
+    }
+  },
+  "goal": {
+    "title": "Python point-pattern analysis for GIS",
+    "purpose": "Equip a Python GIS agent to choose, implement, interpret, and verify point-pattern analyses without conflating descriptive maps, spatial association, and stochastic inference.",
+    "intended_tasks": [
+      "Inspect and validate point-event data and its spatial reference",
+      "Choose descriptive, nearest-neighbor, quadrat, kernel-density, and spatial point-process methods appropriate to a question",
+      "Define study window and null model; calculate and interpret point-pattern statistics",
+      "Implement analyses with Python GIS/scientific libraries and verify results, assumptions, and sensitivity"
+    ],
+    "context": "User asks for reusable knowledge for a Python-based GIS agent specializing in point-pattern analysis. No domain, data schema, software version, or target application specified; assume general planar point-event analysis and include conditional guidance for geospatial workflows. Include key concepts, methods, when/how, implementation, assumptions, errors, expected outcomes, and verification.",
+    "limits": [
+      "Do not infer a domain-specific null model or claim causality from point pattern alone.",
+      "Distinguish event points from sampled locations, weighted observations, and point features representing lines/polygons.",
+      "Do not prescribe universal bandwidth, cell size, significance threshold, CRS, or study window; make these depend on question/data and test sensitivity.",
+      "Avoid implying that a visual density surface or one statistic establishes clustering or its cause.",
+      "Treat advanced marked, space-time, network-constrained, and inhomogeneous point-process methods as conditional, not default."
+    ],
+    "decisions": [
+      {
+        "id": "data-preflight",
+        "question": "Are the coordinates, geometry, weights/marks, spatial reference, and observation process valid and adequate for the intended point analysis?",
+        "why_it_matters": "Bad geometry, mixed units, duplicates, sampling bias, or an unsuitable coordinate system can dominate all downstream results.",
+        "verification": "Check CRS and units, valid non-empty point geometries, coordinate ranges, duplicate policy, missingness, event/observation definitions, and spatial coverage; report counts and exclusions."
+      },
+      {
+        "id": "window-null",
+        "question": "What study window and stochastic null model match the question and observation process?",
+        "why_it_matters": "Point statistics and significance depend on the boundary/window and null; uniform complete spatial randomness is often implausible.",
+        "verification": "Map and document the observation window and effort/constraints, state the null explicitly, inspect edge effects, and test plausible alternative windows/nulls where conclusions matter."
+      },
+      {
+        "id": "method-choice",
+        "question": "Which descriptive or inferential method answers the question at the relevant spatial scale?",
+        "why_it_matters": "KDE, nearest-neighbor, quadrat counts, Ripley's functions, and local statistics quantify different properties and are not interchangeable.",
+        "verification": "State estimand, scale, parameters, and expected interpretation; compare methods or scales only when they address the same question and account for multiple testing where applicable."
+      },
+      {
+        "id": "implementation",
+        "question": "How should the selected method be implemented with appropriate Python GIS/statistical tools and numerical conventions?",
+        "why_it_matters": "CRS units, edge correction, coordinate order, parameter conventions, and library APIs can silently change results.",
+        "verification": "Use documented APIs and explicit units/parameters; validate with small synthetic patterns, invariants, independent calculations or alternative implementations, and package/version recording."
+      },
+      {
+        "id": "interpretation-validation",
+        "question": "What can be concluded, and how can uncertainty, robustness, and output correctness be assessed?",
+        "why_it_matters": "Descriptive patterns, model-based significance, and causal explanations are distinct; scale and model assumptions can reverse conclusions.",
+        "verification": "Check numerical outputs against theory/simulation, inspect maps/diagnostics, quantify uncertainty with suitable permutation or simulation, assess sensitivity to window/scale/parameters, and limit claims to the design."
+      }
+    ]
+  },
+  "rules": {
+    "preflight-crs": {
+      "id": "preflight-crs",
+      "decision_id": "data-preflight",
+      "trigger": "Coordinates are to be used for planar distances, buffers, areas, KDE bandwidths, or spatial process statistics.",
+      "action": "Inspect the input CRS and units; distinguish assigning metadata from transforming coordinates. Transform to an appropriate local projected CRS with suitable distance/area properties before planar measurement, and preserve the original geographic coordinates for interchange if needed. Do not call set_crs to fix coordinate values.",
+      "limits": "A projected CRS may still distort distances/areas if unsuitable for the region or scale; use geodesic methods or a carefully chosen projection for large extents. CRS alone does not validate the coordinate values or observation process.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Setting a projection may be necessary when for some reason GeoPandas has coordinate data (x-y values), but no information about how those coordinates refer to locations in the real world. Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Use 'GeoSeries.set_crs(crs, allow_override=True)' to overwrite CRS or 'GeoSeries.to_crs(crs)' to reproject geometries.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Confirm known locations and coordinate ranges before/after transformation; verify CRS axis units are linear and inspect distances between known reference locations for plausibility."
+    },
+    "define-window-null": {
+      "id": "define-window-null",
+      "decision_id": "window-null",
+      "trigger": "Any significance test, simulation envelope, point-process estimate, or interpretation of event density/pattern is planned.",
+      "action": "Define the observation window as the region where events could actually have been observed, not automatically the convex hull or point bounding box. State whether the null is homogeneous CSR (uniform independent locations conditional on N or rate), inhomogeneous Poisson, or another mechanism, and model effort/accessibility/inhabitable constraints when relevant. Use the same appropriate window in simulations and account for boundaries.",
+      "limits": "CSR is a benchmark, not an automatic scientifically plausible null. Fitting intensity from the same events can absorb clustering; a valid test must specify how nuisance intensity is estimated and held/refitted under simulations. A hard study boundary is not the same as physical barriers.",
+      "evidence": [
+        {
+          "source_id": "src_0a73c689acc52e8f",
+          "text_sha256": "d26e91c45bc8d7ddd6fe8c4499823779a24eaae48ed45bb7a13082123cf4d9b4",
+          "quote": "the homogeneous, whose realisations in any subset of the observation window are uniform random samples with a constant mean \u03bb, and the inhomogeneous, obtained by replacing the intensity \u03bb by a spatial, temporal or spatio-temporal varying one",
+          "url": "https://doi.org/10.32614/rj-2023-025",
+          "title": "Non-Parametric Analysis of Spatial and Spatio-Temporal Point Patterns"
+        },
+        {
+          "source_id": "src_0a73c689acc52e8f",
+          "text_sha256": "d26e91c45bc8d7ddd6fe8c4499823779a24eaae48ed45bb7a13082123cf4d9b4",
+          "quote": "A spatial point pattern X = {ui}n i=1 is a random collection of points observed within a bounded region of the plane, W \u2282R2.",
+          "url": "https://doi.org/10.32614/rj-2023-025",
+          "title": "Non-Parametric Analysis of Spatial and Spatio-Temporal Point Patterns"
+        }
+      ],
+      "verification": "Map the chosen window against survey/effort/accessible-area layers; ensure every event lies in the intended domain; review simulation placements and repeat conclusions under plausible window/null alternatives."
+    },
+    "choose-estimand-method": {
+      "id": "choose-estimand-method",
+      "decision_id": "method-choice",
+      "trigger": "The analysis question and spatial scale are known or can be operationalized.",
+      "action": "Choose by estimand: map counts/intensity with quadrats or KDE; use nearest-neighbor distances for local spacing; use F for empty-space distance and G for event-to-nearest-event distributions; use K/L for cumulative second-order interaction across a range of radii. Treat centroids/standard deviational ellipse as global summaries, not clustering tests. Choose bandwidth/grid/radius based on process scale and report sensitivity.",
+      "limits": "These methods answer different questions. KDE smooths and can conceal hotspots or create edge artifacts; nearest-neighbor ignores much of the pattern; K is cumulative and can mask scale-specific changes. Do not treat visual hotspots, raw z-scores, or a single CSR comparison as causal explanation.",
+      "evidence": [
+        {
+          "source_id": "src_ba7980c38335f5f7",
+          "text_sha256": "2ddeb8dbfa3c7c2be8e29dc8f84d0b086c6c92dca6692c8249b19a54933e6fef",
+          "quote": "F(d)\n: empty-space function from random locations to events",
+          "url": "https://pysal.org/pointpats/user-guide/ripley.html",
+          "title": "Distance-based statistics in pointpats \u2014 pointpats v2.6.0 Manual"
+        },
+        {
+          "source_id": "src_ba7980c38335f5f7",
+          "text_sha256": "2ddeb8dbfa3c7c2be8e29dc8f84d0b086c6c92dca6692c8249b19a54933e6fef",
+          "quote": "K(d)\n: cumulative inter-event distance function.",
+          "url": "https://pysal.org/pointpats/user-guide/ripley.html",
+          "title": "Distance-based statistics in pointpats \u2014 pointpats v2.6.0 Manual"
+        }
+      ],
+      "verification": "For each output state units, estimand, scale parameters and null (if tested); validate expected direction with synthetic CSR/clustered/regular patterns and compare scale-sensitive diagnostics."
+    },
+    "implement-with-explicit-units": {
+      "id": "implement-with-explicit-units",
+      "decision_id": "implementation",
+      "trigger": "Selecting a Python method and translating GIS geometries into its numeric inputs.",
+      "action": "Extract coordinates in a documented axis order from valid point features; make units, CRS, study window, support/radii, edge correction, weights/marks, random seed and package version explicit. Prefer pointpats for point-pattern summary/simulation tools, GeoPandas/Shapely for vector preparation, SciPy for general computations, and Rasterio for raster products. Inspect the installed version's API before copying examples. For quadrats over irregular windows, account for cell area/intersection with the observation window rather than blindly assuming equal expected counts. For KDE, distinguish probability-density estimator (integrates to one) from event intensity (integrates approximately to event count); do not infer spatial event intensity from SciPy gaussian_kde without scaling and boundary treatment.",
+      "limits": "Library defaults, parameter conventions and edge-correction support vary by version. Generic SciPy KDE is not automatically GIS edge-corrected; quadrat tests using equal expected counts are unsafe for unequal-area clipped cells unless the estimator/test handles that design. Never silently drop duplicates or out-of-window events.",
+      "evidence": [
+        {
+          "source_id": "src_c673a59ad6afe391",
+          "text_sha256": "4875c9e7afe90bcd8ad0973810ce51c675f58e1794a6668645c9914d8e65b907",
+          "quote": "The default chi-square statistic uses\nequal expected counts\nacross included cells.",
+          "url": "https://pysal.org/pointpats/user-guide/Quadrat_statistics.html",
+          "title": "Quadrat-based statistics in pointpats \u2014 pointpats v2.5.5 Manual"
+        },
+        {
+          "source_id": "src_4914e25a70c44275",
+          "text_sha256": "2063c3598040ed1110dab98d056ebcce0c53b9800bdfb07147f1e9d6f5cb9d03",
+          "quote": "The method used to calculate the bandwidth factor.",
+          "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html?highlight=gaussian+kde",
+          "title": "gaussian_kde \u2014 SciPy v1.18.0 Manual"
+        }
+      ],
+      "verification": "Record dependency versions and parameters; cross-check a small hand-computable quadrat or distance example; verify KDE surface's numerical integral against intended units; compare simulations with expected behavior and test edge cells/window membership."
+    },
+    "interpret-and-verify": {
+      "id": "interpret-and-verify",
+      "decision_id": "interpretation-validation",
+      "trigger": "A statistic, map, or hypothesis-test result is ready to report.",
+      "action": "Separate descriptive pattern from inferential evidence and causal explanation. For simulated tests, compare observed statistic to simulations under the stated null in the same window; use appropriate global envelopes or multiplicity control when evaluating many radii/local tests. Report Monte Carlo resolution, number of simulations, uncertainty and sensitivity to scale/window/null. Explain what departures mean at specified scales, not as universal clustering or repulsion.",
+      "limits": "A small p-value rejects the chosen null, not all possible nulls or a causal mechanism. Pointwise envelopes are not automatically simultaneous/global tests; repeated scales and local tests inflate false positives. A non-significant result does not establish CSR, particularly with low power or few points.",
+      "evidence": [
+        {
+          "source_id": "src_ba7980c38335f5f7",
+          "text_sha256": "2ddeb8dbfa3c7c2be8e29dc8f84d0b086c6c92dca6692c8249b19a54933e6fef",
+          "quote": "Simulate many CSR patterns in the same hull.",
+          "url": "https://pysal.org/pointpats/user-guide/ripley.html",
+          "title": "Distance-based statistics in pointpats \u2014 pointpats v2.6.0 Manual"
+        },
+        {
+          "source_id": "src_ba7980c38335f5f7",
+          "text_sha256": "2ddeb8dbfa3c7c2be8e29dc8f84d0b086c6c92dca6692c8249b19a54933e6fef",
+          "quote": "Return the observed statistic, the simulated statistics, and Monte Carlo p-values at each distance.",
+          "url": "https://pysal.org/pointpats/user-guide/ripley.html",
+          "title": "Distance-based statistics in pointpats \u2014 pointpats v2.6.0 Manual"
+        },
+        {
+          "source_id": "src_0a73c689acc52e8f",
+          "text_sha256": "d26e91c45bc8d7ddd6fe8c4499823779a24eaae48ed45bb7a13082123cf4d9b4",
+          "quote": "This is a difficult task since, in general, there is only a single set of points or realisation of the point process.",
+          "url": "https://doi.org/10.32614/rj-2023-025",
+          "title": "Non-Parametric Analysis of Spatial and Spatio-Temporal Point Patterns"
+        }
+      ],
+      "verification": "Use reproducible simulation seeds; confirm observed curve, envelopes and p-values are aligned to same radius support; validate counts/units and sample simulations visually; test whether substantive conclusions persist under reasonable modeling alternatives."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

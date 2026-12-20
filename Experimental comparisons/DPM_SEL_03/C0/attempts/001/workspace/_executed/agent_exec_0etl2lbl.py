@@ -1,0 +1,3 @@
+import os,geopandas as gpd,pandas as pd
+D=os.environ['AGENT_DATA_DIR'];r=gpd.read_file(D+'/roads_pa.gpkg');c=gpd.read_file(D+'/counties.geojson'); p=c[c.GEOID=='42027'].geometry.iloc[0];x=r.loc[r.geometry.intersects(p)].copy();x['wkb']=x.geometry.to_wkb();d=x[x.wkb.duplicated(keep=False)]; groups=list(d.groupby('wkb'))
+for key,g in groups[:10]: print(g[['LINEARID','FULLNAME','RTTYP','MTFCC','county_geoid']].to_string(index=False), '\n')

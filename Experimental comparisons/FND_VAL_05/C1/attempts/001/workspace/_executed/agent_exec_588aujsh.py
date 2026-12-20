@@ -1,0 +1,3 @@
+import os,pandas as pd, geopandas as gpd
+D=os.environ['AGENT_DATA_DIR']; h=pd.read_csv(D+'/hospitals.csv'); h['cf']=pd.to_numeric(h.county_fips,errors='coerce')
+k=h[h.cf.eq(53033)]; print('King total',len(k),'status',k.status.value_counts(dropna=False).to_dict(),'types open',k[k.status.str.strip().str.upper().eq('OPEN')].type.value_counts().to_dict()); print('IDs duplicate',h.hospital_id.duplicated().sum()); print('WA open',((h.state=='WA')&(h.status.str.strip().str.upper()=='OPEN')).sum())

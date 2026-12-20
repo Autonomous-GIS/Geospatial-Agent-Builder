@@ -1,0 +1,80 @@
+{
+  "objective": "Compute developed-land share for Maricopa County, Arizona census tracts from supplied categorical raster and deliver reusable code, tract GeoPackage, and validation CSV.",
+  "definitions": {
+    "population": "tracts_az.gpkg features STATEFP=04 and COUNTYFP=013 (Maricopa County)",
+    "developed_classes": [
+      21,
+      22,
+      23,
+      24
+    ],
+    "share": "valid raster cell area in classes 21-24 / valid raster cell area within tract",
+    "pixel_membership": "pixel-center inclusion (all_touched=False); raster nodata/mask excluded",
+    "area": "pixel count multiplied by projected grid pixel area, converted to m\u00b2"
+  },
+  "method": "Rasterio blockwise processing of source native blocks; STRtree finds intersecting tract geometries, rasterize tract IDs per block, accumulate valid/developed pixel counts; no full raster load.",
+  "inputs": [
+    {
+      "path": "input/landcover_az.tif",
+      "observed": "22528x24576, 1-band uint8, 30m EPSG:5070, nodata=0, tiled 512x512; observed categories include 21-24; mask nodata"
+    },
+    {
+      "path": "input/tracts_az.gpkg",
+      "observed": "layer tracts, 1765 Polygon features, EPSG:4326; county selection by STATEFP/COUNTYFP"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "developed_area.py",
+      "description": "Reusable bounded-window function/CLI; developed classes configurable."
+    },
+    {
+      "path": "maricopa_developed.gpkg",
+      "description": "EPSG:4326 GeoPackage with 1009 Maricopa tract features and computed values."
+    },
+    {
+      "path": "validation.csv",
+      "description": "Synthetic fixture results, full output QA, and classification/memory assumptions."
+    }
+  ],
+  "completed_operations": [
+    "Inspected raster metadata, block shape, class histogram and vector layer/fields.",
+    "Implemented developed_area.py with blockwise raster processing, tract STRtree, explicit developed codes and output attributes.",
+    "Ran synthetic analytic and 2x2 chunk-equivalence tests (10 valid pixels, 6 developed; exact 0.6 share, including valid zero and nodata holes).",
+    "Processed Maricopa County tracts and reopened/checked output GeoPackage.",
+    "Created validation.csv with synthetic and output QA checks; final run used 512x512 blocks, a 1,048,576-pixel window cap, and a 64 MiB GDAL cache."
+  ],
+  "assumptions": [
+    "Raster values 21-24 are the developed categories (NLCD-style developed intensity classes); no external category legend was supplied.",
+    "Share denominator is all non-nodata raster-covered land-cover pixels in tract, not Census ALAND and not whole tract area.",
+    "Pixel-center boundary inclusion is the zonal rule; raster is equal-area projected so cell area is constant."
+  ],
+  "validation_gates": [
+    "synthetic raster with non-square dimensions, valid zero and nodata holes compared to analytic values",
+    "output metadata/tract count/share range/area consistency",
+    "memory bounded by raster block plus per-window arrays"
+  ],
+  "next_action": "Deliver files and explain class/denominator/boundary assumptions and validation.",
+  "computed_summary": {
+    "tracts": 1009,
+    "tracts_with_valid_raster": 1009,
+    "valid_pixels": 26550250,
+    "developed_pixels": 3776777,
+    "developed_area_m2": 3399099300.0,
+    "valid_area_m2": 23895225000.0,
+    "share_min": 2.1114567644036544e-05,
+    "share_max": 1.0
+  },
+  "unresolved_assumptions": [
+    "Peak RSS was not measured; memory is bounded algorithmically by window cap and raster blocks, rather than empirically benchmarked.",
+    "Developed class semantics need confirmation against the raster product legend; values 21-24 are assumed NLCD-style developed classes.",
+    "Pixel-center rule and valid raster pixel denominator are stated choices; different all-touched or denominator policy would alter outputs."
+  ],
+  "memory_controls": {
+    "default_window": "512x512 native raster blocks",
+    "max_window_pixels": 1048576,
+    "gdal_cache_bytes": 67108864,
+    "peak_rss_measured": false,
+    "assessment": "Working arrays are bounded per window; for this supplied 1009-tract vector and 1-band byte raster the design is comfortably below 2 GB, but peak RSS was not empirically measured."
+  }
+}

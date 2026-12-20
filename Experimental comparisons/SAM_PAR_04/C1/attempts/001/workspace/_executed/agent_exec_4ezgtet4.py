@@ -1,0 +1,2 @@
+import os, pandas as pd, geopandas as gpd
+r=os.environ['AGENT_DATA_DIR']; h=pd.read_csv(r+'/hospitals.csv'); print(h[(h.state=='PA') & (h.county.str.contains('Centre',case=False,na=False))].to_string(index=False)); print('\nroad layers',gpd.list_layers(r+'/roads_pa.gpkg').to_string(index=False)); c=gpd.read_file(r+'/counties.geojson'); print('\ncounty fields',c.columns.tolist(), 'CRS', c.crs); print(c[c.NAME.str.contains('Centre',case=False,na=False)][['GEOID','NAME','geometry']].to_string(index=False))

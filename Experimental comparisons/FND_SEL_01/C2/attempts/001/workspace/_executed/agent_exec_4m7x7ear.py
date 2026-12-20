@@ -1,0 +1,3 @@
+import pandas as pd, os
+from pathlib import Path
+p=Path(os.environ['AGENT_WORKSPACE']); d=pd.read_csv(p/'tract_proximity.csv'); print('nearest county distribution',d.nearest_hospital_county.value_counts().to_dict()); print('outside nearest n',int((d.nearest_hospital_county!='Centre').sum())); print('unique nearest ids',d.nearest_hospital_id.nunique()); print('output shapes',d.shape,pd.read_csv(p/'county_context.csv').shape); print(pd.read_csv(p/'county_context.csv').to_string(index=False))

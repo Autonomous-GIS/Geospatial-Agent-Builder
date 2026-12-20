@@ -1,0 +1,3 @@
+import os,subprocess,sys,pathlib
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']); p=subprocess.run([sys.executable,str(ws/'analysis.py')],capture_output=True,text=True);print(p.stdout);print(p.stderr);print('exit',p.returncode)
+s=__import__('pandas').read_csv(ws/'cluster_summary.csv');print(s[['cluster_id','mean_rep_point_lon','mean_rep_point_lat','population_est','below_poverty_est']].to_string(index=False))

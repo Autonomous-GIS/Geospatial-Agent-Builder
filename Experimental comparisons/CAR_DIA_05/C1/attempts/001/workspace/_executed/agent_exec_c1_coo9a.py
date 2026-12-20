@@ -1,0 +1,4 @@
+import geopandas as gpd,pandas as pd,os,numpy as np
+p=os.environ['AGENT_DATA_DIR']; c=gpd.read_file(p+'/counties.geojson'); r=gpd.read_file(p+'/roads_wa.gpkg'); pop=pd.read_csv(p+'/county_population.csv',dtype={'GEOID':str})
+wa=c[c.STATEFP=='53'].copy();print('WA',len(wa),wa.NAME.sort_values().tolist());print('road states',r.state_code.value_counts().to_dict(),'county distinct',r.county_geoid.nunique());print('pop WA',pop[pop.state_fips==53].shape, pop[pop.state_name=='Washington'].head().to_dict('records'))
+print('wa geoid',wa.GEOID.head().tolist());print('pop codes',pop[pop.state_fips==53].GEOID.head().tolist()); print('roads geoid examples',r.county_geoid.unique()[:5]);print('nulls',r.geometry.isna().sum(),r.geometry.is_empty.sum())

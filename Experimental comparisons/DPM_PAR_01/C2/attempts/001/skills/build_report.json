@@ -1,0 +1,350 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_0v2a1v4p/skills/python-gis-monitoring-harmonization_r001/SKILL.md",
+    "skill_sha256": "9fd11c4122f5c0def5005d3619e20cb78a21776ba43b7bd668c5595168c4f346",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "aefcc853bb3063ce3603a055255fa5079ca60ba55ad49f76debfd4df10caec8d",
+      "temporal_cases.json": "e685bc02a27e68ff097ce02f7a39385dd212f792f3630b4836a48cecfa699f69",
+      "temporal_utils.py": "0dcb5eed91a587e9521d9a1e46accd6f052855c8021308ce36fe33503a0e7e60"
+    },
+    "goal_sha256": "84ba96c7ac9e6b40b7568ae70c5347ad861c27ec9a7455993c3ed31a51ea2bbc",
+    "rule_sha256": "5e24d3fe486bc8dc2082720131b9480ba29cc297d8de65ad9343248d93b0c788",
+    "limitations": [
+      "No monitoring domain, source dataset, target schema, jurisdiction, acceptable uncertainty, or downstream analysis was supplied; source-specific equivalence, quality flags, CRS/timezone assumptions and thresholds must be established at use time.",
+      "The helper temporal_utils.py is intentionally limited to offset-aware ISO-8601 instants. It does not resolve naive local time, arbitrary provider formats, DST ambiguity, measurement-unit conversions, geospatial transformations, or provider-specific QC semantics.",
+      "The seven passing checks are builder-authored tests for that helper and are not independent reference cases, validation of a production dataset, or evidence that the guidance improves performance over a baseline.",
+      "Cited standards/API documentation support selected modeling and software semantics only; verify current package versions and authoritative domain-specific protocols."
+    ],
+    "export_hashes": {
+      "SKILL.md": "9fd11c4122f5c0def5005d3619e20cb78a21776ba43b7bd668c5595168c4f346",
+      "temporal_cases.json": "e685bc02a27e68ff097ce02f7a39385dd212f792f3630b4836a48cecfa699f69",
+      "temporal_utils.py": "0dcb5eed91a587e9521d9a1e46accd6f052855c8021308ce36fe33503a0e7e60"
+    }
+  },
+  "goal": {
+    "title": "Python GIS monitoring-data harmonization",
+    "purpose": "Equip a Python-based GIS agent to assess, harmonize, validate, and document heterogeneous environmental or geospatial monitoring datasets without silently changing their meaning.",
+    "intended_tasks": [
+      "Profile source monitoring records and metadata; identify incompatible definitions, units, temporal and spatial reference systems, sampling designs, and quality flags.",
+      "Design defensible harmonization steps for units, identifiers, dates/times, coordinates and CRS, geometry, taxonomies, missingness, and measurement semantics.",
+      "Implement reproducible transformations and cross-source validation in Python GIS/data tooling.",
+      "Produce harmonized outputs with provenance, uncertainty and explicit exclusions; assess comparability and fitness for downstream analysis."
+    ],
+    "context": "Broad, reusable capability request. Assume inputs may be tabular observations with coordinates or GIS layers, multiple providers, variable schema and quality, and Python tools such as pandas/geopandas/pyproj/Shapely. No specific monitoring domain, jurisdiction, target schema, resolution, CRS or downstream model is specified; do not impose one. The task is harmonization, not merely file conversion or forcing every dataset into a single schema.",
+    "limits": [
+      "Do not infer equivalence from matching labels, numeric ranges, units, or coordinate columns alone; confirm measurement definitions, methods, temporal support, sampling population and spatial meaning.",
+      "Do not fabricate missing values, metadata, accuracy, taxonomy mappings, timestamps, or coordinate transformations. Retain source values and record assumptions/mapping confidence.",
+      "No universal target schema, spatial/temporal resolution, CRS, tolerances, interpolation, aggregation or quality thresholds can be prescribed without use case and authoritative metadata.",
+      "Distinguish technical interoperability from scientific comparability; retain incomparable data as separate strata where needed.",
+      "Use authoritative source-specific specifications and current software docs for semantics; offline/code recommendations should be version-aware. Avoid claiming validation of a particular data source or production pipeline."
+    ],
+    "decisions": [
+      {
+        "id": "scope",
+        "question": "What constitutes a harmonization target and which attributes can safely be normalized versus must remain source-specific?",
+        "why_it_matters": "Prematurely flattening observation semantics can make records appear comparable when they are not.",
+        "verification": "Check target schema and mapping rules against source data dictionaries/protocols; retain original fields and document unmapped or conditional mappings."
+      },
+      {
+        "id": "measurement",
+        "question": "Are observations comparable in parameter definition, units, method, temporal support, sampling design, and quality status?",
+        "why_it_matters": "Unit conversion alone does not establish scientific equivalence; wrong aggregation or mapping biases analyses.",
+        "verification": "Trace each mapped concept to authoritative definitions; test dimensional conversions and inspect source-specific method/flag distributions and representative records."
+      },
+      {
+        "id": "spatial",
+        "question": "How should coordinates/geometries, CRS, spatial precision, positional uncertainty, and spatial support be reconciled?",
+        "why_it_matters": "Axis-order, datum, CRS and point-versus-area mistakes can displace or distort observations; reprojection cannot repair unknown CRS or false precision.",
+        "verification": "Check CRS metadata and transformation provenance, bounds/known control locations, geometry validity, units and positional uncertainty; compare before/after samples."
+      },
+      {
+        "id": "temporal",
+        "question": "How should timestamps, calendar/time zone, interval and temporal support be normalized without inventing precision?",
+        "why_it_matters": "Date-only, local-time, interval and instant observations are not interchangeable; timezone or aggregation mistakes shift comparisons.",
+        "verification": "Use known event examples and metadata; test parse failures, timezone offsets, daylight/calendar boundaries, interval inclusivity and aggregation against source definitions."
+      },
+      {
+        "id": "quality",
+        "question": "How to represent missingness, duplicates, flags, outliers, conflicts and mapping uncertainty while preserving auditability?",
+        "why_it_matters": "Silent deletion, deduplication or imputation can alter monitoring evidence and undermine reproducibility.",
+        "verification": "Reconcile counts and value distributions before/after, inspect each exclusion/transformation reason, use invariant and round-trip checks, and retain provenance."
+      },
+      {
+        "id": "implementation",
+        "question": "What Python GIS workflow and validation tests are suitable for heterogeneous monitoring data and the selected target?",
+        "why_it_matters": "A reproducible, fail-visible pipeline avoids silent schema/CRS coercion, invalid geometry, precision loss and non-deterministic outputs.",
+        "verification": "Exercise representative and adversarial records, schema/type/CRS assertions, conversion reversibility, spatial plausibility, deterministic reruns, and output reopen/read-back."
+      }
+    ]
+  },
+  "rules": {
+    "scope-preserve-semantic-observation": {
+      "id": "scope-preserve-semantic-observation",
+      "decision_id": "scope",
+      "trigger": "When integrating sources or designing a common observation table, before renaming or collapsing fields.",
+      "action": "Model an observation as a result about an observed property of a feature of interest made using a procedure, while preserving each source's native identifier, field and source metadata. Normalize only fields whose semantics are evidenced; keep source-specific method, sampling support and unmapped concepts as explicit fields or separate strata.",
+      "limits": "The OGC model is a useful conceptual scaffold, not a mandated target schema; it does not establish equivalence of source terms or prescribe a domain-specific schema.",
+      "evidence": [
+        {
+          "source_id": "src_c0c5a90365449636",
+          "text_sha256": "be173401ea3f21bb2904c5d9ca8c2b349e0d12997f1f3bd667439255407a09bf",
+          "quote": "Base type for Observations. Observation is an act (\"event\"), whose result is an estimate of the value of a property of the feature of interest. The observed property may be any property associated with the type of the feature of interest.",
+          "url": "http://opengis.net/om/2.0",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Review a sample of source records and dictionaries against the mapped observation, feature, property, procedure, result and original ID fields; ensure unrecognized concepts remain traceable rather than merged."
+    },
+    "measurement-only-map-verified-units": {
+      "id": "measurement-only-map-verified-units",
+      "decision_id": "measurement",
+      "trigger": "When mapping variables or converting measurement values across monitoring sources.",
+      "action": "Compare parameter definitions, matrix/media, basis (for example dissolved vs total), method, detection limits, sampling support and quality flags. Map labels only when definitions are demonstrably equivalent; keep uncertain mappings separate. Normalize units with explicit codes and tested conversions only after semantic compatibility is established; preserve raw value and raw unit.",
+      "limits": "UCUM encodes units and dimensional relations but cannot establish analyte/method equivalence or treatment of censored values. Do not convert across dimensions or assume all conversions are multiplicative; temperature offsets and logarithmic units need special care.",
+      "evidence": [
+        {
+          "source_id": "src_c0c5a90365449636",
+          "text_sha256": "be173401ea3f21bb2904c5d9ca8c2b349e0d12997f1f3bd667439255407a09bf",
+          "quote": "Concrete observation types must add a *result* property of a suitable type.",
+          "url": "http://opengis.net/om/2.0",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_75eaee9134c824a8",
+          "text_sha256": "ed473342e620760656aa3a76970b2c6a292446b9f8ba53bda47ed45d93550ccb",
+          "quote": "The Unified Code for Units of Measure (UCUM) is a code system",
+          "url": "https://ucum.org/about",
+          "title": "About UCUM"
+        }
+      ],
+      "verification": "Test conversions with known examples and dimension checks; compare raw and normalized values and round-trip within an explicit numeric tolerance; inspect methods, flags and definition mappings by source."
+    },
+    "spatial-crs-assign-vs-transform": {
+      "id": "spatial-crs-assign-vs-transform",
+      "decision_id": "spatial",
+      "trigger": "When converting coordinate columns to geometry, reconciling layers, computing distances/areas, or exporting a target CRS.",
+      "action": "Establish source CRS from trustworthy metadata; check coordinate order and plausible bounds/known locations. Use set_crs only to declare a known CRS for unchanged coordinates; use to_crs to transform coordinates. Choose a target CRS suitable for the geographic extent and intended metric operation, and retain source geometry/CRS and transformation provenance where material.",
+      "limits": "Do not guess CRS from numeric bounds alone, assign a CRS to unknown coordinates, or interpret a transformation as improving positional accuracy. Geographic degrees are not metric units; local projected CRS may be unsuitable for large/multi-zone areas.",
+      "evidence": [
+        {
+          "source_id": "src_01851e779e8d3ebd",
+          "text_sha256": "b623b4cf0771ceb7a6dc1692afa0c3526c752346fd5bac13e32e69f0159fb6c0",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/v1.1.4/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_01851e779e8d3ebd",
+          "text_sha256": "b623b4cf0771ceb7a6dc1692afa0c3526c752346fd5bac13e32e69f0159fb6c0",
+          "quote": "Re-projecting is the process of changing the representation of locations from one coordinate system to another.",
+          "url": "https://geopandas.org/en/v1.1.4/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Assert source and output CRS; check coordinate bounds and selected known control points; inspect sample geometry before/after; verify expected extent, units, validity and plausible displacement. Compare distances/areas in a suitable projected CRS."
+    },
+    "temporal-preserve-time-roles": {
+      "id": "temporal-preserve-time-roles",
+      "decision_id": "temporal",
+      "trigger": "When parsing timestamps, aligning source observations, assigning time bins, or comparing time series.",
+      "action": "Keep phenomenon/observation time distinct from result/availability time and valid-time intervals. Parse according to source format and documented timezone; retain original timestamp and precision. For known offset-aware instants, normalize to UTC for comparisons while preserving source zone/offset; localize naive local times only with a documented zone and daylight-saving policy. Represent date-only and interval values without inventing a precise instant.",
+      "limits": "UTC normalization does not resolve ambiguous/missing local times or identify what timestamp means. Do not silently use errors='coerce' without reporting failures. Aggregation and interval boundaries depend on sampling semantics and analysis objective.",
+      "evidence": [
+        {
+          "source_id": "src_c0c5a90365449636",
+          "text_sha256": "be173401ea3f21bb2904c5d9ca8c2b349e0d12997f1f3bd667439255407a09bf",
+          "quote": "The attribute phenomenonTime:TM_Object shall describe the time that the result (6.2.2.9) applies to the property of the feature-of-interest (6.2.2.7).",
+          "url": "http://opengis.net/om/2.0",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_c0c5a90365449636",
+          "text_sha256": "be173401ea3f21bb2904c5d9ca8c2b349e0d12997f1f3bd667439255407a09bf",
+          "quote": "The attribute resultTime:TM_Instant shall describe the time when the result became available",
+          "url": "http://opengis.net/om/2.0",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Test known timestamp examples with zones/offsets, invalid and ambiguous local times, day/month boundaries and date-only values; report parse failures; confirm UTC conversion preserves instants and leave intervals/precision unchanged."
+    },
+    "quality-retain-audit-trail": {
+      "id": "quality-retain-audit-trail",
+      "decision_id": "quality",
+      "trigger": "When handling missing values, quality flags, suspected duplicates, outliers, conflicting records, or exclusion/imputation decisions.",
+      "action": "Preserve raw values, flags, identifiers and source rows. Add explicit normalized/derived fields and transformation/exclusion reasons; distinguish source-missing, not measured, censored, invalid and unknown where source semantics support it. Treat duplicate detection as a review candidate based on domain keys and time/space tolerances; do not delete or impute without a documented analytical rule. Retain a source-to-output lineage and mapping confidence.",
+      "limits": "No universal quality-flag interpretation, outlier threshold, deduplication key, imputation or positional tolerance exists. Do not equate blank/zero, collapse conflicting records, or discard flagged rows merely because one source differs.",
+      "evidence": [
+        {
+          "source_id": "src_c0c5a90365449636",
+          "text_sha256": "be173401ea3f21bb2904c5d9ca8c2b349e0d12997f1f3bd667439255407a09bf",
+          "quote": "The association ProcessUsed shall link the OM_Observation to the OM_Process (6.2.3) used to generate the result.",
+          "url": "http://opengis.net/om/2.0",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_c0c5a90365449636",
+          "text_sha256": "be173401ea3f21bb2904c5d9ca8c2b349e0d12997f1f3bd667439255407a09bf",
+          "quote": "The attribute resultTime:TM_Instant shall describe the time when the result became available",
+          "url": "http://opengis.net/om/2.0",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Reconcile row counts through each step; report missingness, flags, duplicates and exclusions by source and reason; inspect changed records; test that raw source values remain recoverable and reruns are deterministic."
+    },
+    "implementation-stage-and-assert": {
+      "id": "implementation-stage-and-assert",
+      "decision_id": "implementation",
+      "trigger": "When writing a repeatable ETL pipeline for heterogeneous table and geospatial monitoring sources.",
+      "action": "Implement per-source, staged transformations with explicit schema/crosswalk configuration, source lineage and validation rather than opaque coercive concatenation. In GeoPandas distinguish CRS declaration (`set_crs`) from coordinate transformation (`to_crs`); in pandas report invalid datetime parse results if coercing. Pin/document relevant software and CRS operations, write output, reopen it, and assert schema, counts, CRS and types.",
+      "limits": "These APIs do not supply domain-specific schema, timezone meaning, a valid CRS, measurement equivalence, or thresholds. Confirm current package docs/versions and validate actual inputs; do not interpret API success as scientific correctness.",
+      "evidence": [
+        {
+          "source_id": "src_01851e779e8d3ebd",
+          "text_sha256": "b623b4cf0771ceb7a6dc1692afa0c3526c752346fd5bac13e32e69f0159fb6c0",
+          "quote": "The coordinate reference system (CRS) is important because the geometric shapes in a GeoSeries or GeoDataFrame object are simply a collection of coordinates in an arbitrary space.",
+          "url": "https://geopandas.org/en/v1.1.4/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_7d091dddf7ece3f9",
+          "text_sha256": "e8fefe798e5fdba1e3d536e3de44469dd63241e2b1e322c2b9e3c16adbe07a97",
+          "quote": "Convert argument to datetime.",
+          "url": "https://pandas.pydata.org/pandas-docs/version/2.1/reference/api/pandas.to_datetime.html",
+          "title": "pandas 2.1.4 documentation"
+        }
+      ],
+      "verification": "Run source-specific and adversarial tests for missing/invalid metadata, parse failures, unknown units, CRS mismatch, empty/invalid geometries and duplicates; check invariants, row-count accounting and deterministic reruns; reopen exports and verify CRS/schema/data types."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "z_suffix",
+          "reference": "ISO-8601 Z denotes UTC; stdlib datetime conversion to UTC is exact.",
+          "origin": "builder_authored",
+          "expected": {
+            "status": "ok",
+            "utc": "2024-01-01T00:30:00Z"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "status": "ok",
+            "utc": "2024-01-01T00:30:00Z"
+          }
+        },
+        {
+          "id": "offset_equivalence",
+          "reference": "UTC normalization preserves the represented instant; +01:00 subtracts one hour.",
+          "origin": "builder_authored",
+          "expected": {
+            "status": "ok",
+            "utc": "2024-01-01T00:30:00Z"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "status": "ok",
+            "utc": "2024-01-01T00:30:00Z"
+          }
+        },
+        {
+          "id": "naive_not_utc",
+          "reference": "No timezone is supplied; helper policy must not invent UTC/local timezone.",
+          "origin": "builder_authored",
+          "expected": {
+            "status": "timezone_missing",
+            "utc": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "status": "timezone_missing",
+            "utc": null
+          }
+        },
+        {
+          "id": "date_only_not_instant",
+          "reference": "A date-only value has no declared timezone or time-of-day; do not fabricate an instant.",
+          "origin": "builder_authored",
+          "expected": {
+            "status": "timezone_missing",
+            "utc": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "status": "timezone_missing",
+            "utc": null
+          }
+        },
+        {
+          "id": "invalid",
+          "reference": "February 30 is not a valid Gregorian calendar date.",
+          "origin": "builder_authored",
+          "expected": {
+            "status": "invalid",
+            "utc": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "status": "invalid",
+            "utc": null
+          }
+        },
+        {
+          "id": "missing",
+          "reference": "Missing input is distinct from parse failure.",
+          "origin": "builder_authored",
+          "expected": {
+            "status": "missing",
+            "utc": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "status": "missing",
+            "utc": null
+          }
+        },
+        {
+          "id": "blank",
+          "reference": "Whitespace-only input is treated as absent after stripping.",
+          "origin": "builder_authored",
+          "expected": {
+            "status": "missing",
+            "utc": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "status": "missing",
+            "utc": null
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/temporal_utils.py": "0dcb5eed91a587e9521d9a1e46accd6f052855c8021308ce36fe33503a0e7e60"
+      },
+      "suite_sha256": "000e16a5f4aecdd5967c65c988b994107c2eb6c5e61dbedd6bf509a0403f1714",
+      "draft_sha256": "aefcc853bb3063ce3603a055255fa5079ca60ba55ad49f76debfd4df10caec8d",
+      "asset_hashes": {
+        "SKILL.md": "aefcc853bb3063ce3603a055255fa5079ca60ba55ad49f76debfd4df10caec8d",
+        "temporal_cases.json": "e685bc02a27e68ff097ce02f7a39385dd212f792f3630b4836a48cecfa699f69",
+        "temporal_utils.py": "0dcb5eed91a587e9521d9a1e46accd6f052855c8021308ce36fe33503a0e7e60"
+      },
+      "goal_sha256": "84ba96c7ac9e6b40b7568ae70c5347ad861c27ec9a7455993c3ed31a51ea2bbc",
+      "rule_sha256": "5e24d3fe486bc8dc2082720131b9480ba29cc297d8de65ad9343248d93b0c788"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

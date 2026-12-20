@@ -1,0 +1,225 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_s2ezsq3p/skills/python-gis-road-infrastructure-indicators_r001/SKILL.md",
+    "skill_sha256": "e04d0c4bda2466a77f65e8ed59d138b35bc0a47c93c383844f286cd78b2f2686",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "914a03e916d6d6d2b2b3772219ad641c01ba88c4352bc256baa6a0f3b8fe39c4",
+      "road_metric_cases.json": "43ac2d53e15016bb76c60a64a4674065636ee19a0b1cb4b8fd96c9319026741d",
+      "road_metrics.py": "1e4a14f3f56b1ff35a7729bfe0903f5c29bafd310e2899a5aebcdd7884d60a95"
+    },
+    "goal_sha256": "0cc11ffcd506a971004dc2ef12f741e6ffee14763774a594d8a52b08f0b4e778",
+    "rule_sha256": "085c69f20e960fb0db4992457e30391d5af819a5ecedb621eb77f6717ee37170",
+    "limitations": [
+      "Only the dependency-free ratio helper was executed against self-authored numerical and boundary cases; GeoPandas overlay, CRS selection, graph construction, routing, and raster population methods are guidance examples and were not integration-tested on real geospatial inputs.",
+      "No independently supplied reference suite or independent expert review was available; passing helper tests do not validate the conceptual GIS guidance or data fitness.",
+      "Indicator definitions remain source-, jurisdiction-, purpose-, geography-, and date-dependent; no universal road-class filter, access threshold, or topology policy is established.",
+      "The package does not establish universal correctness or prove improvement over an unassisted agent."
+    ],
+    "export_hashes": {
+      "SKILL.md": "e04d0c4bda2466a77f65e8ed59d138b35bc0a47c93c383844f286cd78b2f2686",
+      "road_metric_cases.json": "43ac2d53e15016bb76c60a64a4674065636ee19a0b1cb4b8fd96c9319026741d",
+      "road_metrics.py": "1e4a14f3f56b1ff35a7729bfe0903f5c29bafd310e2899a5aebcdd7884d60a95"
+    }
+  },
+  "goal": {
+    "title": "Python GIS road-infrastructure indicators",
+    "purpose": "Equip a Python-based GIS agent to compute, interpret, and QA common road-network infrastructure indicators from vector road data and supporting spatial data, while making assumptions and uncertainty explicit.",
+    "intended_tasks": [
+      "Inspect, clean, and harmonize road-centerline data for analysis",
+      "Compute descriptive road supply, density, composition, connectivity, and accessibility indicators",
+      "Select suitable planar or network-based methods for a stated geography and purpose",
+      "Validate outputs with geometric, topological, statistical, and visual checks"
+    ],
+    "context": "Assume common inputs are road line features, administrative or analytic polygons, an appropriate projected CRS, and optionally population or destinations. The exact source, road schema, geography, and indicator definitions will vary; do not assume OSM or a particular country. Favor transparent, reproducible Python patterns using GeoPandas/Shapely and NetworkX/OSMnx when appropriate. Results are analytical measures, not direct proof of service quality or real-world access.",
+    "limits": [
+      "Do not silently prescribe a single road-class inclusion rule, denominator, boundary allocation method, or connectivity definition; expose and document choices.",
+      "Do not infer traffic, road condition, safety, legal access, or travel time from centerlines alone.",
+      "Do not present straight-line proximity as network accessibility, nor aggregate density as equitable access.",
+      "Do not treat topology-derived connectivity as verified routability without suitable network attributes and QA.",
+      "No fixed schema or output format is assumed; adapt field names and CRS to available data."
+    ],
+    "decisions": [
+      {
+        "id": "source-prep",
+        "question": "Are the road geometries, attributes, CRS, and analysis extent sufficiently fit for the intended indicator, and what transformations or exclusions are defensible?",
+        "why_it_matters": "Invalid geometries, duplicate segments, unsuitable CRS, inconsistent classes, and clipped data can bias every downstream indicator.",
+        "verification": "Check CRS units and projection suitability, null/empty/invalid geometry, duplicates and class distributions, spatial coverage, and before/after feature and length totals."
+      },
+      {
+        "id": "indicator-definition",
+        "question": "Which road-infrastructure indicator and operational definition answer the user\u2019s question, including road inclusion, denominator, aggregation geography, and boundary treatment?",
+        "why_it_matters": "Different definitions of road supply and denominator can yield materially different results that are not interchangeable.",
+        "verification": "State formula, units, class filters, denominator, spatial allocation, and comparison basis; reproduce a small hand-calculated example."
+      },
+      {
+        "id": "network-analysis",
+        "question": "Does the task require planar road supply/composition or graph-based connectivity/accessibility, and what graph construction and cost assumptions are valid?",
+        "why_it_matters": "Network metrics require connectivity and routing semantics; planar intersections, grade separation, directionality, and missing speed/cost fields can invalidate results.",
+        "verification": "Inspect graph components, degree and isolated nodes, edge lengths/costs, direction rules, and compare selected routes or network measures against known cases."
+      },
+      {
+        "id": "aggregation-and-interpretation",
+        "question": "How should indicators be aggregated and interpreted across polygons or population, and what limitations or uncertainty must accompany them?",
+        "why_it_matters": "Boundary clipping, areal denominators, population weighting, and ecological aggregation choices affect comparability and equity interpretation.",
+        "verification": "Check conservation of totals where expected, inspect boundary cases and maps, compare aggregate and disaggregate patterns, and report limitations and units."
+      }
+    ]
+  },
+  "rules": {
+    "project-before-planar-measure": {
+      "id": "project-before-planar-measure",
+      "decision_id": "source-prep",
+      "trigger": "Calculating road length, polygon area, buffers, or Euclidean distance from coordinates in a geographic CRS or uncertain coordinate units.",
+      "action": "Transform all relevant layers to a justified projected CRS for the analysis extent; confirm units and convert output units explicitly. For broad/global extents, choose a geodesic or region-specific design rather than one local projection.",
+      "limits": "Projection suitability is extent- and purpose-dependent. Do not infer CRS from coordinate magnitude or use set_crs as transformation.",
+      "evidence": [
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Length may be invalid for a geographic CRS using degrees as units; use GeoSeries.to_crs() to project geometries to a planar CRS before using this function.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html"
+        }
+      ],
+      "verification": "Check CRS metadata and axis units, inspect plausible known distances/areas, and hand-calculate a simple projected line length."
+    },
+    "define-road-density": {
+      "id": "define-road-density",
+      "decision_id": "indicator-definition",
+      "trigger": "User requests road density or comparison of road supply per area.",
+      "action": "Define numerator road subset, denominator geography and area type, units, and boundary allocation before calculation; report as a specific ratio such as km of included roads per 100 km\u00b2 of land area.",
+      "limits": "World Bank WDI definition is a reference example, not a mandatory local definition. Density is not an access, quality, or adequacy measure.",
+      "evidence": [
+        {
+          "source_id": "src_fcaf30d7a01132ca",
+          "text_sha256": "29ef1402e15c41a64de9aa35093272e2f433ec7a228e7a2290cd52e06a1dc6fb",
+          "quote": "Road density is the ratio of the length of the country's total road network to the country's land area. The road network includes all roads in the country: motorways, highways, main or national roads, secondary or regional roads, and other urban and rural roads.",
+          "url": "https://databank.worldbank.org/metadataglossary/world-development-indicators/series/IS.ROD.DNST.K2",
+          "title": "Glossary | DataBank"
+        }
+      ],
+      "verification": "Recompute numerator and denominator independently, verify dimensional units, and compare the pooled ratio to the weighted combination of area-level totals."
+    },
+    "use-graph-for-network-questions": {
+      "id": "use-graph-for-network-questions",
+      "decision_id": "network-analysis",
+      "trigger": "The requested outcome depends on intersections, route connectivity, shortest paths, or network-based access rather than only mapped road length or straight-line proximity.",
+      "action": "Construct and validate a mode-appropriate graph preserving direction, parallel edges, and grade-separated topology as supported by the source; choose simplification/consolidation and undirected vs directed representation to match the metric, and document these choices.",
+      "limits": "OSMnx semantics describe OSM-derived graphs and do not repair arbitrary source data. Graph topology alone does not establish legal access, condition, or travel time.",
+      "evidence": [
+        {
+          "source_id": "src_eb040064fce26bd3",
+          "text_sha256": "5c6169a7028cffa5b6eab6e23674bcd9dad3812b891dd6addf0ca2fb292134c4",
+          "quote": "edge crossings in a two-dimensional plane are not intersections in an OSMnx model unless they represent true junctions in the three-dimensional real world",
+          "url": "https://osmnx.readthedocs.io/en/stable/getting-started.html",
+          "title": "Getting Started - OSMnx 2.1.1 documentation"
+        }
+      ],
+      "verification": "Inspect component structure, node degree, isolated nodes, road direction and edge costs; test representative routes and grade-separated crossings against source attributes."
+    },
+    "aggregate-access-population-transparently": {
+      "id": "aggregate-access-population-transparently",
+      "decision_id": "aggregation-and-interpretation",
+      "trigger": "Aggregating road lengths, density, or a population access share across reporting polygons or interpreting access patterns.",
+      "action": "Specify clipping/assignment and boundary conventions; aggregate numerators and denominators separately before deriving pooled rates. Keep Euclidean proximity distinct from network access. When using an RAI-style measure, identify population, rural classification, qualifying all-season roads and the 2 km criterion explicitly.",
+      "limits": "The RAI threshold is an operational index definition, not a universal measure of accessibility; it depends on road condition, rural classification, population resolution, and Euclidean-buffer assumptions.",
+      "evidence": [
+        {
+          "source_id": "src_3b4c2fee09def81f",
+          "text_sha256": "2421cdd4dafc9ee727dfb6cc85305c5b30c194b57b59cd0f89de1ff5e6fe14b9",
+          "quote": "applying a 2 km buffer (approximately 20\u201325 min walking time) to them, and then assessing the proportion of the rural populations that falls within",
+          "url": "https://frontiersin.org/articles/10.3389/frsen.2024.1375476/full",
+          "title": "A global implementation of the rural access index"
+        },
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "These manipulations are often referred using the language of sets \u2013 intersections, unions, and differences. These types of operations are made available in the GeoPandas library through the overlay() method.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "Set operations with overlay \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check population numerator against the target population denominator, test boundary cells/points and clipping cases, and compare pooled ratios with hand calculations and map inspection."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "density-basic",
+          "reference": "Self-authored dimensional example: 5 km / 20 km\u00b2 \u00d7 100 = 25 km per 100 km\u00b2.",
+          "origin": "builder_authored",
+          "expected": 25.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 25.0
+        },
+        {
+          "id": "density-zero-area",
+          "reference": "Self-authored denominator-boundary case: road density is undefined where denominator area is zero.",
+          "origin": "builder_authored",
+          "expected": null,
+          "passed": true,
+          "execution_ok": true,
+          "actual": null
+        },
+        {
+          "id": "density-missing-input",
+          "reference": "Self-authored missing-input case: do not replace unavailable road length with an observed zero.",
+          "origin": "builder_authored",
+          "expected": null,
+          "passed": true,
+          "execution_ok": true,
+          "actual": null
+        },
+        {
+          "id": "per-capita",
+          "reference": "Self-authored dimensional example: 15 km / 3,000 people \u00d7 1,000 = 5 km per 1,000 people.",
+          "origin": "builder_authored",
+          "expected": 5.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 5.0
+        },
+        {
+          "id": "class-share",
+          "reference": "Self-authored example: 2 km in one mutually exclusive class / 8 km total = 0.25.",
+          "origin": "builder_authored",
+          "expected": 0.25,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 0.25
+        },
+        {
+          "id": "class-share-zero-total",
+          "reference": "Self-authored denominator-boundary case: share is undefined when total length is zero.",
+          "origin": "builder_authored",
+          "expected": null,
+          "passed": true,
+          "execution_ok": true,
+          "actual": null
+        }
+      ],
+      "module_hashes": {
+        "draft/road_metrics.py": "1e4a14f3f56b1ff35a7729bfe0903f5c29bafd310e2899a5aebcdd7884d60a95"
+      },
+      "suite_sha256": "2ea535022a5009fb8ec31dc19b66804a96799ceb36867fa738688b48200a60f0",
+      "draft_sha256": "914a03e916d6d6d2b2b3772219ad641c01ba88c4352bc256baa6a0f3b8fe39c4",
+      "asset_hashes": {
+        "SKILL.md": "914a03e916d6d6d2b2b3772219ad641c01ba88c4352bc256baa6a0f3b8fe39c4",
+        "road_metric_cases.json": "43ac2d53e15016bb76c60a64a4674065636ee19a0b1cb4b8fd96c9319026741d",
+        "road_metrics.py": "1e4a14f3f56b1ff35a7729bfe0903f5c29bafd310e2899a5aebcdd7884d60a95"
+      },
+      "goal_sha256": "0cc11ffcd506a971004dc2ef12f741e6ffee14763774a594d8a52b08f0b4e778",
+      "rule_sha256": "085c69f20e960fb0db4992457e30391d5af819a5ecedb621eb77f6717ee37170"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

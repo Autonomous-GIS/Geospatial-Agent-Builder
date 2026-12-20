@@ -1,0 +1,2 @@
+import geopandas as gpd, os, numpy as np
+r=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'roads_pa.gpkg')); c=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'counties.geojson')); poly=c.loc[c.GEOID.eq('42027')].geometry.iloc[0]; inds=np.array(list(r.sindex.query(poly,predicate='intersects'))); s=r.iloc[inds]; print(len(s),'unique lineid',s.LINEARID.nunique(),'exact geom duplicates selected',s.geometry.to_wkb().duplicated().sum()); print(s.loc[s.geometry.to_wkb().duplicated(keep=False),['LINEARID','FULLNAME','county_geoid']].head(10).to_string(index=False))

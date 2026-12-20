@@ -1,0 +1,26 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+note='''# Decision note: developed-land clustering in Pinal County
+
+**Conclusion.** Developed-land shares are strongly positively clustered across the 95 Pinal County tracts. This conclusion is stable under the two tested neighborhood definitions. For row-standardized Queen shared-border weights, global Moran’s *I* = **0.555**; for row-standardized 4-nearest-tract-centroid weights, *I* = **0.471**. Both exceed their permutation-null expectation (-0.0106), and both two-sided permutation tests gave **p = 0.0001** (0 of 9,999 permutations as or more extreme; plus-one correction). Null 2.5–97.5% quantiles were [-0.131, 0.121] for Queen and [-0.127, 0.123] for KNN4. Thus nearby tracts tend to have similar developed shares beyond random assignment of the observed tract values; this is not evidence about a causal process or particular hotspots.
+
+**Measurement and method.** Each tract’s share is 30 m raster cells coded 21–24 divided by classified, nonzero raster cells assigned to that tract, using pixel-center assignment. Codes 21–24 are the standard developed classes; 0 is excluded as NoData. The 95 tracts were aligned by GEOID before computing global Moran’s I. Queen weights represent contiguity; KNN4 is an alternative for unevenly sized/rural polygons. Both had no islands. Inference permutes tract values with the observed weights fixed (9,999 permutations; seed 202506); it treats tracts as exchangeable under the no-spatial-structure null.
+
+**Limits.** The supplied raster and tract file do not document product/vintage, so the class-code interpretation and temporal reference cannot be independently confirmed; raster classification error is not propagated. Shares are coarse 30 m estimates and may be sensitive to boundary/pixel allocation; tract-level Moran analysis gives each tract equal weight despite very different valid-pixel counts. Results depend on scale/zoning and only two weight rules were tested. A global statistic does not locate clusters, and permutation significance does not establish causation or account for all covariates. See `results.csv` for tract counts/shares and test summaries; `analysis.py` reproduces the workflow.
+'''
+(w/'decision_note.md').write_text(note)
+# compact inspectable work record
+state={
+ 'objective':'Assess global spatial clustering of developed-land shares among Pinal County, Arizona census tracts, and sensitivity to neighborhood definition.',
+ 'definitions':{'population':'95 tract features with STATEFP=04, COUNTYFP=021 in tracts_az.gpkg','outcome':'per-tract count of 30 m raster cells in classes 21-24 divided by all nonzero/classified cells assigned by pixel center','interpretation':'Class codes 21-24 treated as standard developed classes; raster 0 excluded as NoData; product/year undocumented.'},
+ 'method':'Global Moran I, centered tract share, row-standardized Queen contiguity and KNN k=4 centroid weights, two-sided randomization test about E[I]=-1/(n-1), 9,999 permutations, seed 202506.',
+ 'inputs':[{'path':'../input/tracts_az.gpkg','observed':'Arizona tract geometries and GEOID attributes; 95 Pinal County tracts selected','crs':'EPSG:4326','provenance':'local supplied input; vintage not documented'}, {'path':'../input/landcover_az.tif','observed':'single-band uint8, 30 m, EPSG:5070, NoData=0; codes include standard NLCD codes','provenance':'local supplied input; product/year metadata not documented'}],
+ 'artifacts':['results.csv','decision_note.md','analysis.py'],
+ 'completed_operations':['Rasterized sorted Pinal tract geometries to raster grid (pixel-center rule); counted valid/developed cells and shares.','Computed global Moran I under Queen and KNN4 and permutation-null distributions.','Validated input/order and results against esda Moran I; 95 tract rows + two summary rows; both weights had zero islands.'],
+ 'verified_results':{'queen':{'I':0.5551092617,'expected_I':-0.0106382979,'permutation_sd':0.0647205777,'p_two_sided':0.0001,'null_q025':-0.1306118708,'null_q975':0.1210992337,'islands':0},'knn4':{'I':0.4707560946,'expected_I':-0.0106382979,'permutation_sd':0.0646022492,'p_two_sided':0.0001,'null_q025':-0.1267640598,'null_q975':0.1226186014,'islands':0}},
+ 'assumptions_and_unresolved':['Codes 21-24 indicate developed and zero is NoData; source vintage is not available for independent confirmation.','The permutation null assumes exchangeability of tract outcomes.','Measurement/classification uncertainty, unequal precision due to varying valid-cell counts, zoning and temporal mismatch are not modeled.'],
+ 'validation_gates':['Weights observations follow sorted GEOID order; Moran results independently match esda.','Weight row standardization; no self-neighbors; Queen and KNN4 have zero islands.','CSV has 95 tract records and 2 test summary records; observed Moran I lies far above each permutation null interval.'],
+ 'next_action':'No further computation required; communicate conclusions as global association conditional on data codes, raster support, tract delineation and tested weights.'
+}
+(w/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print('note words',len(note.split()),'files',[(x.name,x.stat().st_size) for x in [w/'results.csv',w/'decision_note.md',w/'analysis.py',w/'skill_task_state.json']])

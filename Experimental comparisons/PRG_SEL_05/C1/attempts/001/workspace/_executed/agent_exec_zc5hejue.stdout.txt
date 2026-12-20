@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Nearest mapped road centerline to King County, WA tract internal points.
+
+Distances are planar point-to-LineString distances in EPSG:32610 (metres),
+not road-network travel distances. Inputs are the supplied Washington GeoPackages; all Washington roads are eligible.
+"""
+from __future__ import annotations
+import argparse
+import os
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+import shapely
+
+TARGET_CRS = "EPSG:32610"  # WGS 84 / UTM zone 10N, metre units
+KING_FIPS = "53033"
+
+
+def king_county_inputs(tracts_path: str | Path, roads_path: str | Path):
+    tracts = gpd.read_file(tracts_path, layer="tracts")
+    roads = gpd.read_file(roads_path, layer="roads")
+    king_tracts = tracts.loc[(tracts["STATEFP"].astype(str) == "53") &
+                             (tracts["COUNTYFP"].astype(str).str.zfill(3) == "033")].copy()
+    # Compare against the complete supplied Washington road inventory, so roads
+    # near a county boundary are not omitted because of county attribution.
+    wa_roads = roads.loc[roads["state_code"].astype(str) == "WA"].copy()
+    if king_tracts.empty or wa_roads.empty:
+        raise ValueError("No King County tracts or Washington roads after filtering")
+    # Census tract INTPTLAT/INTPTLON are representative internal points, not centroids.
+    lat = pd.to_numeric(king_tracts["INTPTLAT"], errors="coerce")
+    lon = pd.to_numeric(king_tracts["INTPTLON"], errors="coerce")
+    if lat.isna().any() or lon.isna().any():
+        raise ValueError("Missing or invalid Census internal-point coordinates")
+    origins = gpd.GeoDataFrame(
+        king_tracts[["GEOID", "NAME", "NAMELSAD", "ALAND", "AWATER", "INTPTLAT", "INTPTLON"]].copy(),
+        geometry=gpd.points_from_xy(lon, lat), crs="EPSG:4326")
+    origins = origins.to_crs(TARGET_CRS)
+    wa_roads = wa_roads.to_crs(TARGET_CRS)
+    wa_roads = wa_roads.loc[wa_roads.geometry.notna() & ~wa_roads.geometry.is_empty].copy()
+    return origins, wa_roads
+
+
+def indexed_nearest(origins: gpd.GeoDataFrame, roads: gpd.GeoDataFrame) -> pd.DataFrame:
+    """Indexed exact planar nearest; return one deterministic row per origin.
+
+    Equidistant ties are reduced to lexical LINEARID (then FULLNAME); tie count
+    is retained so that the selected label is not mistaken for a unique nearest.
+---NOTE---
+# Decision note: King County tract-to-road proximity
+
+## Measure and choice
+For each of 495 King County census tracts, `results.csv` reports the planar shortest distance from the Census `INTPTLAT`/`INTPTLON` internal point to a mapped road `LineString`. It uses all 374,761 road features in the supplied Washington road layer, including any road classes represented there; it is not a filtered “major roads” measure. Inputs are `tracts_wa.gpkg` (tract polygons, EPSG:4326) and `roads_wa.gpkg` (lines, EPSG:4326). The supplied layers did not identify a data vintage.
+
+The coordinates and roads were projected to WGS 84 / UTM zone 10N (EPSG:32610; metres). For 495 origins against 374,761 roads, GeoPandas' spatial-indexed nearest-geometry join is appropriate and avoids an all-pairs calculation. The exact planar geometry distance allows the nearest point to fall between road vertices. Output includes distance in metres and kilometres, tract ID/name and land/water area, internal-point coordinates, nearest road identifiers/available attributes, and `nearest_tie_count`; equal-distance ties are selected deterministically by lexical road ID/name.
+
+## Results and validation
+Median distance is 32.10 m (mean 65.87 m; range 0.03–3,936.06 m). Ten tract locations have two tied nearest road features. A deterministic 25-tract subset was independently checked using index-free point-to-every-road geometry distances: maximum absolute difference was 0.000000 m (1 µm tolerance). The output has 495 unique GEOIDs and no missing distance or nearest road ID. As a boundary-scope check, the selected nearest road ID and distance for each tract matched exactly when recomputed against only the 66,653 King County-coded roads. `test_analysis.py`: 4 passed, covering segment distance, brute-force agreement, ties, projected-CRS enforcement and empty road inputs.
+
+## Interpretation limits
+An internal point represents a tract as one location; it is neither the polygon centroid nor a population-weighted location and says nothing about within-tract access. Distances are straight-line point-to-road-centerline distances—not walking/driving distance, travel time, crossings, barriers or road-network connectivity. An unmapped road is outside the comparison; the inventory’s accuracy and completeness are not documented. Very small distances are geometric proximity, not positional accuracy. `FULLNAME`/`RTTYP` are unavailable on some nearest records; `LINEARID` is populated throughout.
+
+Run: `python analysis.py` (or supply `--tracts`, `--roads`, `--output`, `--reference-size`). Requires GeoPandas, Shapely, NumPy and pandas.
+

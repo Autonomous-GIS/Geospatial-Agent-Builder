@@ -1,0 +1,172 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run__a3nzo_u/skills/python-polygon-adjacency_r001/SKILL.md",
+    "skill_sha256": "179a399c84eeaf41d208d338241ed0b5a453d7f8e243835090439977c78882c9",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "5c8c78e7300299830bc6d03edf36d95e0116c42a1566031c702c1f93abcf7843",
+      "adjacency.py": "5aabeaff2466120bbf708d92155c814c73dabfdffd019471f520de05cf9146fc"
+    },
+    "goal_sha256": "b29b149c644bb22a647df87c408ed9a9299ed927d50c2d223cd995b910c65d1b",
+    "rule_sha256": "959a4e8473059e553bae8a9a77169877f959430e521b5a5633eecf639224e01d",
+    "limitations": [
+      "Provisional: no formal run_checks execution was available in this build; helper received only self-authored local manual fixture checks on Shapely 2.2.0.",
+      "No independently supplied reference suite or project dataset was evaluated; semantic correctness for unseen data is not established.",
+      "Helper requires Shapely 2 and valid Polygon/MultiPolygon geometries; repair policy, CRS selection, tolerance, and domain-specific contiguity remain caller decisions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "179a399c84eeaf41d208d338241ed0b5a453d7f8e243835090439977c78882c9",
+      "adjacency.py": "5aabeaff2466120bbf708d92155c814c73dabfdffd019471f520de05cf9146fc"
+    }
+  },
+  "goal": {
+    "title": "Python polygon adjacency analysis",
+    "purpose": "Build reusable, evidence-based guidance for a Python GIS agent to define, compute, validate, and report polygon adjacency relationships, choosing a suitable spatial predicate and workflow for the intended meaning of adjacency.",
+    "intended_tasks": [
+      "Clarify whether adjacency means shared boundary contact, any touching, proximity, or another explicit relation.",
+      "Prepare polygon data and compute adjacency with Python geospatial tools.",
+      "Represent and summarize polygon relationships as pairs, graph, or neighbor table.",
+      "Validate topology, geometry handling, coordinate systems, and output against independent checks."
+    ],
+    "context": "Assume common vector polygon data and a Python environment, potentially using GeoPandas, Shapely, and/or spatial indexes. The user asks for reusable capability rather than a specific dataset analysis; no schema, CRS, library versions, or adjacency definition are specified. Guidance must explain alternatives and avoid presuming one meaning.",
+    "limits": [
+      "Not a substitute for domain/legal definitions of contiguity or authoritative topology rules.",
+      "No assumption of a particular input format, CRS, geometry validity, polygon coverage, or software version.",
+      "Do not promise shared-boundary length or exact topology from approximate/proximity tests; precision and tolerance must be explicit.",
+      "No dataset supplied; implementation guidance and validation patterns rather than claims about a specific result."
+    ],
+    "decisions": [
+      {
+        "id": "meaning",
+        "question": "What relation counts as polygon adjacency for this task: any boundary contact, positive-length shared boundary, distance within a threshold, or another rule?",
+        "why_it_matters": "Different predicates yield materially different neighbors, especially for polygons meeting only at a point or separated by a small gap.",
+        "verification": "State the chosen relation in plain language and test representative cases: shared edge, vertex-only contact, gap, overlap, and self-pair."
+      },
+      {
+        "id": "method",
+        "question": "Which spatial predicate or measurement and computational strategy correctly implements the chosen relation for available data and software versions?",
+        "why_it_matters": "Predicate semantics, spatial-index behavior, projected versus geographic coordinates, and scale can alter results or performance.",
+        "verification": "Confirm installed API/version semantics, use a spatial index for candidate generation when appropriate, then evaluate exact predicate/metric and compare a small brute-force subset."
+      },
+      {
+        "id": "geometry",
+        "question": "How should invalid, empty, multipart, overlapping, duplicate, or imprecisely aligned polygons be handled without silently changing the intended topology?",
+        "why_it_matters": "Geometry repair, snapping, dissolving, and precision operations can create/remove adjacency and affect identifiers or counts.",
+        "verification": "Report geometry counts and repair/precision actions; inspect changed features and compare before/after neighbor sets or boundary metrics."
+      },
+      {
+        "id": "output",
+        "question": "How should relationships be encoded, summarized, and checked for completeness, symmetry, duplicates, and plausible topology?",
+        "why_it_matters": "A correct geometric relation can be corrupted by self-links, duplicated directed edges, missing candidates, or ambiguous identifiers.",
+        "verification": "Check ID uniqueness, no self-pairs, symmetry for symmetric adjacency, edge uniqueness, neighbor degree summaries, and independently recompute selected pairs."
+      }
+    ]
+  },
+  "rules": {
+    "define_boundary_contact": {
+      "id": "define_boundary_contact",
+      "decision_id": "meaning",
+      "trigger": "The task asks for polygons that meet at any point without sharing interior area, and no domain definition overrides the ordinary topological meaning.",
+      "action": "Use the topological touches predicate for candidate pair testing; explain that point-only vertex contact is included. For edge-contiguity, require the length of the intersection of polygon boundaries to be positive or exceed an explicitly chosen minimum in suitable units.",
+      "limits": "Touches alone does not distinguish vertex contact from shared edge; do not infer positive shared edge from touches. A numeric minimum depends on coordinate units and precision. Overlapping polygons do not count as touching.",
+      "evidence": [
+        {
+          "source_id": "src_286a9e6e24988a42",
+          "text_sha256": "3f732334d5f2295640321e944e47948e7e8e3020510dc5c2126ccd2a9bbabe8f",
+          "quote": "Return True if the only points shared between A and B are on their boundaries.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.touches.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Test hand-built polygons meeting along an edge, at one vertex, overlapping, and separated by a gap; expected results must match the explicitly named relation."
+    },
+    "spatial_index_pairs": {
+      "id": "spatial_index_pairs",
+      "decision_id": "method",
+      "trigger": "Many geometries make an all-pairs comparison too costly and the environment supports Shapely 2 STRtree.",
+      "action": "Build an STRtree on the same ordered geometry sequence, query candidate pairs, apply an exact predicate/metric as needed, map returned indices through a stable ID array, discard self-pairs, and canonicalize undirected pairs. For edge-only adjacency, query touches then compute boundary intersection length.",
+      "limits": "STRtree indexes axis-aligned 2D bounds; candidates may include false positives unless a predicate is supplied. STRtree indices refer to construction-order geometries, not source feature IDs. API and return shapes differ in older Shapely versions; verify installed version. Large multipart envelopes can reduce index efficiency.",
+      "evidence": [
+        {
+          "source_id": "src_4b3dc21590727d0f",
+          "text_sha256": "58fbb51fccf94701a01912db219cf2b2c40ae0f9839278fefbab45f20e0e6d11",
+          "quote": "All operations return indices of the input geometries. These indices can be used to index into anything associated with the input geometries, including the input geometries themselves, or custom items stored in another object of the same length as the geometries.",
+          "url": "https://shapely.readthedocs.io/en/stable/strtree.html",
+          "title": "STRtree \u2014 Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_4b3dc21590727d0f",
+          "text_sha256": "58fbb51fccf94701a01912db219cf2b2c40ae0f9839278fefbab45f20e0e6d11",
+          "quote": "The tree indexes the bounding boxes of each geometry.",
+          "url": "https://shapely.readthedocs.io/en/stable/strtree.html",
+          "title": "STRtree \u2014 Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "On a small fixture compare indexed pairs to brute force exact tests. Confirm all indices map to the original ordered IDs, and test both a one-query and array-query return shape against the installed API."
+    },
+    "geometry_preflight": {
+      "id": "geometry_preflight",
+      "decision_id": "geometry",
+      "trigger": "Input polygons may contain missing, empty, invalid, nonpolygonal, duplicate, overlapping, or precision-related issues.",
+      "action": "Inspect CRS, geometry types, empties, validity, and IDs before analysis. Preserve a source copy; report invalid/missing features. Repair only with a stated method and review output types and changes; retain polygon components deliberately and never silently buffer/snap/dissolve. Recompute adjacency after edits and compare changed pair sets.",
+      "limits": "Validity means well-formedness, not fitness as a non-overlapping coverage. Repair can change dimension/type or topology. Geometry engines use planar coordinates; proximity thresholds and shared boundary lengths require an appropriate projected CRS with understood units; no universal tolerance is implied.",
+      "evidence": [
+        {
+          "source_id": "src_8afad888adcc0fa6",
+          "text_sha256": "3f8eb00381abebe93530572f2e4e2ee199c1ba024393cfd398e0bcdcf2f5732c",
+          "quote": "Returns True if a geometry is well formed.",
+          "url": "https://shapely.readthedocs.io/en/2.0.2/reference/shapely.is_valid.html",
+          "title": "Shapely 2.0.2 documentation"
+        },
+        {
+          "source_id": "src_8afad888adcc0fa6",
+          "text_sha256": "3f8eb00381abebe93530572f2e4e2ee199c1ba024393cfd398e0bcdcf2f5732c",
+          "quote": "Returns False for missing values.",
+          "url": "https://shapely.readthedocs.io/en/2.0.2/reference/shapely.is_valid.html",
+          "title": "Shapely 2.0.2 documentation"
+        }
+      ],
+      "verification": "Record counts of missing/empty/invalid and geometry types before and after edits; inspect representative changes and run the adjacency suite again on edited data."
+    },
+    "relationship_integrity": {
+      "id": "relationship_integrity",
+      "decision_id": "output",
+      "trigger": "Adjacency will be stored or summarized as an edge list, neighbor table, or graph.",
+      "action": "Use stable unique feature IDs and store each undirected pair once in canonical order. For a directed neighbor table, include reciprocal rows intentionally. Exclude self-links, retain requested edge attributes such as contact length, and document predicate/tolerance/CRS and preprocessing.",
+      "limits": "Degree distributions, symmetry, and Euler-style intuitions are diagnostics, not proof of completeness; real datasets may contain islands, multipart features, gaps, holes, or overlaps. Keep separate concepts for shared edge, point touch, and distance-based neighbor.",
+      "evidence": [
+        {
+          "source_id": "src_4b3dc21590727d0f",
+          "text_sha256": "58fbb51fccf94701a01912db219cf2b2c40ae0f9839278fefbab45f20e0e6d11",
+          "quote": "All operations return indices of the input geometries.",
+          "url": "https://shapely.readthedocs.io/en/stable/strtree.html",
+          "title": "STRtree \u2014 Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Assert unique non-null IDs, no self-pairs, no duplicate canonical pairs, symmetry when expanded to directed edges, valid referenced IDs, and compare selected edges/nonedges with exact geometry tests."
+    },
+    "planar_units": {
+      "id": "planar_units",
+      "decision_id": "method",
+      "trigger": "The chosen relation depends on a distance or shared-boundary length, or input contains Z coordinates that might be mistaken as 3D adjacency.",
+      "action": "Treat Shapely operations and measurements as planar XY; select a suitable projected CRS and inspect units before applying distance or length thresholds. Explicitly state that Z is ignored for topology/indexing. For merely topological exact coordinate contact, retain awareness that coordinate precision and CRS transformation may affect alignment.",
+      "limits": "A projected CRS is not automatically appropriate everywhere and does not imply distortion-free measurements. This rule does not select a projection or tolerance for the user; those depend on region, units, and task scale.",
+      "evidence": [
+        {
+          "source_id": "src_07f10453554e4d8d",
+          "text_sha256": "8732036d70e94912b6d5c9b25854502e4e7d9368b0b875335205aa4560d95ddc",
+          "quote": "Shapely is a planar geometry library and",
+          "url": "https://shapely.readthedocs.io/en/stable/manual.html",
+          "title": "The Shapely User Manual \u2014 Shapely 2.2.0 documentation"
+        }
+      ],
+      "verification": "Record the CRS and units; confirm distances/lengths use intended units and include a test where XY is identical but Z differs to ensure no 3D interpretation was assumed."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,390 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_8edfoqnu/skills/python-gis-attribute-validation_r001/SKILL.md",
+    "skill_sha256": "6ae03b51cda8225fde0c3e3897f898cd9a7456c379aa8b96a4c04a84faad785b",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "c40ed2b84d52982b5e62b8b51fd94e758f5d272add35884c16bec3ddf5a12994",
+      "attribute_validation.py": "32874af3bd796d85bde1111dd920ebf8b11228f2815216c288dc25b12c128aa6",
+      "attribute_validation_cases.json": "534eb861e9c1b19481ab836684a0a85a125817d43cb2735e3767448cbd6f6a7f"
+    },
+    "goal_sha256": "bfcf5924f12bf521e5781c2c6fada7f1a0857cc937c5aca821cc23224f57cf63",
+    "rule_sha256": "fd339efdcf72340dd38e4f3ba6084513f4f04748e61136d28132818333be55f2",
+    "limitations": [
+      "Validation code helper covers field presence, nullability, categorical membership, numeric parse/ranges, and single-field uniqueness only; it is not a complete schema or GIS quality engine.",
+      "No dataset-specific domains, field contracts, jurisdictional requirements, CRS or rules were supplied; future users must establish and cite them.",
+      "Spatial-context guidance is conceptual; no spatial join helper was implemented or tested, and geometry/topology/positional accuracy are outside scope.",
+      "All executable cases were builder-authored and self-authored; no independently supplied reference suite, external semantic review, or unseen-task evaluation is available.",
+      "Correct behavior may vary by pandas, GeoPandas, GDAL/OGR and I/O engine versions; verify the actual environment and reader semantics."
+    ],
+    "export_hashes": {
+      "SKILL.md": "6ae03b51cda8225fde0c3e3897f898cd9a7456c379aa8b96a4c04a84faad785b",
+      "attribute_validation.py": "32874af3bd796d85bde1111dd920ebf8b11228f2815216c288dc25b12c128aa6",
+      "attribute_validation_cases.json": "534eb861e9c1b19481ab836684a0a85a125817d43cb2735e3767448cbd6f6a7f"
+    }
+  },
+  "goal": {
+    "title": "Python GIS geographic attribute validation",
+    "purpose": "Build a reusable capability for a Python GIS agent to validate attribute data in geographic datasets, diagnose findings, and report evidence without confusing attribute quality with geometry/topology or domain policy.",
+    "intended_tasks": [
+      "Profile and validate tabular attributes in vector GIS layers using Python GIS/data libraries",
+      "Apply schema, missingness, type, range, domain, uniqueness, cross-field, and spatially contextual attribute checks when justified",
+      "Produce interpretable error/warning findings and verify validation code/results"
+    ],
+    "context": "User requests broad reusable knowledge, not a particular dataset, schema, jurisdiction, or software stack. Assume common vector sources and a Python workflow; prefer portable patterns with GeoPandas/ pandas and mention database-native alternatives where useful. Distinguish syntactic validation from semantic truth and policy compliance.",
+    "limits": [
+      "Do not assume field names, coordinate reference systems, authoritative domains, tolerances, or business rules that were not supplied.",
+      "Do not treat attribute validation as geometry validity, topology validation, positional accuracy, or proof that a value is true on the ground.",
+      "Do not silently repair or coerce source data; preserve raw values and record transformations.",
+      "Do not present arbitrary universal thresholds; require provenance for domain rules and contextual thresholds."
+    ],
+    "decisions": [
+      {
+        "id": "scope",
+        "question": "What does attribute validation cover, and which claims are outside scope absent extra specifications?",
+        "why_it_matters": "Prevents conflating data integrity checks with geometry correctness or semantic truth.",
+        "verification": "Skill explicitly separates field-level structural/semantic checks from geometry/topology and states limits of conclusions."
+      },
+      {
+        "id": "schema",
+        "question": "How should expected field schema, types, nullability, and field normalization be established and checked?",
+        "why_it_matters": "Schema drift and lossy type conversions cause downstream GIS errors and hidden invalid values.",
+        "verification": "Guidance preserves raw evidence, distinguishes declared from inferred schema, and gives type/null checks with caveats."
+      },
+      {
+        "id": "rules",
+        "question": "Which attribute checks are suitable, how should rules be selected, and how should findings be classified?",
+        "why_it_matters": "Invalid domains, duplicates, ranges, and inconsistent fields are common but rules are dataset-specific.",
+        "verification": "Covers missingness, domain/range, uniqueness, cross-field and justified spatial-context checks; avoids unsupported thresholds."
+      },
+      {
+        "id": "implementation",
+        "question": "How to implement reproducible validation in Python for GIS attribute tables, including encodings, nulls, IDs, and scale?",
+        "why_it_matters": "Python/GIS formats and pandas null/coercion semantics can produce false positives or conceal errors.",
+        "verification": "Provides tested or carefully specified patterns compatible with common Python GIS stack and avoids destructive in-place conversions."
+      },
+      {
+        "id": "report",
+        "question": "How should a validator preserve lineage, communicate severity, and verify its own results?",
+        "why_it_matters": "Users need actionable, reproducible findings and confidence the validator itself has not silently failed.",
+        "verification": "Output includes source/feature identifiers, rule identifiers, values/context, counts and checks; recommends adversarial tests and reconciliation."
+      }
+    ]
+  },
+  "rules": {
+    "scope_separate_attribute_truth": {
+      "id": "scope_separate_attribute_truth",
+      "decision_id": "scope",
+      "trigger": "A requested validation claim goes beyond checking field structure or consistency, especially if it asserts correctness against the real world or geometry quality.",
+      "action": "State precisely which declared attribute rules were checked; require reference evidence for thematic correctness and use separate geometry/topology/positional workflows for geometry claims.",
+      "limits": "No findings establish that values are true, complete, fit for use, or that geometry is valid. Spatial agreement only establishes consistency under chosen layers, CRS and predicate.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Report accepted rules, reference data/vintage and unchecked claims; verify spatial checks distinguish unmatched/multiple matches and are not reported as truth."
+    },
+    "schema_missingness_reading": {
+      "id": "schema_missingness_reading",
+      "decision_id": "schema",
+      "trigger": "A validator checks missing values or interprets numeric identifier attributes that may contain nulls.",
+      "action": "Use pandas isna/notna instead of equality tests for missingness; preserve identifiers as text or nullable integer representations when appropriate and inspect source dtype rather than blindly casting.",
+      "limits": "Sentinel values and blank strings are not null unless the dataset contract says so; nullable integer types and driver conversion semantics vary by software/version.",
+      "evidence": [
+        {
+          "source_id": "src_1c5ba047ed1f3a02",
+          "text_sha256": "1543c623748a5bb620cf5f914e7710b88e08c460dcb6d783068b13f086693c43",
+          "quote": "To detect these missing value, use the isna() or notna() methods.",
+          "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html",
+          "title": "Working with missing data \u2014 pandas 3.0.6 documentation"
+        },
+        {
+          "source_id": "src_7daed2cf374e3814",
+          "text_sha256": "4e27a5729d4fbfb7d542423d1879a308300fef14e8b9ab2f87893b507c45b523",
+          "quote": "Some integers cannot even be represented as floating point numbers.",
+          "url": "https://pandas.pydata.org/pandas-docs/stable/user_guide/integer_na.html",
+          "title": "Nullable integer data type \u2014 pandas 3.0.6 documentation"
+        }
+      ],
+      "verification": "Test None, NaN, pd.NA, blank strings, sentinel codes, large integers and leading-zero IDs; compare raw values and source/read dtypes."
+    },
+    "schema_read_contract": {
+      "id": "schema_read_contract",
+      "decision_id": "schema",
+      "trigger": "A vector layer has more fields or records than needed for a validation run, or the feature locator depends on storage-level FID.",
+      "action": "Read only needed fields where supported and deliberately preserve a trustworthy locator; verify read behavior and declared schema before checking values.",
+      "limits": "Column filtering and fid_as_index depend on engine/version/format; storage FID is not necessarily a durable business key.",
+      "evidence": [
+        {
+          "source_id": "src_96979a5f80b6b77b",
+          "text_sha256": "cddc5cfa7531e374d3dc1544819ca88935d514c2f9099e8a2e47bc0efdd9b8ac",
+          "quote": "Load in a subset of fields from the file using the columns keyword",
+          "url": "https://docs.geopandas.org/en/stable/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_96979a5f80b6b77b",
+          "text_sha256": "cddc5cfa7531e374d3dc1544819ca88935d514c2f9099e8a2e47bc0efdd9b8ac",
+          "quote": "to use it as the GeoDataFrame\u2019s index instead of the default integer index",
+          "url": "https://docs.geopandas.org/en/stable/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Inspect row count, columns, CRS, dtypes and identifier uniqueness after read; compare against source metadata or an independent driver query."
+    },
+    "rules_contract_based_classification": {
+      "id": "rules_contract_based_classification",
+      "decision_id": "rules",
+      "trigger": "Choosing whether a value constitutes an attribute error, warning, or a valid value.",
+      "action": "Apply only field-/dataset-specific rules with an identified source and scope; distinguish required/null, domain, range, uniqueness, cross-field, and contextual checks, and classify unsupported anomalies as review warnings rather than proven violations.",
+      "limits": "Observed frequencies, extrema or statistical outliers do not establish valid domains; no universal threshold or truth claim is inferred.",
+      "evidence": [
+        {
+          "source_id": "src_1c5ba047ed1f3a02",
+          "text_sha256": "1543c623748a5bb620cf5f914e7710b88e08c460dcb6d783068b13f086693c43",
+          "quote": "To detect these missing value, use the isna() or notna() methods.",
+          "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html",
+          "title": "Working with missing data \u2014 pandas 3.0.6 documentation"
+        }
+      ],
+      "verification": "For every reported finding, link rule ID, provenance, field, raw value, feature locator and severity; test contract boundaries, null behavior, duplicate scope, and un-evaluable cases."
+    },
+    "spatial_rule_context": {
+      "id": "spatial_rule_context",
+      "decision_id": "rules",
+      "trigger": "Checking an attribute against geographic context, such as whether a feature's region code agrees with its spatial location.",
+      "action": "Use explicit compatible CRS, authoritative reference layer/vintage and documented boundary semantics; inspect zero/multiple spatial matches and retain ambiguity rather than forcing assignments.",
+      "limits": "GeoPandas spatial predicates are planar; boundary, CRS, positional error and date mismatch may yield ambiguous or misleading results. Spatial join agreement is only consistency evidence.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Test known interior, exterior, shared-boundary and multiply matched examples; verify CRS metadata and report unmatched/multiple candidates separately."
+    },
+    "implement_nondestructive_checks": {
+      "id": "implement_nondestructive_checks",
+      "decision_id": "implementation",
+      "trigger": "A check requires type parsing, numeric range comparison, or categorical membership and could coerce/alter the source column.",
+      "action": "Operate on temporary parsed values, preserve the unmodified raw series, explicitly emit parse failures, and validate identifier storage separately from numeric measurements.",
+      "limits": "Coercion cannot establish that storage type matches schema; code intentionally offers basic checks only and does not implement dates, composite keys, database collation, or normalization.",
+      "evidence": [
+        {
+          "source_id": "src_1c5ba047ed1f3a02",
+          "text_sha256": "1543c623748a5bb620cf5f914e7710b88e08c460dcb6d783068b13f086693c43",
+          "quote": "In equality and comparison operations, NA also propagates.",
+          "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html",
+          "title": "Working with missing data \u2014 pandas 3.0.6 documentation"
+        },
+        {
+          "source_id": "src_7daed2cf374e3814",
+          "text_sha256": "4e27a5729d4fbfb7d542423d1879a308300fef14e8b9ab2f87893b507c45b523",
+          "quote": "Some integers cannot even be represented as floating point numbers.",
+          "url": "https://pandas.pydata.org/pandas-docs/stable/user_guide/integer_na.html",
+          "title": "Nullable integer data type \u2014 pandas 3.0.6 documentation"
+        }
+      ],
+      "verification": "Run helper on pd.NA and invalid numeric strings, compare frame to pre-validation copy, and assert only parse failures/rule violations appear."
+    },
+    "report_findings_and_reconcile": {
+      "id": "report_findings_and_reconcile",
+      "decision_id": "report",
+      "trigger": "Producing validation results for review, correction, or operational acceptance.",
+      "action": "Return traceable row-level findings and a run summary with rule/severity counts, denominators, source identity and skipped/unevaluable checks; preserve source and record any repair separately, then rerun.",
+      "limits": "A clean report applies only to enumerated checks under the recorded rules; feature indexes may be unstable, so include a stable source key where available.",
+      "evidence": [
+        {
+          "source_id": "src_96979a5f80b6b77b",
+          "text_sha256": "cddc5cfa7531e374d3dc1544819ca88935d514c2f9099e8a2e47bc0efdd9b8ac",
+          "quote": "to use it as the GeoDataFrame\u2019s index instead of the default integer index",
+          "url": "https://docs.geopandas.org/en/stable/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Reconcile findings to source rows and rule counts; verify row count, unchanged raw input, findings samples, and after-repair rerun."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "valid inclusive limits and declared domain",
+          "reference": "Self-authored: all rows satisfy listed allowed values, uniqueness, and inclusive bounds.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        },
+        {
+          "id": "parse and out-of-range errors",
+          "reference": "Self-authored counterexamples: an unparseable string, a value below the minimum and one above the maximum must each be reported once.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "rule_id": "NOT_NUMERIC",
+              "field": "amount",
+              "row_position": 0,
+              "index_label": 0,
+              "value": "bad",
+              "message": "cannot parse as numeric"
+            },
+            {
+              "rule_id": "BELOW_MIN",
+              "field": "amount",
+              "row_position": 1,
+              "index_label": 1,
+              "value": 0,
+              "message": "below 1"
+            },
+            {
+              "rule_id": "ABOVE_MAX",
+              "field": "amount",
+              "row_position": 2,
+              "index_label": 2,
+              "value": 5,
+              "message": "above 4"
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "rule_id": "NOT_NUMERIC",
+              "field": "amount",
+              "row_position": 0,
+              "index_label": 0,
+              "value": "bad",
+              "message": "cannot parse as numeric"
+            },
+            {
+              "rule_id": "BELOW_MIN",
+              "field": "amount",
+              "row_position": 1,
+              "index_label": 1,
+              "value": 0,
+              "message": "below 1"
+            },
+            {
+              "rule_id": "ABOVE_MAX",
+              "field": "amount",
+              "row_position": 2,
+              "index_label": 2,
+              "value": 5,
+              "message": "above 4"
+            }
+          ]
+        },
+        {
+          "id": "null is distinct from parse error",
+          "reference": "Self-authored: null is reported as missing and is not additionally treated as a numeric parse failure.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "rule_id": "NOT_NULL",
+              "field": "amount",
+              "row_position": 0,
+              "index_label": 0,
+              "value": null,
+              "message": "null not allowed"
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "rule_id": "NOT_NULL",
+              "field": "amount",
+              "row_position": 0,
+              "index_label": 0,
+              "value": null,
+              "message": "null not allowed"
+            }
+          ]
+        },
+        {
+          "id": "missing required field",
+          "reference": "Self-authored: missing required field produces field-level finding without row-level fabricated nulls.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "rule_id": "FIELD_MISSING",
+              "field": "amount",
+              "row_position": null,
+              "index_label": null,
+              "value": null,
+              "message": "required field absent"
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "rule_id": "FIELD_MISSING",
+              "field": "amount",
+              "row_position": null,
+              "index_label": null,
+              "value": null,
+              "message": "required field absent"
+            }
+          ]
+        },
+        {
+          "id": "empty input with declared field",
+          "reference": "Self-authored: empty records contain no field columns; required field should be noted missing only if schema required is true. This case exercises empty input and is expected to reveal actual behavior.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "rule_id": "FIELD_MISSING",
+              "field": "amount",
+              "row_position": null,
+              "index_label": null,
+              "value": null,
+              "message": "required field absent"
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "rule_id": "FIELD_MISSING",
+              "field": "amount",
+              "row_position": null,
+              "index_label": null,
+              "value": null,
+              "message": "required field absent"
+            }
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/attribute_validation.py": "32874af3bd796d85bde1111dd920ebf8b11228f2815216c288dc25b12c128aa6"
+      },
+      "suite_sha256": "d7fc6f70103387a26c2b60ff076b0a954aae41a13dd5dd3753d9f9c426bc2397",
+      "draft_sha256": "c40ed2b84d52982b5e62b8b51fd94e758f5d272add35884c16bec3ddf5a12994",
+      "asset_hashes": {
+        "SKILL.md": "c40ed2b84d52982b5e62b8b51fd94e758f5d272add35884c16bec3ddf5a12994",
+        "attribute_validation.py": "32874af3bd796d85bde1111dd920ebf8b11228f2815216c288dc25b12c128aa6",
+        "attribute_validation_cases.json": "534eb861e9c1b19481ab836684a0a85a125817d43cb2735e3767448cbd6f6a7f"
+      },
+      "goal_sha256": "bfcf5924f12bf521e5781c2c6fada7f1a0857cc937c5aca821cc23224f57cf63",
+      "rule_sha256": "fd339efdcf72340dd38e4f3ba6084513f4f04748e61136d28132818333be55f2"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

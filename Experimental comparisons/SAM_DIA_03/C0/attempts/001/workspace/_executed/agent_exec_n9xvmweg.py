@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+p=os.environ['AGENT_DATA_DIR']+'/counties.geojson'; c=gpd.read_file(p);print(c.shape,c.columns.tolist(),c.crs); print(c[c.astype(str).apply(lambda x:x.str.contains('Centre',case=False,na=False)).any(axis=1)].drop(columns='geometry').head(15).to_string(index=False)); print(c.head(2).drop(columns='geometry').to_string(index=False))

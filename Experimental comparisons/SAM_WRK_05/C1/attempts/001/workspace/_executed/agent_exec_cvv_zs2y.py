@@ -1,0 +1,2 @@
+import pathlib,os,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']);p=w/'skill_task_state.json';d=json.loads(p.read_text());d['verified_evidence']=[x.replace('305-word decision note','327-word decision note') for x in d['verified_evidence']];d['verified_evidence'].append('Independent audit reconfirmed rook and queen component memberships exactly match at p75; one tract has zero poverty-universe estimate and cannot be classified by poverty rate.');p.write_text(json.dumps(d,indent=2));print('state updated')

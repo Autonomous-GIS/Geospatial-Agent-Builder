@@ -1,0 +1,15 @@
+import os, pandas as pd, geopandas as gpd, numpy as np
+from pathlib import Path
+base=Path(os.environ['AGENT_DATA_DIR']); w=Path(os.environ['AGENT_WORKSPACE'])
+h=pd.read_csv(base/'hospitals.csv',dtype={'hospital_id':'string','county_fips':'string'})
+t=gpd.read_file(base/'tracts_az.gpkg',layer='tracts')
+r=pd.read_csv(w/'results.csv',dtype={'GEOID':'string','county_fips':'string'})
+print('state values',h.state.value_counts(dropna=False).to_dict())
+print('status',h.status.value_counts(dropna=False).to_dict())
+print('hospital ID dup',h.hospital_id.duplicated().sum(),'open IDs',h.loc[h.status.eq('OPEN'),'hospital_id'].nunique())
+print('open coordinate ranges',h.loc[h.status.eq('OPEN'),['latitude','longitude']].agg(['min','max']).to_dict())
+print('hospital metadata columns',h.columns.tolist(),'source sample',h.source.dropna().unique()[:5])
+print('tract CRS',t.crs,'statefp',t.STATEFP.unique(),'pinal count',((t.STATEFP=='04')&(t.COUNTYFP=='021')).sum())
+print('result geoid leading',r.GEOID.iloc[0],r.GEOID.str.len().value_counts().to_dict(),'county',r.county_fips.unique())
+print('result count constraints',bool((r.open_hospitals_within_10km>=r.open_hospitals_within_5km).all()),bool((r.increase_10km_minus_5km==r.open_hospitals_within_10km-r.open_hospitals_within_5km).all()),bool((r.zero_to_positive_5km_to_10km.eq((r.open_hospitals_within_5km==0)&(r.open_hospitals_within_10km>0))).all()))
+print('no date columns', [c for c in h.columns if any(q in c.lower() for q in ['date','year','updated'])])

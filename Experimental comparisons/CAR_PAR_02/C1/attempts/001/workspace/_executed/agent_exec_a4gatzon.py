@@ -1,0 +1,12 @@
+import pandas as pd, os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')
+df=pd.read_csv(p)
+df['date_local']=pd.to_datetime(df.date_local,errors='coerce')
+x=df[(df.state_fips==53)&(df.date_local.dt.year==2024)].copy()
+print('site rows and POCs')
+print(x.groupby(['county_fips','site_num']).agg(rows=('pm25_daily_mean','size'),pocs=('poc','nunique'),lat=('latitude','first'),lon=('longitude','first'),durs=('sample_duration','nunique'),min_date=('date_local','min'),max_date=('date_local','max')).to_string())
+print('site date duplicates',x.duplicated(['county_fips','site_num','date_local']).sum())
+print('date/poc duplicates',x.duplicated(['county_fips','site_num','poc','date_local']).sum())
+print('POC duration cross tabs')
+print(pd.crosstab(x.sample_duration,x.poc))
+print('county rows state?')

@@ -1,0 +1,83 @@
+{
+  "objective": "Compare recorded hospital bed counts relative to resident population across Arizona counties; deliver county_bed_rates.csv and methods.md.",
+  "definitions": {
+    "numerator": "Sum of non-missing beds for Arizona facility records with status exactly OPEN, all supplied facility types; source bed concept is unspecified and is labeled recorded beds.",
+    "denominator": "Supplied 2024 county population for Arizona (state FIPS 04), population_2024; county geography via five-character GEOID.",
+    "indicator": "recorded_beds / population_2024 * 1000; administrative county inventory rate, not an access or adequacy measure."
+  },
+  "method": "Filter state AZ, spatially assign each point exactly once to supplied Arizona county polygons, aggregate OPEN facility records and non-missing bed values; join population by GEOID; compute beds per 1,000 residents; rank descending.",
+  "inputs": [
+    {
+      "path": "input/hospitals.csv",
+      "date": "not stated",
+      "units": "beds field as supplied; facility records",
+      "provenance": "supplied input; source column mostly identifies AZDHS ALS database URL, no data dictionary provided"
+    },
+    {
+      "path": "input/county_population.csv",
+      "date": "2024 population per column name",
+      "units": "persons",
+      "provenance": "supplied input"
+    },
+    {
+      "path": "input/counties.geojson",
+      "date": "not stated",
+      "units": "county polygons; GeoJSON coordinate geometry",
+      "provenance": "supplied input"
+    }
+  ],
+  "verified_evidence": {
+    "Arizona_counties": 15,
+    "Arizona_facility_rows": 144,
+    "facility_ids_unique": true,
+    "open_records": 135,
+    "open_records_with_reported_beds": 101,
+    "open_records_missing_beds": 34,
+    "open_recorded_beds_sum": 15307,
+    "closed_records_excluded": 9,
+    "reported_county_vs_point_polygon_mismatches": 2,
+    "county_polygon_assignment_unmatched_or_ambiguous": 0,
+    "total_2024_population": 7582384,
+    "pooled_beds_per_1000": 2.018758216413202
+  },
+  "artifacts": [
+    "Workspace/county_bed_rates.csv",
+    "Workspace/methods.md"
+  ],
+  "completed_operations": [
+    "Inspected schemas, nulls and categories.",
+    "Validated Arizona population rows and positive denominators.",
+    "Checked Arizona hospital IDs, coordinates, bed values and county assignment.",
+    "Aggregated OPEN facilities and retained missing-bed counts separately.",
+    "Joined by county GEOID, calculated rates and ranks.",
+    "Validated bed-total conservation, facility counts, population total, spot rates and pooled rate."
+  ],
+  "assumptions_and_limits": [
+    "Status timing and operational bed definition are not supplied; OPEN is only the supplied status label.",
+    "All open facility types included, not just general acute care.",
+    "County point location is used to assign county; two records disagree with their table county_fips, flagged in output.",
+    "Beds missing for open facilities are excluded from recorded bed totals, not imputed to zero.",
+    "County-boundary rates omit cross-county use and facilities outside Arizona; they are not potential-access or adequacy estimates."
+  ],
+  "validation_gates": {
+    "county_count_and_join_cardinality": "passed: 15 unique Arizona GEOIDs; one-to-one population join",
+    "bed_conservation": "passed: 15,307 known beds = sum of eligible input rows",
+    "facility_counts": "passed: 135 open; 101 with beds, 34 missing; 9 closed excluded",
+    "spatial_assignment": "passed: every Arizona point matched exactly one Arizona county polygon; two county-code disagreements flagged",
+    "arithmetic": "passed: selected county rates recalculated and pooled regional rate computed from summed beds / summed population"
+  },
+  "next_action": "Deliver CSV and methods note; interpretation remains descriptive due to source limitations.",
+  "final_artifact_audit": {
+    "status": "passed",
+    "checked": [
+      "CSV reread: 15 unique county FIPS rows and 11 expected columns",
+      "CSV rates independently recomputed from included recorded beds and 2024 population (maximum difference 0.000000465 from six-decimal rounding)",
+      "CSV bed and population sums reconcile to eligible input beds (15,307) and Arizona population (7,582,384)",
+      "Source reread confirms 144 AZ records, 135 OPEN, 34 OPEN missing bed values, and 15 Arizona population rows"
+    ],
+    "remaining_limitations": [
+      "Facility bed definition and exact source/population vintages unavailable in supplied metadata.",
+      "County-code mismatches and completeness/missing bed uncertainty documented; county inventory rates do not model cross-county access."
+    ]
+  }
+}

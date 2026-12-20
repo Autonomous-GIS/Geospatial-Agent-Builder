@@ -1,0 +1,350 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_ck_bghcb/skills/healthcare-facility-gis-preparation_r001/SKILL.md",
+    "skill_sha256": "85288a2036918e36d513813e84e8357e4c5616d4801673fbcfd5f9e3321ca1b0",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "fcdbc3a024981492603c2278bae25e751798fd07ca484ac6dc72ba1022a6e378",
+      "coordinate_cases.json": "33c57a0dab736deb58c3d7fb17d0129a6ec23d2bda051585ca3e47d94ea31d76",
+      "facility_qa.py": "ab6a28881e1133811e31a6ee2985ca665a0a531f7b54397fd4ffc84af60a3114"
+    },
+    "goal_sha256": "1de705856074a932c92c213d3fd06ecd84df8046c337280df06365c72e3c1d16",
+    "rule_sha256": "284c7b535298a5d79f2f4f63b57d389b4325679ed49673138cda45ed296d9878",
+    "limitations": [
+      "No independently supplied test suite or external subject-matter review was available; the nine executed checks are self-authored cases for the coordinate QA helper only.",
+      "GeoPandas, Shapely, pyproj, pandas, healthcare facility taxonomies, and privacy rules vary by version and jurisdiction; users must verify local APIs, definitions, CRS, governance, and use-specific requirements.",
+      "The coordinate helper flags common anomalies but cannot establish correct CRS, location accuracy, facility identity, completeness, or whether a point is a valid real-world location.",
+      "This skill does not cover clinical validation, authoritative registry creation, geocoding vendor selection, health-service capacity/availability inference, or accessibility analysis."
+    ],
+    "export_hashes": {
+      "SKILL.md": "85288a2036918e36d513813e84e8357e4c5616d4801673fbcfd5f9e3321ca1b0",
+      "coordinate_cases.json": "33c57a0dab736deb58c3d7fb17d0129a6ec23d2bda051585ca3e47d94ea31d76",
+      "facility_qa.py": "ab6a28881e1133811e31a6ee2985ca665a0a531f7b54397fd4ffc84af60a3114"
+    }
+  },
+  "goal": {
+    "title": "Python GIS preparation for healthcare facility data",
+    "purpose": "Build reusable decision guidance for preparing healthcare-facility records and locations in Python GIS workflows, with explicit quality checks and limits on clinical, access, or policy conclusions.",
+    "intended_tasks": [
+      "Profile and normalize facility records from spreadsheets, CSVs, and spatial files",
+      "Validate coordinates and geometries, assign appropriate coordinate reference systems, and transform data safely",
+      "Standardize facility attributes and preserve provenance",
+      "Identify potential duplicate facilities and resolve them using evidence rather than unsafe automatic merges",
+      "Run spatial and tabular quality checks, export interoperable data, and document limitations"
+    ],
+    "context": "Assume future inputs may be mixed-format facility lists with incomplete or inconsistent names, types, addresses, coordinates, CRS metadata, and operating status. The intended agent uses Python GIS tools (typically pandas/geopandas, pyproj, Shapely) and should make defensible preparation decisions rather than infer unsupported facts. No specific country, facility taxonomy, source system, output schema, or analysis objective is specified.",
+    "limits": [
+      "This is data preparation guidance, not clinical validation, health-system accreditation, geocoding service selection, or a complete accessibility/equity analysis.",
+      "Do not silently infer that a point represents a facility entrance, service availability, capacity, or current operational status.",
+      "Do not merge likely duplicates without preserving source records and documenting the decision; uncertain matches remain flagged.",
+      "Coordinate systems, distance thresholds, field mappings, facility definitions, and legal/privacy requirements are context-specific and must be established or reported as unknown.",
+      "No jurisdiction-specific schema or regulatory standard is assumed."
+    ],
+    "decisions": [
+      {
+        "id": "source_profile",
+        "question": "What source metadata, field meaning, and data-quality conditions must be established before transforming facility data?",
+        "why_it_matters": "Source semantics and provenance determine what normalization, coordinate interpretation, and joins are defensible; absent metadata can otherwise create plausible but false outputs.",
+        "verification": "Profile row counts, field names/types, nulls, value distributions, duplicate identifiers, source/version/date, coordinate ranges, and geometry/CRS metadata; compare a sample to source documentation."
+      },
+      {
+        "id": "geometry_crs",
+        "question": "How should coordinate values, CRS assignment/transformation, invalid geometries, and spatial units be handled?",
+        "why_it_matters": "A CRS mistake can shift locations or corrupt distances/areas while outputs still look syntactically valid.",
+        "verification": "Check declared CRS against source evidence and coordinate ranges; verify transformed bounds/known control locations; use geodesic or suitable projected measurements and inspect units."
+      },
+      {
+        "id": "attributes_taxonomy",
+        "question": "How should facility names, types, statuses, and other attributes be standardized without erasing original meaning?",
+        "why_it_matters": "Over-normalization can collapse distinct facility/service concepts or fabricate unknown values; reproducible cross-source analysis needs explicit mappings and retained raw fields.",
+        "verification": "Keep raw values, versioned mapping tables, explicit unknown/unmapped categories; inspect frequency changes and unmapped/ambiguous values."
+      },
+      {
+        "id": "duplicate_resolution",
+        "question": "When are facility records duplicate candidates, and what evidence is sufficient to merge or link them?",
+        "why_it_matters": "Name similarity or proximity alone can merge separate sites or branches, while aggressive deduplication loses source-specific records.",
+        "verification": "Use multiple independent signals (identifiers, name, address, coordinates, source context); manually review borderline pairs; retain a crosswalk and compare counts before/after."
+      },
+      {
+        "id": "spatial_tabular_qa",
+        "question": "Which preparation checks and export practices demonstrate that the prepared dataset is internally consistent and reusable?",
+        "why_it_matters": "Schema drift, invalid points, accidental row loss, incorrect joins, and lossy exports can defeat downstream analysis despite a successful script run.",
+        "verification": "Assert row/ID accounting, geometry validity/type, coordinate/CRS plausibility, required-field and join cardinality checks, representative map/table review, round-trip export inspection, and reproducible provenance."
+      },
+      {
+        "id": "privacy_release",
+        "question": "What privacy and disclosure considerations govern storage, processing, and release of facility data?",
+        "why_it_matters": "Facility locations are often public, but attached sensitive operational or patient-linked fields can create confidentiality risks and expose restricted sites.",
+        "verification": "Classify source and fields, apply organizational/legal access rules, remove or aggregate sensitive data as justified, and inspect the exact release artifact and metadata."
+      }
+    ]
+  },
+  "rules": {
+    "profile_provenance_before_transform": {
+      "id": "profile_provenance_before_transform",
+      "decision_id": "source_profile",
+      "trigger": "When onboarding any facility dataset, especially secondary or compiled lists with incomplete collection or update documentation.",
+      "action": "Preserve an immutable raw copy; record source, owner, extraction/version date, coverage, license/access constraints, update/verification method, field definitions, and known caveats. Profile rows, schema, nulls, coordinate ranges, duplicate IDs, and geometry metadata before edits; distinguish supplied evidence from assumptions.",
+      "limits": "A profile can expose uncertainty but cannot certify truth or completeness. Missing metadata should be reported, not treated as proof the records are unusable or accurate. WHO guidance is humanitarian/context-specific, not a universal legal standard.",
+      "evidence": [
+        {
+          "source_id": "src_a74e31502cc74fbd",
+          "text_sha256": "76d005f00e085709ed074d2b415e99b181f50f0e700c6dee851aa04f4f00acaa",
+          "quote": "it is strongly recommended to have for each dataset: 1. a description of the variables contained 2. a description of the data collection/maintenance/verification/validation process",
+          "url": "https://healthcluster.who.int/docs/librariesprovider16/events/ghc_-hdx_health-facility-data-guidance.pdf?Status=Master&sfvrsn=5cff4e5e_15",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_a74e31502cc74fbd",
+          "text_sha256": "76d005f00e085709ed074d2b415e99b181f50f0e700c6dee851aa04f4f00acaa",
+          "quote": "Multiple other sources of health facility data exist that may build on secondary data sourced and compiled from the web, but with limited demonstrated proactive and documented data collection, verification, validation and updating process.",
+          "url": "https://healthcluster.who.int/docs/librariesprovider16/events/ghc_-hdx_health-facility-data-guidance.pdf?Status=Master&sfvrsn=5cff4e5e_15",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Produce a brief machine-readable/ human-readable source manifest and a profile report showing input/output row counts, field types, missingness, distinct IDs, coordinate extents, and unresolved questions; sample records against the source."
+    },
+    "crs_assign_vs_transform": {
+      "id": "crs_assign_vs_transform",
+      "decision_id": "geometry_crs",
+      "trigger": "When coordinates are read from x/y columns, CRS is missing or disputed, or data must be transformed for mapping, joins, distance, or area calculations.",
+      "action": "Establish the source CRS from metadata or source owner and inspect coordinate ranges/order against the known geography. Use set_crs only to declare a justified CRS for unchanged coordinate values; use to_crs to transform coordinates from a known CRS. If CRS cannot be established, quarantine/flag location geometry rather than guessing. Use a fit-for-purpose projected CRS for local metric operations or geodesic methods where appropriate.",
+      "limits": "Coordinate ranges alone are only a plausibility check and cannot identify a unique CRS. EPSG:4326 x/y convention is longitude/latitude for point construction; axis conventions in other systems may differ. Projection choice depends on extent/use; estimated UTM is not automatically appropriate for multi-zone or large regions.",
+      "evidence": [
+        {
+          "source_id": "src_f0d688bfbe505b5c",
+          "text_sha256": "6a39fbd416491a198cebb5c5d87a39f95ac1c8aef0c05de2b95c5edce76ce50f",
+          "quote": "The underlying geometries are not transformed to this CRS. To transform the geometries to a new CRS, use the to_crs method.",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/reference/api/geopandas.GeoDataFrame.set_crs.html",
+          "title": "GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        },
+        {
+          "source_id": "src_f5252420ccf909b4",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        }
+      ],
+      "verification": "Assert CRS is non-null and expected before spatial operations; check bounds and several known locations before/after transformation, ensure units match thresholds, and compare representative distances to an independent method or known control."
+    },
+    "conservative_multi_signal_dedupe": {
+      "id": "conservative_multi_signal_dedupe",
+      "decision_id": "duplicate_resolution",
+      "trigger": "When combining facility lists or discovering repeated rows; use stronger direct evidence when available, such as a source-defined stable facility identifier.",
+      "action": "Generate duplicate candidates using normalized exact IDs and/or multiple corroborating attributes (name, address/admin unit, nearby coordinates, source context). Treat fuzzy similarity and proximity as candidate-generation signals only. Review candidates, record match/merge/separate decisions and rationale, preserve every original source row and identifier, and maintain a source-to-master crosswalk. Leave ambiguous records linked as possible matches rather than deleting or force-merging them.",
+      "limits": "Similarity scores and distance cutoffs are not universal; set them using local geography, coordinate accuracy, facility density, and validation labels. Nearby distinct branches, co-located services, renamed facilities, and mismatched GPS can all confound matching. A consolidated list is not automatically an authoritative registry.",
+      "evidence": [
+        {
+          "source_id": "src_e431d214b01163d4",
+          "text_sha256": "7fc7ff5bbf2eeaece7d49b3a5c2db5f2cd73ce91599ad6f83e17aeb1233817a3",
+          "quote": "match facilities found in more than one list to each other, with the aim of generating a consolidated list of unique facility observations through a combination of fuzzy-name and geolocation matching, and then manual matching and revision where needed",
+          "url": "https://link.springer.com/article/10.1038/s41597-024-02968-z",
+          "title": "A consolidated and geolocated facility list in Senegal from triangulating secondary data"
+        },
+        {
+          "source_id": "src_e431d214b01163d4",
+          "text_sha256": "7fc7ff5bbf2eeaece7d49b3a5c2db5f2cd73ce91599ad6f83e17aeb1233817a3",
+          "quote": "applied matching algorithms, manual checking and revisions as needed, and verification processes to identify unique facilities and triangulate corresponding GPS coordinates.",
+          "url": "https://link.springer.com/article/10.1038/s41597-024-02968-z",
+          "title": "A consolidated and geolocated facility list in Senegal from triangulating secondary data"
+        }
+      ],
+      "verification": "Audit a stratified sample of accepted matches, rejected candidates, and unresolved pairs; compare source and output row counts, inspect collisions where IDs repeat, and ensure all input rows map to retained master IDs or documented exclusions."
+    },
+    "standardize_without_erasing": {
+      "id": "standardize_without_erasing",
+      "decision_id": "attributes_taxonomy",
+      "trigger": "When normalizing facility names, categories, ownership, administrative codes, operating status, or other values across input sources.",
+      "action": "Keep raw fields unchanged; add separate normalized fields and a versioned, reviewed crosswalk from source values to an agreed local taxonomy. Preserve original source IDs and record mapping provenance. Use explicit null/unknown/unmapped states and distinguish them from negative or inactive values. Prefer official source values and codes; map only when definitions are compatible.",
+      "limits": "WHO facility-list variables are recommendations for their context and not a universal output schema. Name normalization should support matching, not replace the official name. Facility types and operating-status definitions vary by jurisdiction and date; do not infer services or operational status from name alone.",
+      "evidence": [
+        {
+          "source_id": "src_a74e31502cc74fbd",
+          "text_sha256": "76d005f00e085709ed074d2b415e99b181f50f0e700c6dee851aa04f4f00acaa",
+          "quote": "Facility unique identifier (e.g. number) \n\u25cf Correct official name of facilities \n\u25cf Correct Geo Codes \n\u25cf District/County (or equivalent administrative level) name \n\u25cf District Code used in boundaries \n\u25cf Agreed Facility Type \n\u25cf Ownership or managing authority",
+          "url": "https://healthcluster.who.int/docs/librariesprovider16/events/ghc_-hdx_health-facility-data-guidance.pdf?Status=Master&sfvrsn=5cff4e5e_15",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_e431d214b01163d4",
+          "text_sha256": "7fc7ff5bbf2eeaece7d49b3a5c2db5f2cd73ce91599ad6f83e17aeb1233817a3",
+          "quote": "For each data source, we extracted and standardized the following facility attributes: facility name, facility type, facility ownership, and first-level administrative unit (region).",
+          "url": "https://link.springer.com/article/10.1038/s41597-024-02968-z",
+          "title": "A consolidated and geolocated facility list in Senegal from triangulating secondary data"
+        }
+      ],
+      "verification": "Review mapping table for each source-value to canonical-value path, report unmapped/ambiguous values, verify no raw input field was overwritten, and compare frequencies and row counts before and after normalization."
+    },
+    "release_quality_gates": {
+      "id": "release_quality_gates",
+      "decision_id": "spatial_tabular_qa",
+      "trigger": "Before declaring a prepared dataset complete, joining spatial layers, or exporting a deliverable.",
+      "action": "Run explicit invariants and exception reports: input/output row and ID accounting; join cardinality and unmatched records; missing/unmapped attributes; geometry null/empty/type/validity checks; CRS equality and units; regional bounds and suspect-point review; visual inspection; and output round-trip checks for schema, CRS, geometry and retained IDs. Document repairs, exclusions, and unresolved exceptions. Choose checks proportional to intended downstream use.",
+      "limits": "A passing QA suite only verifies tested properties, not source completeness, positional accuracy, correct facility identity, or clinical/operational truth. Point-in-polygon is dependent on the chosen boundary dataset and vintage. Geometry validity may be irrelevant to some point-only workflows, but missing/wrong coordinates are consequential.",
+      "evidence": [
+        {
+          "source_id": "src_a74e31502cc74fbd",
+          "text_sha256": "76d005f00e085709ed074d2b415e99b181f50f0e700c6dee851aa04f4f00acaa",
+          "quote": "it is strongly recommended to have for each dataset: 1. a description of the variables contained 2. a description of the data collection/maintenance/verification/validation process",
+          "url": "https://healthcluster.who.int/docs/librariesprovider16/events/ghc_-hdx_health-facility-data-guidance.pdf?Status=Master&sfvrsn=5cff4e5e_15",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Automate assertions for required schema, row/ID conservation, CRS and geometry conditions, then write QA outputs with counts and exception IDs. Reload the final export and repeat critical assertions; visually inspect a representative set and all material outliers."
+    },
+    "privacy_and_release_review": {
+      "id": "privacy_and_release_review",
+      "decision_id": "privacy_release",
+      "trigger": "Before sharing facility records outside their original authorized environment, especially records with sensitive operational details, patient-linked fields, or restricted locations.",
+      "action": "Check dataset provenance, license/terms, intended recipients, local legal and organizational governance, and sensitivity of every field and location. Minimize or exclude sensitive fields, apply access controls, and seek qualified privacy/security review where required. Inspect the actual deliverable and metadata. Clearly state permissions and limitations; do not claim de-identification or legal compliance absent a valid assessment.",
+      "limits": "No specific country's privacy law or organization policy is assumed. Public facility coordinates do not make associated operational or patient-linked data public. Generalized or aggregated outputs can still reveal sensitive information and must be assessed in context.",
+      "evidence": [
+        {
+          "source_id": "src_a74e31502cc74fbd",
+          "text_sha256": "76d005f00e085709ed074d2b415e99b181f50f0e700c6dee851aa04f4f00acaa",
+          "quote": "These, if published without appropriate quality control in line with the IASC Operational Guidance Data Responsibility in Humanitarian Action, and Policy Statement on Data Sharing by the World Health Organization in the Context of Public Health Emergencies can lead to substantial risks in response if the data is not used or shared in a responsible manner.",
+          "url": "https://healthcluster.who.int/docs/librariesprovider16/events/ghc_-hdx_health-facility-data-guidance.pdf?Status=Master&sfvrsn=5cff4e5e_15",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Maintain a release checklist/approval record; inspect all fields, coordinates, file metadata and sidecars in the release artifact against approved terms and access controls."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "valid_no_region",
+          "reference": "Self-authored invariant: finite numeric geographic lon/lat within global ranges are not flagged when no region bounds are supplied.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        },
+        {
+          "id": "valid_at_region_edge",
+          "reference": "Self-authored boundary case: inclusive region bounds retain a point exactly on the minimum bounds.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        },
+        {
+          "id": "zero_zero_suspect_not_invalid",
+          "reference": "Self-authored case: (0,0) is globally in range but should be flagged as a suspect placeholder, not classified out of range.",
+          "origin": "builder_authored",
+          "expected": [
+            "zero_zero_suspect"
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            "zero_zero_suspect"
+          ]
+        },
+        {
+          "id": "missing_latitude",
+          "reference": "Self-authored missing-data case: do not coerce absent latitude to zero.",
+          "origin": "builder_authored",
+          "expected": [
+            "missing_coordinate"
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            "missing_coordinate"
+          ]
+        },
+        {
+          "id": "blank_longitude",
+          "reference": "Self-authored whitespace-missing case.",
+          "origin": "builder_authored",
+          "expected": [
+            "missing_coordinate"
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            "missing_coordinate"
+          ]
+        },
+        {
+          "id": "nonnumeric",
+          "reference": "Self-authored malformed-value case: report invalid numeric input rather than crashing.",
+          "origin": "builder_authored",
+          "expected": [
+            "non_numeric"
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            "non_numeric"
+          ]
+        },
+        {
+          "id": "nonfinite",
+          "reference": "Self-authored numerical edge case: infinite coordinates are not valid locations.",
+          "origin": "builder_authored",
+          "expected": [
+            "non_finite"
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            "non_finite"
+          ]
+        },
+        {
+          "id": "both_global_ranges",
+          "reference": "Self-authored global boundary counterexample: longitude and latitude have distinct allowable ranges.",
+          "origin": "builder_authored",
+          "expected": [
+            "longitude_out_of_range",
+            "latitude_out_of_range"
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            "longitude_out_of_range",
+            "latitude_out_of_range"
+          ]
+        },
+        {
+          "id": "outside_known_region",
+          "reference": "Self-authored contextual case: globally valid coordinates can be outside the supplied expected area.",
+          "origin": "builder_authored",
+          "expected": [
+            "outside_expected_bounds"
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            "outside_expected_bounds"
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/facility_qa.py": "ab6a28881e1133811e31a6ee2985ca665a0a531f7b54397fd4ffc84af60a3114"
+      },
+      "suite_sha256": "540ac178ada084522f4fc0e8fb8d3ad30bde787b332be4833e00cae464c1c4a0",
+      "draft_sha256": "fcdbc3a024981492603c2278bae25e751798fd07ca484ac6dc72ba1022a6e378",
+      "asset_hashes": {
+        "SKILL.md": "fcdbc3a024981492603c2278bae25e751798fd07ca484ac6dc72ba1022a6e378",
+        "coordinate_cases.json": "33c57a0dab736deb58c3d7fb17d0129a6ec23d2bda051585ca3e47d94ea31d76",
+        "facility_qa.py": "ab6a28881e1133811e31a6ee2985ca665a0a531f7b54397fd4ffc84af60a3114"
+      },
+      "goal_sha256": "1de705856074a932c92c213d3fd06ecd84df8046c337280df06365c72e3c1d16",
+      "rule_sha256": "284c7b535298a5d79f2f4f63b57d389b4325679ed49673138cda45ed296d9878"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

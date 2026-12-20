@@ -1,0 +1,8 @@
+from pathlib import Path
+import os
+p=Path(os.environ['AGENT_WORKSPACE'])/'analysis.py'
+s=p.read_text()
+s=s.replace('For this extract, **{int(site_df.county_assignment_status.eq(\'MATCH\').sum())}** sites match recorded county; {int((~site_df.county_assignment_status.eq(\'MATCH\')).sum())} require quarantine. All {int(obs.county_comparison_usable.sum()):,} rows currently meet the geographic/value/unit screening flag.', 'The supplied polygons match **{int(site_df.county_assignment_status.eq(\'MATCH\').sum())}** sites to recorded county; {int((~site_df.county_assignment_status.eq(\'MATCH\')).sum())} require quarantine. These sites span {site_df.recorded_geoid.nunique()} counties. All {int(obs.county_comparison_usable.sum()):,} rows currently meet the geographic/value/unit screening flag. This is not complete statewide coverage; counties without a site have no records, not zero PM2.5.')
+s=s.replace('    if not (check.county_comparison_usable.astype(str).str.lower() == "true").all() and site_df.county_assignment_status.eq("MATCH").all():\n        # This condition intentionally permits retained ineligible records if inputs are malformed.\n        pass\n', '    expected_usable = obs.county_comparison_usable.astype(bool).to_numpy()\n    saved_usable = check.county_comparison_usable.astype(str).str.lower().eq("true").to_numpy()\n    if not np.array_equal(expected_usable, saved_usable):\n        raise AssertionError("Observation eligibility flag failed CSV round-trip validation")\n    if not (site_df.spatial_geoid.fillna("").eq(site_df.recorded_geoid) == site_df.county_assignment_status.eq("MATCH")).all():\n        raise AssertionError("County status does not match the spatial-vs-recorded FIPS test")\n')
+p.write_text(s)
+print('patched')

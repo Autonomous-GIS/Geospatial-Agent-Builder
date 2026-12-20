@@ -1,0 +1,196 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run__ktx52b7/skills/python-gis-proximity_r001/SKILL.md",
+    "skill_sha256": "33c8114d95e63c40cb3a6e1d5d1d74d178adccad456257800a109b411af1b011",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "6850f0457b84ae2f234dd2058a7b9773cc124ccca3d0b55e9f69f29a1be961ee"
+    },
+    "goal_sha256": "c3ee5778c19abd74737430bfa63da6771630124e84a3254920bda0e7acea7fd5",
+    "rule_sha256": "9b6705aaf464e34aeb22bdc43b35df9b226904c994d7c416651bfd2091ebf94e",
+    "limitations": [
+      "Conceptual guidance only; no executable helper or package tests were created or run.",
+      "No independently supplied reference cases were available; no independent validation or comparative improvement claim.",
+      "Sources cover specific documentation versions (GeoPandas dev API, Shapely 2.0.4, pyproj 3.7.2, GDAL 3.10); check installed stack API behavior and version differences.",
+      "Domain-dependent CRS choice, metric accuracy, acceptable tolerance, data quality and performance were not assessed against a concrete task or dataset.",
+      "The skill does not implement 3D, network-routing, travel-time, or least-cost methods."
+    ],
+    "export_hashes": {
+      "SKILL.md": "33c8114d95e63c40cb3a6e1d5d1d74d178adccad456257800a109b411af1b011"
+    }
+  },
+  "goal": {
+    "title": "Python GIS geospatial proximity programming",
+    "purpose": "Equip a Python-based GIS agent to select, implement, and verify proximity operations for vector and raster spatial data, with sound handling of CRS, geometry, distance semantics, performance, and result interpretation.",
+    "intended_tasks": [
+      "Choose and implement proximity analyses such as nearest feature, distance-to-feature, buffers, proximity joins, and raster distance surfaces using Python GIS libraries.",
+      "Diagnose misleading or incorrect proximity results caused by units, coordinate systems, geometry validity, data model, or algorithm assumptions.",
+      "Verify outputs with targeted numerical, topological, and semantic checks and communicate limitations."
+    ],
+    "context": "Assume general-purpose Python GIS work using common libraries such as GeoPandas, Shapely, pyproj, Rasterio, and optionally SciPy/NumPy. User did not specify a particular dataset or workflow. Guidance should enable decisions across task types rather than prescribe one fixed pipeline; API details can vary by library/version.",
+    "limits": [
+      "Do not invent an input schema or assume all analyses use vector data or planar Euclidean distance.",
+      "No guarantee of an authoritative, locally installed GIS stack; state version/API sensitivity and check installed documentation where needed.",
+      "Do not imply geodesic, network, cost-distance, or 3D proximity from planar 2D operations.",
+      "Treat domain-specific tolerances, acceptable distance error, and performance constraints as task-dependent."
+    ],
+    "decisions": [
+      {
+        "id": "D1",
+        "question": "What does proximity mean for this task: planar distance, ellipsoidal/geodesic distance, network/cost distance, raster distance, or a geometry relationship such as buffer/intersection?",
+        "why_it_matters": "Different measures and algorithms answer different questions; using a convenient planar operation can produce invalid interpretations.",
+        "verification": "Confirm output units and metric; compare a small set to a trusted independent calculation or expected geometric relationship, and state whether distance is straight-line or constrained."
+      },
+      {
+        "id": "D2",
+        "question": "Are the coordinate reference system, units, axis/order, and projection appropriate to the requested distance and area of use?",
+        "why_it_matters": "Distance in longitude/latitude is angular, while planar tools commonly assume linear coordinates; projection distortion can dominate errors.",
+        "verification": "Inspect CRS metadata and coordinate ranges; transform to a suitable projected CRS for local planar work or explicitly use geodesic methods, then sanity-check known distances and units."
+      },
+      {
+        "id": "D3",
+        "question": "Which geometric distance semantics and edge cases apply: feature-to-feature minimum, centroid-to-feature, representative point, nearest within a limit, all ties, or buffered membership?",
+        "why_it_matters": "Centroid, minimum geometry distance, and nearest feature can produce different results, especially for large or multipart geometries and overlapping features.",
+        "verification": "Construct or inspect cases where centroids differ from boundaries, where geometries intersect (distance zero), and where ties or no match occur; compare returned IDs and distances against the specified semantics."
+      },
+      {
+        "id": "D4",
+        "question": "Which method and data strategy best fit scale and output needs, and how should correctness be verified?",
+        "why_it_matters": "Spatial indexes, vectorized geometry operations, raster transforms, and exact refinement have different performance, memory, tie, and boundary behavior.",
+        "verification": "Check library/version behavior; validate index or approximate candidate results with exact distances; test output cardinality, units, nulls, boundary cases, and a small brute-force reference sample."
+      }
+    ]
+  },
+  "rules": {
+    "metric_select": {
+      "id": "metric_select",
+      "decision_id": "D1",
+      "trigger": "Before implementing any proximity request, identify whether output means straight-line vector distance, geodesic distance, a raster distance surface, buffered membership, or constrained network/cost distance.",
+      "action": "Match method to meaning: use Shapely/GeoPandas geometry distance or nearest join for planar straight-line geometry distance; pyproj.Geod.inv for point-to-point ellipsoidal geodesic distance; GDAL proximity for raster-to-raster-cell proximity; network/cost distance requires a routing or cost-surface model, not a planar nearest operation. Explicitly distinguish intersecting geometries (distance zero) from point/centroid-based distances.",
+      "limits": "Geod.inv directly measures point-to-point geodesic distance, not the minimum geodesic distance between arbitrary polygon or line boundaries without an additional method. GDAL proximity describes cell-center to target cell-center distance, not automatically vector-boundary distance. None of these imply road/network travel.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Spatial join of two GeoDataFrames based on the distance between their geometries.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a36915c61081e0fe",
+          "text_sha256": "d954c22d95a0f6ff128475cb388d9d6f504587075a4e5df472e502b052b3a1e8",
+          "quote": "The inverse computation (using the \u2018inv\u2019 method) involves determining the forward and back azimuths and distance given the latitudes and longitudes of an initial and terminus point.",
+          "url": "https://pyproj4.github.io/pyproj/stable/api/geod.html",
+          "title": "Geod - pyproj 3.7.2 documentation"
+        },
+        {
+          "source_id": "src_84ea0ea898c36a3a",
+          "text_sha256": "e3829b6f498a728609d0b75faf188c461fa4c09d538993b95b7d3847f2f0d9d5",
+          "quote": "gdal_proximity generates a raster proximity map indicating the distance from the center of each pixel to the center of the nearest pixel identified as a target pixel.",
+          "url": "https://gdal.org/en/release-3.10/programs/gdal_proximity.html",
+          "title": "gdal_proximity \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "For representative cases, compare the result to a calculation of the same metric (not a different one); include an intersecting geometry with expected zero, a known geodesic point pair, or hand-calculated pixel offsets. State metric, units, and whether distance is unconstrained."
+    },
+    "crs_units": {
+      "id": "crs_units",
+      "decision_id": "D2",
+      "trigger": "Any planar distance or buffer is requested, or rasters/vector layers are combined for metric analysis.",
+      "action": "Inspect CRS metadata and coordinate ranges; transform coordinates to a suitable local/project-specific projected CRS with linear units appropriate to the requested distance. Use to_crs for coordinate transformation; use set_crs only to assign known missing metadata, never to convert coordinates. For broad/global extents or when geodesic truth is required, use an explicit ellipsoidal method or split/model area appropriately rather than relying on an unsuitable local projection.",
+      "limits": "A projected CRS is not automatically distortion-free or in meters. Select based on area of use, scale, and required accuracy; estimate_utm_crs is a convenience for suitable local extents, not a universal solution. Never use planar coordinates in longitude/latitude as meter distances.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Since this join relies on distances, results will be inaccurate if your geometries are in a geographic CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Setting a projection may be necessary when for some reason GeoPandas has coordinate data (x-y values), but no information about how those coordinates refer to locations in the real world.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/projections.html"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "In these cases, data can be re-projected using the GeoDataFrame.to_crs() command:",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/projections.html"
+        }
+      ],
+      "verification": "Check that both data layers have known compatible CRS before overlay/join; inspect CRS axis units and expected coordinate ranges; after transformation, compare a known baseline distance and ensure output units match the parameter units."
+    },
+    "geometry_semantics": {
+      "id": "geometry_semantics",
+      "decision_id": "D3",
+      "trigger": "Selecting nearest candidates, generating buffers, or reporting feature distances where input geometries are not necessarily points.",
+      "action": "Define whether the requested reference is the entire geometry (minimum geometry-to-geometry distance), centroid, interior representative point, or another anchor. For full geometry distance use geom.distance(target); use centroid/representative_point only when that anchor is the actual question. Use GeoPandas sjoin_nearest for nearest-feature joins and retain all equidistant matches when ambiguity matters. Specify no-match behavior for max-distance limits, handle null/empty/invalid geometries deliberately, and make tie resolution deterministic only with a documented secondary key.",
+      "limits": "Planar Shapely/GeoPandas geometry operations are 2D; Z does not affect distance. Nearest can be zero for intersecting geometries, so a nearest join may return overlapping features. A point buffer approximates a circle as a polygon, with tessellation-dependent boundary error; buffer membership is not equivalent to network reachability.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record where there are multiple equidistant nearest or intersected neighbors.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_665a557ea59222bb",
+          "text_sha256": "e1be299456d7b6f59e2895112d072d523d3fd7fd31c31ed092a9c66f224b2b68",
+          "quote": "If there are multiple equidistant or intersected geometries in the tree, only a single result is returned for each input geometry, based on the order that tree geometries are visited; this order may be nondeterministic.",
+          "url": "https://shapely.readthedocs.io/en/2.0.4/strtree.html",
+          "title": "STRTree \u2014 Shapely 2.0.4 documentation"
+        }
+      ],
+      "verification": "Test geometries with distant centroids but nearby boundaries, overlapping/intersecting features, equal-distance ties, an empty or null geometry, and a query with no feature inside the maximum distance. Confirm feature IDs, row multiplicity, distance zero and explicit no-match handling."
+    },
+    "method_verify": {
+      "id": "method_verify",
+      "decision_id": "D4",
+      "trigger": "Choosing a scalable implementation, setting a search radius, creating a raster distance product, or preparing a result for handoff.",
+      "action": "For moderate vector nearest joins use GeoPandas sjoin_nearest with distance_col and a suitable max_distance when scientifically justified; max_distance can prune search but changes unmatched behavior. For custom/high-volume vector workflows use a spatial index (GeoPandas spatial index or Shapely STRtree) for candidate search and exact geometry distance for final selection; preserve source indices/IDs, and do not assume a single returned tree neighbor resolves ties deterministically. For raster proximity choose target pixel values explicitly, select PIXEL versus GEO units, set meaningful nodata/max-distance behavior, and preserve/check transform, resolution and CRS. Report method, units, limits, no-match/tie handling, versions and output metadata.",
+      "limits": "Spatial indexes accelerate candidate search but do not define a new distance metric. GEO raster units mean georeferenced coordinate units; for rotated/sheared grids or unequal pixel dimensions, verify how the selected tool computes distances and whether that matches intended metric. Rasterization and grid resolution impose sampling error; do not treat cell-based output as exact vector-boundary distance.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "The max_distance used to search for nearest items in the tree may have a significant impact on performance by reducing the number of input geometries that are evaluated for nearest items in the tree.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_665a557ea59222bb",
+          "text_sha256": "e1be299456d7b6f59e2895112d072d523d3fd7fd31c31ed092a9c66f224b2b68",
+          "quote": "The tree indexes the bounding boxes of each geometry.",
+          "url": "https://shapely.readthedocs.io/en/2.0.4/strtree.html",
+          "title": "STRTree \u2014 Shapely 2.0.4 documentation"
+        },
+        {
+          "source_id": "src_84ea0ea898c36a3a",
+          "text_sha256": "e3829b6f498a728609d0b75faf188c461fa4c09d538993b95b7d3847f2f0d9d5",
+          "quote": "Indicate whether distances generated should be in pixel or georeferenced coordinates (default PIXEL).",
+          "url": "https://gdal.org/en/release-3.10/programs/gdal_proximity.html",
+          "title": "gdal_proximity \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Check the selected API version and exact option semantics; compare a small sample against brute-force exact distances; assert output row counts and source-ID integrity, tie/no-match behavior, units, nodata, CRS/transform and expected bounds. For rasters, manually calculate a horizontal, vertical and diagonal known-cell offset."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

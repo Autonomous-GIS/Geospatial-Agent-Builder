@@ -1,0 +1,2 @@
+import os, subprocess, pathlib
+W=os.environ['AGENT_WORKSPACE']; p=subprocess.run(['python',str(pathlib.Path(W)/'analysis.py')],capture_output=True,text=True); print(p.returncode,p.stdout,p.stderr[:2000]); print([(f, (pathlib.Path(W)/f).stat().st_size) for f in ['results.csv','decision_note.md','analysis.py']])

@@ -1,0 +1,80 @@
+{
+  "objective": "Evaluate whether provided estimated poverty rates are positively spatially clustered across Centre County, PA census tracts.",
+  "definitions": {
+    "analysis_unit": "Census tract; equal weight per tract",
+    "rate": "below_poverty_est / poverty_universe_est",
+    "primary_sample": "40 of 41 Centre County records with positive poverty universe; one zero/zero rate undefined",
+    "target": "Global positive spatial autocorrelation"
+  },
+  "method": {
+    "primary_weights": "Queen polygon contiguity, binary graph row-standardized for statistic",
+    "sensitivity": "Rook contiguity; diagnostic excludes denominators <100",
+    "test": "Global Moran's I with right-tail randomization permutation test, shuffling rates over fixed tract locations",
+    "permutations": 99999,
+    "seed": 20250308
+  },
+  "inputs": [
+    {
+      "path": "acs_pa.csv",
+      "date": "vintage not provided",
+      "units": "estimated counts, rates dimensionless",
+      "provenance": "User-provided local input"
+    },
+    {
+      "path": "tracts_pa.gpkg",
+      "date": "vintage not provided",
+      "units": "polygon geometries EPSG:4326",
+      "provenance": "User-provided local input"
+    }
+  ],
+  "verified_evidence": {
+    "tract_geometries": "40 analyzed county tracts joined uniquely; valid geometry; Queen/Rook graphs each connected, zero islands",
+    "primary_queen": {
+      "n": 40,
+      "moran_I": 0.354838,
+      "expected_I": -0.025641,
+      "upper_tail_exceedances": 109,
+      "p_upper": 0.0011
+    },
+    "primary_rook": {
+      "n": 40,
+      "moran_I": 0.398783,
+      "expected_I": -0.025641,
+      "upper_tail_exceedances": 41,
+      "p_upper": 0.00042
+    },
+    "low_denominator_diagnostic": {
+      "n": 38,
+      "queen_I": 0.476773,
+      "queen_p": 0.00013,
+      "rook_I": 0.50173,
+      "rook_p": 8e-05
+    },
+    "artifacts": [
+      "results.csv",
+      "analysis.py",
+      "decision_note.md"
+    ]
+  },
+  "completed_operations": [
+    "Audited IDs, county selection, join completeness, positive denominators, finite rates, geometries and weights alignment.",
+    "Computed Moran's I directly and cross-checked I against esda Moran; outputs reproduced deterministically.",
+    "Ran Queen/Rook sensitivity and denominator diagnostic; saved CSV, script and decision note."
+  ],
+  "unresolved_assumptions": [
+    "ACS estimate vintage and margins of error unavailable; small-denominator rates may be unstable.",
+    "Contiguity is a neighborhood proxy and does not model barriers, cross-county ties, or other interaction mechanisms.",
+    "Permutation null treats observed estimated rates as exchangeable values; no local cluster test requested/performed."
+  ],
+  "validation_gates": {
+    "ID_alignment": "passed",
+    "rate_eligibility": "passed; undefined 0/0 excluded explicitly",
+    "geometry_and_weights": "passed; valid geometries, 40 units, connected Queen/Rook graphs without islands",
+    "independent_statistic_check": "passed; direct formula agrees with esda Moran to 1e-12",
+    "reproducibility": "passed; fixed-seed CSV identical on rerun",
+    "inference_interpretation": "conditional association only; sampling-error uncertainty not modeled",
+    "synthetic_sign_check": "passed; a four-node path yielded positive Moran I for a smooth gradient (0.4) and negative I for an alternating pattern (-1.0)",
+    "permutation_p_check": "passed; all CSV p-values equal (upper-tail exceedances + 1)/(permutations + 1)"
+  },
+  "next_action": "Deliver artifacts; interpret global association with stated source and small-denominator caveats."
+}

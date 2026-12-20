@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+r=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/roads_az.gpkg',layer='roads',columns=['MTFCC','RTTYP']);print(r.MTFCC.value_counts().to_dict()); print(r.RTTYP.value_counts(dropna=False).to_dict())

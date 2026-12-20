@@ -1,0 +1,3 @@
+import os,pandas as pd,geopandas as gpd
+r=os.environ['AGENT_DATA_DIR']; a=pd.read_csv(r+'/acs_tx.csv',dtype={'GEOID':str}); t=gpd.read_file(r+'/tracts_tx.gpkg',where="STATEFP='48' AND COUNTYFP='453'"); print(len(t),t.GEOID.head().tolist()); print(a.dtypes); aa=a[a.GEOID.str.startswith('48453')]; print(len(aa),aa.GEOID.nunique(),aa[['NAME','total_population_est','GEOID']].tail(3).to_string(index=False)); print('tracts matching',len(set(t.GEOID)&set(aa.GEOID)), 'tract sample',t[['GEOID','NAME']].head().to_string(index=False));
+p=pd.read_csv(r+'/county_population.csv',dtype={'GEOID':str}); print(p[p.GEOID.str.zfill(5).eq('48453')].to_string(index=False));

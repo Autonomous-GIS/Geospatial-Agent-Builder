@@ -1,0 +1,348 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_lt0l1x_f/skills/python-raster-overlay_r001/SKILL.md",
+    "skill_sha256": "ea455c92c9b9615e50d1a32cb820040a1e6ab3ba1e7be866201d0905c432a741",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "bcea16dfcff48089f1f6192cf0544e981439d8a8390f807f0cd69068175c6ed7",
+      "overlay_cases.json": "027385de1396277e0e872497a765c672c72ce21ee506d5acdc178d37fef70409",
+      "raster_overlay.py": "d18f0836a8b879400ddb6b3c8dd73c5687ff8cdf128fab0f9754d4e888aa5f45"
+    },
+    "goal_sha256": "71ebf3ecd27a6388c136f3d164b21ce7c8191c0b499c45067a7fc7349f3fad4c",
+    "rule_sha256": "1fc24e162929630f874f9cd7d2212215b56f4c0bc125044cf8cb37014bc108d8",
+    "limitations": [
+      "General reusable guidance only; no project-specific raster inputs, CRS/grid, domain rules, weights, thresholds, or application-specific NoData semantics were supplied.",
+      "The Rasterio reprojection example is a bounded sketch for ordinary affine-georeferenced rasters; masks/alpha, GCP/RPC/geolocation, unusual transforms, and target-grid design need case-specific handling.",
+      "The included weighted_sum helper assumes all arrays already occupy the identical spatial grid, applies complete-case validity, uses zero as an invalid-cell placeholder returned alongside a validity mask, and does not perform warping, criterion normalization, or write raster files.",
+      "Only builder-authored checks of the helper passed; no independently supplied reference suite, independent GIS review, or project-data validation was available. Passing checks do not establish broad scientific correctness."
+    ],
+    "export_hashes": {
+      "SKILL.md": "ea455c92c9b9615e50d1a32cb820040a1e6ab3ba1e7be866201d0905c432a741",
+      "overlay_cases.json": "027385de1396277e0e872497a765c672c72ce21ee506d5acdc178d37fef70409",
+      "raster_overlay.py": "d18f0836a8b879400ddb6b3c8dd73c5687ff8cdf128fab0f9754d4e888aa5f45"
+    }
+  },
+  "goal": {
+    "title": "Python GIS raster overlay analysis",
+    "purpose": "Create reusable guidance for a Python GIS agent to plan, implement, validate, and explain raster overlay analyses without silently confusing alignment, NoData, resampling, or overlay semantics.",
+    "intended_tasks": [
+      "Combine two or more spatial raster layers using arithmetic, Boolean/logical, categorical reclassification, weighted linear combination, or zonal/cellwise criteria.",
+      "Choose and justify a common grid, CRS, extent, resolution, resampling method, and NoData policy before cellwise operations.",
+      "Implement workflows with common Python GIS tools (principally rasterio, NumPy, and optionally xarray/rioxarray; GDAL where appropriate).",
+      "Validate outputs and communicate assumptions, units, classifications, and limitations."
+    ],
+    "context": "The user requests a reusable capability, not a specific analysis. No data, target GIS software version, or application domain is provided. Assume a general Python raster-overlay agent working with georeferenced raster datasets; distinguish illustrative workflows from universal rules. Preserve domain-specific meaning and avoid selecting a resampling or NoData policy without justification.",
+    "limits": [
+      "Do not infer suitability, weights, thresholds, or causal meaning from raster values alone; those are domain decisions.",
+      "Do not force every task into weighted overlay; support arithmetic, Boolean, categorical, and other explicitly requested semantics.",
+      "No specific raster inputs, CRS, grid, AOI, precision, or software versions are supplied; document choices and uncertainties rather than fabricate them.",
+      "Avoid presenting one resampling method or NoData convention as universally correct; make choices conditional on data type and intended use.",
+      "This is general GIS analysis guidance, not legal/regulatory certification or a replacement for domain validation."
+    ],
+    "decisions": [
+      {
+        "id": "grid",
+        "question": "How should inputs be placed on a common spatial grid before cellwise overlay, and when is reprojection/resampling necessary?",
+        "why_it_matters": "A matching array shape does not establish spatial alignment; offsets, transforms, CRS, pixel interpretation, resolution, and extent can produce geographically invalid results.",
+        "verification": "Inspect CRS, affine transform, dimensions, bounds, pixel interpretation, and alignment; test known pixel-center/landmark correspondence and output grid metadata. Ensure any reprojection uses an explicit target grid."
+      },
+      {
+        "id": "resampling",
+        "question": "Which resampling method is appropriate for each input when grids differ?",
+        "why_it_matters": "Interpolation can alter values and categories; an inappropriate method changes analytical meaning and can create invalid class codes or misleading precision.",
+        "verification": "Check source/output data types and value domains; compare representative values and class sets before/after resampling; document method and validate against known control locations or aggregates appropriate to the layer."
+      },
+      {
+        "id": "nodata",
+        "question": "How should NoData, masks, and partial coverage propagate through the overlay?",
+        "why_it_matters": "Treating missing/invalid cells as zero or a category, or silently dropping cells, can bias results and create unsupported claims.",
+        "verification": "Construct or inspect validity masks for each input, calculate expected output validity under the declared policy, check masked-cell counts and edge behavior, and verify output NoData/mask metadata."
+      },
+      {
+        "id": "semantics",
+        "question": "Which overlay operation matches the requested meaning, and what preprocessing is required?",
+        "why_it_matters": "Arithmetic, Boolean logic, categorical rules, and weighted combinations have different semantics, units, and assumptions; superficially similar code can answer different questions.",
+        "verification": "Write the cellwise rule explicitly, test it with hand-calculated representative cells including boundaries and missing values, and check units, ranges, class codes, and whether weights/criteria satisfy stated assumptions."
+      },
+      {
+        "id": "implementation",
+        "question": "How should raster overlay be implemented safely and scalably in Python?",
+        "why_it_matters": "Raster dimensions may exceed memory; dtype overflow, NaN/mask behavior, inconsistent metadata, and poorly written output can invalidate otherwise sound logic.",
+        "verification": "Use small synthetic cases and invariants; inspect output reopening and metadata; compare tiled/windowed implementation with an in-memory reference on a manageable subset; test dtype, range, masks, and checksums or summaries."
+      },
+      {
+        "id": "interpretation",
+        "question": "What outcome and limitations should be reported, and how should correctness be distinguished from plausibility?",
+        "why_it_matters": "A readable raster is not proof of analytical correctness; assumptions about units, classification, uncertainty, support, and alignment determine interpretation.",
+        "verification": "Report operations, grid, resampling, NoData policy, weights/reclassification, units, output range/classes, valid-data coverage, and validation evidence; compare selected cells and summary diagnostics to independent expectations."
+      }
+    ]
+  },
+  "rules": {
+    "grid-target": {
+      "id": "grid-target",
+      "decision_id": "grid",
+      "trigger": "Before any cellwise operation, whenever inputs do not demonstrably share a CRS, affine transform, dimensions, and pixel alignment\u2014or when the requested AOI/analysis grid differs.",
+      "action": "Choose one explicit analysis grid (CRS, transform/origin, resolution, width/height and extent); reproject/resample each source to that exact target grid, rather than relying on matching array shapes or independently calculated defaults. Preserve an already aligned grid when it fits the analysis; otherwise explain why target grid and extent were selected.",
+      "limits": "Reprojection is not merely changing CRS metadata. Target extent/resolution and pixel support are analytical choices. Handle rotated grids, GCP/RPC sources, antimeridian or unusual georeferencing with appropriate GDAL/Rasterio options; do not assume north-up affine inputs.",
+      "evidence": [
+        {
+          "source_id": "src_a9ed43a694006508",
+          "text_sha256": "29fdcf524c9c847e2a14d896b4df4ee107889d0e52e5b0f35c37efc89dcc2a4c",
+          "quote": "Rasterio can map the pixels of a destination raster with an associated\ncoordinate reference system and transform to the pixels of a source image with\na different coordinate reference system and transform. This process is known as\nreprojection.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Compare CRS, transform, width, height, and bounds of every prepared input; verify the output grid matches the selected template exactly. Check selected pixel-center coordinates or known landmarks and ensure the extent/AOI policy is reflected in boundary cells."
+    },
+    "resample-by-support": {
+      "id": "resample-by-support",
+      "decision_id": "resampling",
+      "trigger": "When a layer must be resampled to the analysis grid, or up/downsampled as part of the overlay.",
+      "action": "Select resampling by the layer's meaning and target-cell interpretation. For nominal/ordinal class codes or IDs, use a category-preserving method such as nearest; consider mode when target cells represent dominant classes and that statistic is justified. For continuous surfaces, consider bilinear/cubic for interpolation or average for aggregation when its support/statistical meaning is appropriate. Record the choice for each layer and validate the result.",
+      "limits": "No method is universally correct; interpolation changes values. Avoid bilinear/cubic for categorical codes. Average is not a generic substitute for a scientifically chosen aggregation and can hide extremes; cubic may overshoot. Confirm method support in installed Rasterio/GDAL versions.",
+      "evidence": [
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "When you change the raster cell grid, you must recalculate the pixel values.\nThere is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.\nThe current resampling methods can be found in the\nrasterio.enums.Resampling\nclass.\nOf note, the default\nnearest\nmethod may not\nbe suitable for continuous data. In those cases,\nbilinear\nand\ncubic\nare better suited.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Check output unique values against allowed category codes for class rasters; for continuous rasters compare representative cells/ranges and aggregates against source values under the chosen support interpretation. Inspect boundary and NoData behavior; state that resampling altered samples."
+    },
+    "validity-policy": {
+      "id": "validity-policy",
+      "decision_id": "nodata",
+      "trigger": "For every overlay involving NoData, masks, NaN/infinite values, AOI masks, or unequal input coverage.",
+      "action": "Read/use each band's validity mask explicitly and declare how it propagates. For a complete-case sum/weighted overlay, output is valid only where every required criterion is valid (intersection). Use union/partial-coverage or weight renormalization only when the task meaning permits it and document how missing contributors affect comparability. Never silently turn NoData into zero or a category.",
+      "limits": "GDAL valid-data masks use nonzero for valid; NumPy masked-array masks have inverse sense (True means invalid). A numeric sentinel may also collide with valid data. GDAL calculator's NoData options are version-specific; do not assume defaults implement the desired policy.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "The other kind of mask is a\nnumpy.ma.MaskedArray\nwhich has the inverse sense:\nTrue\nvalues in a masked array\u2019s mask indicate\nthat the corresponding data elements are invalid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_b4540b0510c91b99",
+          "text_sha256": "956c31a3dc6f056739e599c63bdce6a30b0ae302ee3b6d32e0e18eef11409beb",
+          "quote": "--propagate-nodata                                       Whether to set pixels to the output NoData value if any of the input pixels is NoData",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_calc.html",
+          "title": "gdal raster calc \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "For each input and output, count valid/masked cells and inspect masks at edges and known missing regions. Compute expected validity algebraically (e.g. all inputs valid), compare cellwise, and reopen the output to confirm NoData/mask metadata and no accidental sentinel collisions."
+    },
+    "explicit-overlay-meaning": {
+      "id": "explicit-overlay-meaning",
+      "decision_id": "semantics",
+      "trigger": "Before implementing any raster overlay, especially if user says only 'combine', 'suitability', or 'overlay' without specifying cellwise logic.",
+      "action": "Translate the request into a per-cell equation, Boolean expression, category lookup or ordered decision rule; ask if missing domain choices (criteria direction, thresholds, weights, normalization, class priority) materially affect the answer. Keep raw measurements, transformations/reclassification, and final score distinguishable. For weighted sum, require commensurate/rescaled criteria and defensible weights; do not invent them.",
+      "limits": "Arithmetic combinations are not inherently meaningful: preserve units or explain normalization. Weighted linear combination assumes compensability; it is not equivalent to Boolean constraints or categorical rule tables. A plausible-looking raster does not establish domain validity.",
+      "evidence": [
+        {
+          "source_id": "src_b4540b0510c91b99",
+          "text_sha256": "956c31a3dc6f056739e599c63bdce6a30b0ae302ee3b6d32e0e18eef11409beb",
+          "quote": "An expression to be evaluated using the\nmuparser\nmath parser library.",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_calc.html",
+          "title": "gdal raster calc \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Hand-calculate representative cells, including every threshold boundary, rule priority, and missing-data combination. Check dimensional meaning, class/value domain, score range, weight assumptions, and equivalence between declared rule and code."
+    },
+    "safe-implementation": {
+      "id": "safe-implementation",
+      "decision_id": "implementation",
+      "trigger": "When implementing cellwise combination in Python, especially for large rasters or integer/categorical inputs.",
+      "action": "Use Rasterio datasets and NumPy; cast numeric data to an adequate explicit working dtype before arithmetic, apply masks deliberately, and derive output metadata from the chosen target grid while explicitly updating dtype, band count, compression/tiling, and NoData/mask. For data larger than memory, process matching Rasterio windows/blocks, preserving the same transform and mask logic for every input.",
+      "limits": "Do not copy a source profile blindly if dimensions, transform, CRS, dtype, count, or NoData semantics changed. Use NumPy masked arrays with awareness that their mask is inverse. Avoid integer overflow, truncation, NaN-to-integer conversion, division-by-zero, and using output fill values as valid data. Check installed Rasterio/GDAL API support.",
+      "evidence": [
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "You may read windows of data from a file block-by-block like this.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_b4540b0510c91b99",
+          "text_sha256": "956c31a3dc6f056739e599c63bdce6a30b0ae302ee3b6d32e0e18eef11409beb",
+          "quote": "--output-data-type <OUTPUT-DATA-TYPE>  Output data type.",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_calc.html",
+          "title": "gdal raster calc \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Run small synthetic tests and compare with hand-computed answers; test dtype limits and masks. Reopen output and assert dimensions, CRS, transform, type, nodata/mask, finite valid values, expected ranges/classes and summary counts; compare windowed processing to in-memory processing on a manageable subset."
+    },
+    "report-interpret-verify": {
+      "id": "report-interpret-verify",
+      "decision_id": "interpretation",
+      "trigger": "After an overlay completes or when presenting a raster result to another analyst/user.",
+      "action": "Report the requested question, cellwise operator/rules, grid/CRS/resolution/extent, per-layer resampling, NoData policy and valid coverage, preprocessing/reclassification/weights, output units/type/range/classes, software versions, and validation actually performed. Separate technical checks (grid/mask/code) from domain plausibility or independent validation; disclose unresolved assumptions.",
+      "limits": "Do not state an analysis is correct merely because it opens, renders, or has expected colors. Do not claim independent validation where only self-authored tests or internal consistency checks were run.",
+      "evidence": [
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "When you change the raster cell grid, you must recalculate the pixel values.\nThere is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "Nodata masks allow you to identify regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Use an auditable QA record: metadata equality, cellwise reference examples, mask/coverage counts, allowed category/range checks, and application-specific independent control data where available. Clearly label unavailable independent checking."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "weighted_complete_case",
+          "reference": "Hand calculation: 0.25*1+0.75*10=7.75; 0.25*4+0.75*40=31; only cells valid in both inputs survive; invalid cells contain documented zero placeholders.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              [
+                7.75,
+                0.0
+              ],
+              [
+                0.0,
+                31.0
+              ]
+            ],
+            [
+              [
+                true,
+                false
+              ],
+              [
+                false,
+                true
+              ]
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              [
+                7.75,
+                0.0
+              ],
+              [
+                0.0,
+                31.0
+              ]
+            ],
+            [
+              [
+                true,
+                false
+              ],
+              [
+                false,
+                true
+              ]
+            ]
+          ]
+        },
+        {
+          "id": "integer_inputs_no_uint_overflow",
+          "reference": "Hand calculation on uint8-range operands after helper casts to float64: 250+20=270.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              [
+                270.0
+              ]
+            ],
+            [
+              [
+                true
+              ]
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              [
+                270.0
+              ]
+            ],
+            [
+              [
+                true
+              ]
+            ]
+          ]
+        },
+        {
+          "id": "all_cells_invalid",
+          "reference": "No location is valid under supplied mask; zero storage placeholders are not valid outputs and returned validity mask is all false.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              [
+                0.0,
+                0.0
+              ]
+            ],
+            [
+              [
+                false,
+                false
+              ]
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              [
+                0.0,
+                0.0
+              ]
+            ],
+            [
+              [
+                false,
+                false
+              ]
+            ]
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/raster_overlay.py": "d18f0836a8b879400ddb6b3c8dd73c5687ff8cdf128fab0f9754d4e888aa5f45"
+      },
+      "suite_sha256": "1788d6545a44d62c06d7efdb2a9dd84c825cd67f08e73bd27824b18278bfd2b8",
+      "draft_sha256": "bcea16dfcff48089f1f6192cf0544e981439d8a8390f807f0cd69068175c6ed7",
+      "asset_hashes": {
+        "SKILL.md": "bcea16dfcff48089f1f6192cf0544e981439d8a8390f807f0cd69068175c6ed7",
+        "overlay_cases.json": "027385de1396277e0e872497a765c672c72ce21ee506d5acdc178d37fef70409",
+        "raster_overlay.py": "d18f0836a8b879400ddb6b3c8dd73c5687ff8cdf128fab0f9754d4e888aa5f45"
+      },
+      "goal_sha256": "71ebf3ecd27a6388c136f3d164b21ce7c8191c0b499c45067a7fc7349f3fad4c",
+      "rule_sha256": "1fc24e162929630f874f9cd7d2212215b56f4c0bc125044cf8cb37014bc108d8"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

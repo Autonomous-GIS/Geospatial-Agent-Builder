@@ -1,0 +1,7 @@
+import geopandas as gpd,os,json,shapely,numpy as np,pandas as pd,time
+from shapely.geometry import shape
+p=os.environ['AGENT_DATA_DIR']; rr=gpd.read_file(p+'/roads_wa.gpkg'); f=next(x for x in json.load(open(p+'/counties.geojson'))['features'] if x['properties']['GEOID']=='53033'); county=gpd.GeoSeries([shape(f['geometry'])],crs=4326).to_crs(32610).iloc[0]; k=rr[rr.county_geoid.eq('53033')].copy().to_crs(32610); cl=shapely.intersection(k.geometry.array,county); lens=shapely.length(cl); nz=cl[lens>0]; print('nonzero features',len(nz),'sum km',lens.sum()/1000)
+t0=time.time(); un=shapely.union_all(nz); print('union type',shapely.get_type_id(un),'union length km',shapely.length(un)/1000,'elapsed',time.time()-t0)
+# nonzero exact duplicates
+sub=k.loc[lens>0].copy(); sub['cl']=list(nz); sub['wkb']=[g.wkb for g in nz]; dup=sub[sub.wkb.duplicated(keep=False)]; print('duplicate nonzero records',len(dup),'uniq',dup.wkb.nunique(),'row km',shapely.length(dup.cl.array).sum()/1000,'unique km',dup.drop_duplicates('wkb').cl.length.sum()/1000,'extras km',(dup.groupby('wkb').cl.apply(lambda ss: ss.iloc[0].length*(len(ss)-1)).sum())/1000)
+print(dup[['LINEARID','FULLNAME','RTTYP','MTFCC']].drop_duplicates().head(20).to_string(index=False))

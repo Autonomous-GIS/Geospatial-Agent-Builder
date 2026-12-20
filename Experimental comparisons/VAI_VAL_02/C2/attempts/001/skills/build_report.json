@@ -1,0 +1,224 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_uh5gh69a/skills/python-gis-spatial-clustering_r001/SKILL.md",
+    "skill_sha256": "8155963e9450c47bad17c05a7e4ad0cc487960d2486ceb7718101e833b254320",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "de4c8b64b649f06733ee36ff5a284f72f57dd1eac837601f64895555646dc8b3",
+      "cases.json": "9088e5f3164fcd68f93e0d0563da1872f179d1661140fa743dd1933c40ed0b0c",
+      "spatial_helpers.py": "e5da3b3e4300e3ed47d35aedbc0d3e1ef32c3fb22969dbffef85741f1c9dca70"
+    },
+    "goal_sha256": "da4402752b88ac91261e70999d47cadd52f00508d8ab9aef91bbbb00d128b849",
+    "rule_sha256": "177483befa9db7f291b9836a9052df92c92ce13b9e3df7a1d09cbbeee83a3d49",
+    "limitations": [
+      "No user dataset, full analytical workflow, or installed GIS stack was available; method guidance and code patterns are not validated on real-world study data.",
+      "The only executable tests are self-authored tests of the dependency-free ID/label alignment helper; there are no independently supplied reference cases or benchmark comparison.",
+      "Statistical assumptions, API signatures, parameters, appropriate null models, CRS suitability, and multiple-testing choices remain dataset- and version-dependent and must be checked by the future agent.",
+      "Published package does not establish scientific validity or universal superiority for every clustering task."
+    ],
+    "export_hashes": {
+      "SKILL.md": "8155963e9450c47bad17c05a7e4ad0cc487960d2486ceb7718101e833b254320",
+      "cases.json": "9088e5f3164fcd68f93e0d0563da1872f179d1661140fa743dd1933c40ed0b0c",
+      "spatial_helpers.py": "e5da3b3e4300e3ed47d35aedbc0d3e1ef32c3fb22969dbffef85741f1c9dca70"
+    }
+  },
+  "goal": {
+    "title": "Python spatial clustering analysis for GIS",
+    "purpose": "Equip a Python-based GIS agent to select, implement, interpret, and verify spatial clustering analyses suited to the data and question, while distinguishing attribute similarity, spatial concentration, and spatially constrained regionalization.",
+    "intended_tasks": [
+      "Advise on methods and assumptions for spatial clustering questions.",
+      "Implement or review Python workflows for point-event hot spots, spatial autocorrelation, spatially constrained regionalization, and clustering of geospatial features.",
+      "Validate spatial inputs, neighborhood definitions, statistical inference, output geometry, and interpretations."
+    ],
+    "context": "User requests reusable knowledge for a Python GIS agent but gives no domain, dataset, software versions, geometry type, scale, or exact analytical objective. Build bounded, broadly useful guidance; require future agent to elicit/inspect these inputs, and avoid assuming one clustering meaning. Emphasize common Python GIS stack and decision-specific diagnostics rather than prescribing a universal workflow.",
+    "limits": [
+      "Not a substitute for domain-specific sampling design, regulatory guidance, privacy review, or expert interpretation.",
+      "Do not treat all methods called clustering as interchangeable: unsupervised feature clustering, global spatial autocorrelation, local hot-spot detection, and spatially constrained regionalization answer different questions.",
+      "No dataset or independently supplied test cases are provided; report what is researched and checked, and do not claim observed analytical improvement.",
+      "Software APIs and statistical assumptions must be checked against installed versions and the chosen implementation."
+    ],
+    "decisions": [
+      {
+        "id": "meaning",
+        "question": "What kind of spatial clustering question is being asked: attribute-based partition, spatial concentration of events, spatial autocorrelation, local hot/cold spots, or contiguous regionalization?",
+        "why_it_matters": "The target estimand, algorithms, null models, and outputs differ; choosing by label alone yields misleading conclusions.",
+        "verification": "State the analytical question and expected output before choosing a method; verify that the method's objective and null model answer it."
+      },
+      {
+        "id": "spatial-weights",
+        "question": "How should spatial relationships be encoded, and what happens to isolates, disconnected components, and scale choices?",
+        "why_it_matters": "Neighborhood graph or distance definition governs spatial statistics and contiguity, and can alter results materially.",
+        "verification": "Inspect map and graph diagnostics: CRS/units, neighbor counts, isolates, symmetry/standardization, components, and sensitivity to defensible alternatives."
+      },
+      {
+        "id": "method-inference",
+        "question": "Which clustering/statistical method and inference strategy fit geometry, attributes, sample design, and desired interpretation?",
+        "why_it_matters": "Density, distance-based clustering, local statistics, and spatially constrained partitioning have incompatible assumptions and meanings.",
+        "verification": "Check documented method assumptions, units, parameter choices, null/reference distribution, multiple testing, and robustness; compare expected toy cases."
+      },
+      {
+        "id": "implementation-validation",
+        "question": "How can a Python GIS workflow prevent coordinate, geometry, numerical, and output interpretation errors?",
+        "why_it_matters": "CRS errors, invalid geometry, inappropriate distances, record misalignment, or unjustified labels can silently invalidate plausible-looking results.",
+        "verification": "Validate input and output invariants, CRS/units, geometry and row identity, reproduce calculations on small cases, map results, and report limitations."
+      }
+    ]
+  },
+  "rules": {
+    "choose-estimand-first": {
+      "id": "choose-estimand-first",
+      "decision_id": "meaning",
+      "trigger": "A request asks for clustering, hot spots, spatial similarity, or regions without defining what constitutes a cluster.",
+      "action": "Disambiguate target: DBSCAN/HDBSCAN for event-density clusters; global/local Moran for autocorrelation and local association/outliers; Getis-Ord Gi* for high/low value concentrations; SKATER or another regionalization method for contiguous attribute-similar regions. Ordinary k-means is not spatially constrained.",
+      "limits": "Methods answer different questions. Local Moran HH is not interchangeable with a Gi* hotspot or density cluster; none establish causation. Clarify response variable, unit, scale and contiguity requirements.",
+      "evidence": [
+        {
+          "source_id": "src_f75d89b68792c1a9",
+          "text_sha256": "3cf80319a80961a979d9cd6963ccf7ba91d29d6413670b6b3b4cc7712bec7e11",
+          "quote": "Getis-Ord statistics for identifying spatial concentrations of high or low values.",
+          "url": "https://pysal.org/esda/stable/user-guide/local_getisord.html",
+          "title": "Hotspot Analysis with Getis-Ord G and G*"
+        }
+      ],
+      "verification": "State the target object, response and intended interpretation; check that the method's objective matches. Predict behavior on synthetic clusters, a smooth gradient, and dispersed noise."
+    },
+    "define-and-audit-neighborhoods": {
+      "id": "define-and-audit-neighborhoods",
+      "decision_id": "spatial-weights",
+      "trigger": "A method uses distances, polygon adjacency, spatial lags, or spatial contiguity.",
+      "action": "Choose an interpretable graph: Queen/Rook for areal adjacency, KNN for fixed neighbor count, distance band for defensible interaction range, or network cost for network processes. Ensure coordinates/units match distance choice, align graph rows to stable IDs, document weight transformation and self-neighbor setting.",
+      "limits": "Neighborhood is a modeling choice. KNN may be asymmetric; isolates and components affect inference/regionalization. Do not silently drop them or presume a single scale is true.",
+      "evidence": [
+        {
+          "source_id": "src_f75d89b68792c1a9",
+          "text_sha256": "3cf80319a80961a979d9cd6963ccf7ba91d29d6413670b6b3b4cc7712bec7e11",
+          "quote": "Getis-Ord statistics for identifying spatial concentrations of high or low values.",
+          "url": "https://pysal.org/esda/stable/user-guide/local_getisord.html",
+          "title": "Hotspot Analysis with Getis-Ord G and G*"
+        }
+      ],
+      "verification": "Check ID alignment, CRS/unit, neighbor counts, isolates, components, symmetry, and transformation; inspect map/graph and compare substantive results across plausible neighborhood definitions."
+    },
+    "match-method-to-input-and-inference": {
+      "id": "match-method-to-input-and-inference",
+      "decision_id": "method-inference",
+      "trigger": "A candidate method is selected and parameters/statistical claims are needed.",
+      "action": "Match method objective and required inputs to data; for DBSCAN use meaningful coordinate metric/units and tune eps/min_samples with sensitivity; for Moran/Gi* specify graph/null/permutations and multiple-testing treatment; for regionalization validate contiguity and constraints; for feature clustering scale only meaningful features.",
+      "limits": "A parameter value is not universal; unsupervised partition quality is not inferential evidence. Package output and defaults differ by version. Permutation p-values rely on the method's null/exchangeability assumptions.",
+      "evidence": [
+        {
+          "source_id": "src_3ed5cd4267bb0c1c",
+          "text_sha256": "e6f9b0da21f312334b7f8f0ca4070f5d408d7129e31161746e02a62380b48aab",
+          "quote": "maximum distance between two samples for one to be considered as in the neighborhood of the other.",
+          "url": "https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html",
+          "title": "DBSCAN"
+        }
+      ],
+      "verification": "On small synthetic data, verify behavior for dense clusters/noise, constant attributes, separated spatial units and isolates. Inspect parameters, null and resulting labels/statistics; test sensitivity without choosing solely on desired result."
+    },
+    "verify-data-to-output-chain": {
+      "id": "verify-data-to-output-chain",
+      "decision_id": "implementation-validation",
+      "trigger": "Python GIS code has produced labels/statistics or a map from spatial input.",
+      "action": "Check CRS and units before distances, geometry and IDs before graph/model, row-to-ID alignment, complete observations, expected output shape/type, noise/isolate cases, finite statistics, version-specific result fields, and map plausibility. Use stable-ID joins to attach outputs; preserve source attributes.",
+      "limits": "A plausible map or successful script is not proof. A global statistic does not locate local clusters; labels are arbitrary; permutation significance does not resolve bias, confounding, multiple comparisons, MAUP, or causal interpretation.",
+      "evidence": [
+        {
+          "source_id": "src_3ed5cd4267bb0c1c",
+          "text_sha256": "e6f9b0da21f312334b7f8f0ca4070f5d408d7129e31161746e02a62380b48aab",
+          "quote": "Noisy samples are given the label -1. Non-negative integers indicate cluster membership.",
+          "url": "https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html",
+          "title": "DBSCAN"
+        }
+      ],
+      "verification": "Run an independently calculated tiny synthetic case with known answer; assert n_results == n_input and stable ID correspondence; inspect graph/map, expected classifications, version/API, and report null, parameters, sensitivity, and limitations."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "reordered-with-noise-label",
+          "reference": "By explicit ID-to-label mapping: 30->2, 10->0, 20->-1; reordered output IDs should reorder labels without changing assignment.",
+          "origin": "builder_authored",
+          "expected": [
+            2,
+            0,
+            -1
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            2,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "empty-input",
+          "reference": "Empty inputs with matching empty IDs yield an empty aligned result.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        },
+        {
+          "id": "missing-ID-rejected",
+          "reference": "Input/output ID sets differ, so a safe one-to-one join is impossible and must fail rather than silently misalign.",
+          "origin": "builder_authored",
+          "expected": "input and output ID sets must match exactly",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "input and output ID sets must match exactly"
+        },
+        {
+          "id": "duplicate-ID-rejected",
+          "reference": "Duplicate IDs make an ID-to-label mapping ambiguous; reject rather than silently overwrite.",
+          "origin": "builder_authored",
+          "expected": "input_ids must be unique",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "input_ids must be unique"
+        },
+        {
+          "id": "length-mismatch-rejected",
+          "reference": "A label per input ID is an invariant; mismatched lengths cannot be aligned.",
+          "origin": "builder_authored",
+          "expected": "input_ids and labels must have equal length",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "input_ids and labels must have equal length"
+        },
+        {
+          "id": "unhashable-ID-diagnostic",
+          "reference": "IDs are dictionary keys during alignment; unhashable IDs cannot be safely mapped and must return a diagnostic.",
+          "origin": "builder_authored",
+          "expected": "IDs must be hashable",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "IDs must be hashable"
+        }
+      ],
+      "module_hashes": {
+        "draft/spatial_helpers.py": "e5da3b3e4300e3ed47d35aedbc0d3e1ef32c3fb22969dbffef85741f1c9dca70"
+      },
+      "suite_sha256": "7734a90f7fe23fd01fae0bc9a1fc2dc40327e210882e33f65d67aa43cdc401a3",
+      "draft_sha256": "de4c8b64b649f06733ee36ff5a284f72f57dd1eac837601f64895555646dc8b3",
+      "asset_hashes": {
+        "SKILL.md": "de4c8b64b649f06733ee36ff5a284f72f57dd1eac837601f64895555646dc8b3",
+        "cases.json": "9088e5f3164fcd68f93e0d0563da1872f179d1661140fa743dd1933c40ed0b0c",
+        "spatial_helpers.py": "e5da3b3e4300e3ed47d35aedbc0d3e1ef32c3fb22969dbffef85741f1c9dca70"
+      },
+      "goal_sha256": "da4402752b88ac91261e70999d47cadd52f00508d8ab9aef91bbbb00d128b849",
+      "rule_sha256": "177483befa9db7f291b9836a9052df92c92ce13b9e3df7a1d09cbbeee83a3d49"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,2 @@
+import os,pandas as pd
+W=os.environ['AGENT_WORKSPACE']; print([(f,os.path.getsize(W+'/'+f)) for f in ['analysis.py','test_analysis.py','results.csv','decision_note.md']]); note=open(W+'/decision_note.md').read(); print('words',len(note.split())); print(note); r=pd.read_csv(W+'/results.csv'); print('csv',r.shape, 'missing',r.isna().sum().to_dict(), 'flags',r.priority_flag.sum(), 'dups',r.GEOID.duplicated().sum()); print('sample');print(r[r.priority_flag].head(3).to_string(index=False))

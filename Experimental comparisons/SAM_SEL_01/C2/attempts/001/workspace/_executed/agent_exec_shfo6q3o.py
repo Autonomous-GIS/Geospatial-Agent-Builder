@@ -1,0 +1,3 @@
+import geopandas as gpd,pandas as pd,numpy as np,os
+from pathlib import Path
+root=Path(os.environ['AGENT_DATA_DIR']);g=gpd.read_file(root/'tracts_wa.gpkg');d=pd.read_csv(root/'acs_wa.csv',dtype={'GEOID':str});g['GEOID']=g.GEOID.astype(str).str.zfill(11);k=g[(g.STATEFP.astype(str).str.zfill(2)=='53')&(g.COUNTYFP.astype(str).str.zfill(3)=='033')].merge(d,on='GEOID');k['rate']=100*k.below_poverty_est/k.poverty_universe_est;k=k[np.isfinite(k.rate)];print(k.nlargest(8,'rate')[['GEOID','NAME_x','rate','poverty_universe_est','below_poverty_est']].to_string(index=False));print(k.nsmallest(5,'poverty_universe_est')[['GEOID','NAME_x','rate','poverty_universe_est']].to_string(index=False))

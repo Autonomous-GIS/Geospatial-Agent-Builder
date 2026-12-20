@@ -1,0 +1,5 @@
+import os, geopandas as gpd, pandas as pd, fiona
+W=os.environ['AGENT_WORKSPACE']; p=os.path.join(W,'king_roads_reviewed.gpkg'); x=gpd.read_file(p,layer='king_roads_reviewed'); a=pd.read_csv(os.path.join(W,'road_attribute_audit.csv'))
+print('files',[(f,os.path.getsize(os.path.join(W,f))) for f in os.listdir(W) if not f.startswith('_')])
+print('layer n crs cols',len(x),x.crs,x.columns.tolist()); print('nulls',x[['LINEARID','FULLNAME','RTTYP','MTFCC','state_code','county_geoid']].isna().sum().to_dict()); print('dups',x.LINEARID.duplicated(False).sum(),'match',x.source_county_match.sum(),'clipped',x.was_clipped.sum(),'length',x.length_m.sum(),'geom',x.geom_type.value_counts().to_dict(),'valid',x.geometry.is_valid.all())
+print(a[(a.section=='attribute_summary')][['field','count','denominator','percent','assessment','notes']].to_string(index=False)); print('unique audit len',len(a))

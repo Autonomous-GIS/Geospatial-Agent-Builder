@@ -1,0 +1,4 @@
+import pandas as pd,os
+p=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(p+'/hospitals.csv'); counties=['Collin','Dallas','Denton','Ellis','Hunt','Johnson','Kaufman','Parker','Rockwall','Tarrant','Wise']; s=d[(d.state=='TX')&d.county.isin(counties)]
+print(s[~s.county_fips.astype(str).str[-3:].isin(['083','113','121','139','231','251','257','367','397','439','497'])][['hospital_id','name','county','county_fips','latitude','longitude','status']].to_string(index=False))
+print('selection fips count',len(d[(d.state=='TX')&d.county_fips.isin([48085,48113,48121,48139,48231,48251,48257,48367,48397,48439,48497])]))

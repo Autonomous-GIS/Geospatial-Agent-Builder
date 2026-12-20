@@ -1,0 +1,413 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_b5tpg0zr/skills/python-point-in-polygon-gis_r001/SKILL.md",
+    "skill_sha256": "90c0d337532713c2cf555d91e451be60ea7010ff137127ccd7c9ee0d0290199d",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "4241439ed2dfe3b74aa89131ebd32010ed9e3bd36c2da78a9c12996c330d749a",
+      "pip_cases.json": "de72b67c76f611ef897dd3a2e1ddc0f408756487f9428794f9dd4151a19a7fcf",
+      "pip_helpers.py": "0cb0b471630f0e8a9172a67539da439a7d98e1f55aa465c5a6b349dd10b23a32"
+    },
+    "goal_sha256": "c470ed3dd36a81f9580d05281f0bd6a38e4c4c24313dacff2656c11823fbc50d",
+    "rule_sha256": "7fa8290d06bbb7755be7b23e038e0d934efb37abda0faa600419ec3765cbb88a",
+    "limitations": [
+      "Validated with builder-authored helper tests and a local GeoPandas/Shapely geometry fixture only; no independently supplied reference suite or external review was available.",
+      "The tests check match-pair auditing and selected predicate examples, not all GeoPandas versions, CRS transformations, geometry repair outcomes, or real datasets.",
+      "No policy for legal boundary ownership, source positional accuracy, domain tie-breaking, or topology repair is assumed. Verify installed library versions and dataset provenance for each task."
+    ],
+    "export_hashes": {
+      "SKILL.md": "90c0d337532713c2cf555d91e451be60ea7010ff137127ccd7c9ee0d0290199d",
+      "pip_cases.json": "de72b67c76f611ef897dd3a2e1ddc0f408756487f9428794f9dd4151a19a7fcf",
+      "pip_helpers.py": "0cb0b471630f0e8a9172a67539da439a7d98e1f55aa465c5a6b349dd10b23a32"
+    }
+  },
+  "goal": {
+    "title": "Python point-in-polygon GIS analysis",
+    "purpose": "Equip a future Python GIS agent to choose, implement, and verify point-in-polygon workflows for assigning polygon attributes to points, summarizing points by polygon, and diagnosing ambiguous or unmatched results.",
+    "intended_tasks": [
+      "Determine whether points are inside, outside, or on polygon boundaries",
+      "Assign polygon attributes to points using spatial predicates and joins",
+      "Aggregate point counts or attributes by polygon",
+      "Handle overlapping polygons, multipart geometries, holes, invalid geometries, and unmatched points",
+      "Select suitable CRS and spatial-index workflow; verify results and report uncertainty"
+    ],
+    "context": "Assume common vector data handled with GeoPandas and Shapely, with inputs potentially from files or in-memory GeoDataFrames. The future agent may have incomplete CRS/metadata and should state assumptions rather than invent them. Use contemporary documented APIs while flagging version-sensitive behavior.",
+    "limits": [
+      "This is a general reusable capability, not a presumption about a specific dataset, jurisdiction, or output schema.",
+      "Do not infer coordinate systems, positional accuracy, legal boundary meaning, or intended boundary inclusion without evidence.",
+      "Do not prescribe a single predicate or aggregation for every task; distinguish boundary and overlap semantics.",
+      "Not a substitute for domain-specific authoritative boundary interpretation, geodesic modeling, or topology repair expertise."
+    ],
+    "decisions": [
+      {
+        "id": "crs",
+        "question": "Are the coordinate reference systems known and compatible, and is reprojection or a projected CRS needed for the requested operation?",
+        "why_it_matters": "CRS mismatch can produce incorrect spatial relationships, while planar distance/area operations in geographic coordinates can be misleading.",
+        "verification": "Inspect each CRS, coordinate ranges and metadata; require explicit reprojection when needed; verify transformed bounds and representative locations."
+      },
+      {
+        "id": "predicate",
+        "question": "Which point-in-polygon predicate matches the intended boundary semantics, and how should boundary points be treated?",
+        "why_it_matters": "contains/within exclude polygon boundaries while covers/covered_by or intersects include them, changing assignments and counts.",
+        "verification": "Test interior, exterior, edge, and vertex points against a small known polygon and confirm the chosen predicate's semantics."
+      },
+      {
+        "id": "multiplicity",
+        "question": "Can a point match zero, one, or multiple polygons, and what should be done with boundary or overlapping matches?",
+        "why_it_matters": "Spatial joins may duplicate points or leave unmatched rows; selecting an arbitrary match can hide meaningful ambiguity.",
+        "verification": "Preserve stable point IDs, count matches per point, inspect multi-match cases, and reconcile match/unmatched totals."
+      },
+      {
+        "id": "geometry",
+        "question": "Are geometries valid and of expected types, and how should multipart polygons, holes, empties, and invalid features be handled?",
+        "why_it_matters": "Unexpected or invalid geometries can cause topology errors or silently change results; holes and multipart components affect membership.",
+        "verification": "Inspect geometry types, null/empty/valid counts, repairs and repair deltas; test representative cases including holes and multipart polygons."
+      },
+      {
+        "id": "method",
+        "question": "Which implementation pattern\u2014direct predicate, spatial join, or indexed query\u2014fits the desired output and data size?",
+        "why_it_matters": "Correct semantics and cardinality matter more than a single implementation; spatial indexes improve scale but API details vary by versions.",
+        "verification": "Check installed package versions and predicate support, compare a small indexed/join result with brute-force predicates, and confirm output cardinality."
+      },
+      {
+        "id": "aggregation",
+        "question": "What is the unit of analysis and how should zero-count polygons and duplicate point records be treated?",
+        "why_it_matters": "Groupby or join choices can omit polygons with no points or inflate counts through duplicate records and multiple matches.",
+        "verification": "Use stable IDs and explicit count rules; reconcile point assignments to polygon summaries, retaining zero-count polygons where required."
+      }
+    ]
+  },
+  "rules": {
+    "crs-align": {
+      "id": "crs-align",
+      "decision_id": "crs",
+      "trigger": "Before any spatial join or predicate, especially when the two layers have missing or different CRS metadata, or when distances/areas are also requested.",
+      "action": "Inspect both .crs values and source metadata. If CRS is absent, do not assign one until known from authoritative metadata; set_crs labels coordinates, whereas to_crs transforms them. Transform one layer to the other's CRS for topological matching. For distance/area, choose an appropriate projected CRS and units; do not treat longitude/latitude degrees as planar distances/areas.",
+      "limits": "Coordinate-range plausibility is only a diagnostic, not proof of CRS. Reprojection does not fix positional accuracy or datum/epoch issues. GeoPandas operations are planar and ignore Z.",
+      "evidence": [
+        {
+          "source_id": "src_52130a00d3b89ff0",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.readthedocs.io/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev104+g3a911eb2c.d20260617 documentation"
+        }
+      ],
+      "verification": "Assert both input CRSs are non-null and equal immediately before the join; inspect bounds/known control locations after any transformation; report CRS, projection units, and any unresolved CRS uncertainty."
+    },
+    "boundary-semantics": {
+      "id": "boundary-semantics",
+      "decision_id": "predicate",
+      "trigger": "When matching point geometries to polygons and task requirements mention interior-only, including boundary points, or do not specify boundary behavior.",
+      "action": "Choose the directional predicate intentionally: gpd.sjoin(points, polygons, predicate='within') for strict interior and polygon boundaries excluded; use 'covered_by' for point-including-boundary if supported, or intersects (point first) when boundary inclusion is intended. Explicitly distinguish holes (outside polygon interior) from outer boundary. Do not assume every boundary point belongs to exactly one polygon.",
+      "limits": "Predicate availability depends on the spatial-index backend/version; inspect the runtime valid_query_predicates. In adjacent polygon coverages, boundary-inclusive predicates can legitimately match multiple polygons. A coordinate tolerance/snapping rule changes the problem and must be specified separately.",
+      "evidence": [
+        {
+          "source_id": "src_1de75b2bb622729e",
+          "text_sha256": "999bfc1ce3ba74d8725988de2edabe2cb7e60f3c727cedc63d9ac9b37b8e19fd",
+          "quote": "Note: following this definition, a geometry does not contain its boundary,",
+          "url": "https://shapely.readthedocs.io/en/latest/reference/shapely.contains.html",
+          "title": "Shapely 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "'covered_by'\n: True if left geometry is covered by right geometry",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Create a tiny fixture with one interior, one exterior, one edge, one vertex, and one hole point; assert expected matches for the selected predicate and record counts for each class."
+    },
+    "match-cardinality": {
+      "id": "match-cardinality",
+      "decision_id": "multiplicity",
+      "trigger": "After any point-to-polygon join, especially if output is expected to be one row per point or polygon features overlap/share boundaries.",
+      "action": "Give both layers stable unique IDs, use a left join from points when unmatched points must remain, and inspect joined rows per point ID. Keep a long one-to-many match table when ambiguity is meaningful. If a one-to-one result is required, resolve multi-matches using explicit domain rules (e.g. boundary ownership or hierarchy), never arbitrary first-row/drop_duplicates behavior; preserve an ambiguity log.",
+      "limits": "An inner join omits unmatched points; a left join preserves left-side records but can still expand to multiple rows when several polygons match. Spatial join transfers attributes, not geometry intersections; use overlay only when new geometries are required.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "\u2018left\u2019: use keys from left_df; retain only left_df geometry column",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "For each stable point ID, calculate number of matching polygon IDs; summarize zero/one/multiple; reconcile output rows against input points plus expected extra rows from one-to-many matches; inspect IDs for duplicate input records."
+    },
+    "inspect-repair": {
+      "id": "inspect-repair",
+      "decision_id": "geometry",
+      "trigger": "When geometry inputs include null/empty/invalid values, unexpected geometry types, or a topology operation fails.",
+      "action": "Profile missing, empty, invalid, and geometry-type counts before matching. Preserve raw inputs and stable IDs. Exclude/report null and empty geometries rather than treating as valid nonmatches. For invalid polygons, choose a repair strategy appropriate to source intent, apply only to a copy, then recheck validity, type, part count and shape changes. Retain polygonal components deliberately; do not silently coerce arbitrary repair output or discard collapsed line/point pieces.",
+      "limits": "A valid geometry is not necessarily the intended authoritative boundary. Repair may change shape or geometry type; the structure repair assumes shells/holes were correctly categorized. Holes and multipart members are part of polygon semantics, not errors to flatten away.",
+      "evidence": [
+        {
+          "source_id": "src_ee6fc2a6968ab449",
+          "text_sha256": "e012aa77b05a48d7227cc6973818d5643dcc002cc836b8beae7df4506b2be0de",
+          "quote": "on a Polygon, the result can be a GeometryCollection.",
+          "url": "https://shapely.readthedocs.io/en/2.1.2/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_4b0a1cf60dcb7a45",
+          "text_sha256": "394eabc805c85c05b1f2f9e1e37194ed5758e9253b8d4b0c237a259d53d40890",
+          "quote": "interior holes exclude area.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.make_valid.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Compare before/after validity, type, empties, part counts, area (if an appropriate projected CRS), and visual overlays of repaired features; manually review changed and non-polygonal cases and record repair method."
+    },
+    "select-join": {
+      "id": "select-join",
+      "decision_id": "method",
+      "trigger": "When choosing implementation for a point-to-polygon query or scaling from exploratory analysis to larger layers.",
+      "action": "Use gpd.sjoin(points, polygons, how='left' or 'inner', predicate=...) as the default attribute-transfer workflow; choose left when preserving unmatched points matters. For repeated scalar checks against one/few polygons, Shapely predicates (or prepared geometries) can be clearer. For large layers, use GeoPandas/Shapely spatial indexing through sjoin rather than nested Python loops. Inspect sindex.valid_query_predicates and package versions before selecting less common predicates; compare a representative subset to direct exact predicates.",
+      "limits": "Spatial index is a candidate-pruning strategy, not a substitute for exact predicate semantics. API availability differs by GeoPandas/Shapely/GEOS/backend version. Spatial join does not create clipped geometries; use overlay for geometric intersection products.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "Valid values are determined by the spatial index used.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "You can check the valid values in left_df or right_df as",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "On a small sample, compare sorted pairs of stable point/polygon IDs from sjoin against an explicit Shapely predicate loop, for chosen boundary semantics; test no-match and multi-match fixtures and record installed versions."
+    },
+    "aggregate-points": {
+      "id": "aggregate-points",
+      "decision_id": "aggregation",
+      "trigger": "When output requires counts or summaries per polygon after matching, particularly when polygons with no points must remain or when points can match multiple polygons.",
+      "action": "First define the count unit (input rows, unique point IDs, or weighted observations) and multiplicity policy. Aggregate the resolved match table by stable polygon ID; do not count a left-join null row as a point. To retain polygons with zero matches, left-join grouped counts back onto the original polygon table and fill only missing counts with zero. If points match multiple polygons, disclose that totals may exceed unique point count or resolve multiplicity by an explicit policy before aggregation.",
+      "limits": "Duplicate source records and one-to-many spatial matches can inflate counts. A zero count is not the same as missing/invalid polygon data. Use numeric sum/mean policies that explicitly handle null attribute values and weights.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "\u2018left\u2019: use keys from left_df; retain only left_df geometry column",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Reconcile polygon summary counts to point-polygon match pairs; compare sum of polygon counts to number of eligible unique points when assignment is one-to-one, and explain any difference for unmatched/multi-matched points. Ensure original polygon IDs/count remains unchanged and zero-match polygons are present."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "unmatched-many-and-zero-polygons",
+          "reference": "Directly counted distinct point/polygon pairs in the authored fixture; unmatched is null polygon ID; polygon C has no matches.",
+          "origin": "builder_authored",
+          "expected": {
+            "per_point": [
+              {
+                "point_id": "p1",
+                "match_count": 1
+              },
+              {
+                "point_id": "p2",
+                "match_count": 0
+              },
+              {
+                "point_id": "p3",
+                "match_count": 2
+              }
+            ],
+            "zero_match_point_ids": [
+              "p2"
+            ],
+            "multiple_match_point_ids": [
+              "p3"
+            ],
+            "per_polygon": [
+              {
+                "polygon_id": "A",
+                "n_points": 2
+              },
+              {
+                "polygon_id": "B",
+                "n_points": 1
+              },
+              {
+                "polygon_id": "C",
+                "n_points": 0
+              }
+            ],
+            "unique_match_pair_count": 3,
+            "duplicate_pair_count": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "per_point": [
+              {
+                "point_id": "p1",
+                "match_count": 1
+              },
+              {
+                "point_id": "p2",
+                "match_count": 0
+              },
+              {
+                "point_id": "p3",
+                "match_count": 2
+              }
+            ],
+            "zero_match_point_ids": [
+              "p2"
+            ],
+            "multiple_match_point_ids": [
+              "p3"
+            ],
+            "per_polygon": [
+              {
+                "polygon_id": "A",
+                "n_points": 2
+              },
+              {
+                "polygon_id": "B",
+                "n_points": 1
+              },
+              {
+                "polygon_id": "C",
+                "n_points": 0
+              }
+            ],
+            "unique_match_pair_count": 3,
+            "duplicate_pair_count": 0
+          }
+        },
+        {
+          "id": "duplicate-pair-does-not-inflate-distinct-count",
+          "reference": "Expected distinct matches are (10,1) and (20,2), with one repeated identical input pair.",
+          "origin": "builder_authored",
+          "expected": {
+            "per_point": [
+              {
+                "point_id": 10,
+                "match_count": 1
+              },
+              {
+                "point_id": 20,
+                "match_count": 1
+              }
+            ],
+            "zero_match_point_ids": [],
+            "multiple_match_point_ids": [],
+            "per_polygon": [
+              {
+                "polygon_id": 1,
+                "n_points": 1
+              },
+              {
+                "polygon_id": 2,
+                "n_points": 1
+              }
+            ],
+            "unique_match_pair_count": 2,
+            "duplicate_pair_count": 1
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "per_point": [
+              {
+                "point_id": 10,
+                "match_count": 1
+              },
+              {
+                "point_id": 20,
+                "match_count": 1
+              }
+            ],
+            "zero_match_point_ids": [],
+            "multiple_match_point_ids": [],
+            "per_polygon": [
+              {
+                "polygon_id": 1,
+                "n_points": 1
+              },
+              {
+                "polygon_id": 2,
+                "n_points": 1
+              }
+            ],
+            "unique_match_pair_count": 2,
+            "duplicate_pair_count": 1
+          }
+        },
+        {
+          "id": "empty-observations-preserve-polygons",
+          "reference": "No match pairs imply zero distinct points for each declared polygon and no point diagnostics.",
+          "origin": "builder_authored",
+          "expected": {
+            "per_point": [],
+            "zero_match_point_ids": [],
+            "multiple_match_point_ids": [],
+            "per_polygon": [
+              {
+                "polygon_id": "A",
+                "n_points": 0
+              },
+              {
+                "polygon_id": "B",
+                "n_points": 0
+              }
+            ],
+            "unique_match_pair_count": 0,
+            "duplicate_pair_count": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "per_point": [],
+            "zero_match_point_ids": [],
+            "multiple_match_point_ids": [],
+            "per_polygon": [
+              {
+                "polygon_id": "A",
+                "n_points": 0
+              },
+              {
+                "polygon_id": "B",
+                "n_points": 0
+              }
+            ],
+            "unique_match_pair_count": 0,
+            "duplicate_pair_count": 0
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/pip_helpers.py": "0cb0b471630f0e8a9172a67539da439a7d98e1f55aa465c5a6b349dd10b23a32"
+      },
+      "suite_sha256": "6da1d4f31df0c639573389d02793f9054ab7de61528c849a3628cbb80cb312b8",
+      "draft_sha256": "4241439ed2dfe3b74aa89131ebd32010ed9e3bd36c2da78a9c12996c330d749a",
+      "asset_hashes": {
+        "SKILL.md": "4241439ed2dfe3b74aa89131ebd32010ed9e3bd36c2da78a9c12996c330d749a",
+        "pip_cases.json": "de72b67c76f611ef897dd3a2e1ddc0f408756487f9428794f9dd4151a19a7fcf",
+        "pip_helpers.py": "0cb0b471630f0e8a9172a67539da439a7d98e1f55aa465c5a6b349dd10b23a32"
+      },
+      "goal_sha256": "c470ed3dd36a81f9580d05281f0bd6a38e4c4c24313dacff2656c11823fbc50d",
+      "rule_sha256": "7fa8290d06bbb7755be7b23e038e0d934efb37abda0faa600419ec3765cbb88a"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

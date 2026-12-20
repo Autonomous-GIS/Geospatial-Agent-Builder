@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+D=os.environ['AGENT_DATA_DIR'];t=gpd.read_file(os.path.join(D,'tracts_pa.gpkg'));print('tract ALAND sum km2',t.ALAND.sum()/1e6,'AWATER',t.AWATER.sum()/1e6);c=gpd.read_file(os.path.join(D,'counties.geojson')); c=c[c.STATEFP=='42'];print('county CENSUSAREA km2',c.CENSUSAREA.sum()*2.589988110336)

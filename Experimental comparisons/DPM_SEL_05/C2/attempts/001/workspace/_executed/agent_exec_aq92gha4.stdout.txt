@@ -1,0 +1,20 @@
+note words 312 files [('decision_note.md', 2223), ('sites.gpkg', 106496), ('analysis.py', 12347), ('observations.csv', 8170387)]
+obs rows 40693 unique obs id 40693 unique sites 50 sites rows 50 geom missing 0 crs EPSG:4326
+status {'MATCH': 50} eligible {True: 40693}
+site links unmatched 0 fips disagreements 0
+id sample [{'site_id': '42-001-0001', 'monitor_id': '42-001-0001-POC7', 'channel_id': '42-001-0001-POC7-1 HOUR', 'date_local': '2024-01-01', 'sample_duration': '1 HOUR'}, {'site_id': '42-001-0001', 'monitor_id': '42-001-0001-POC7', 'channel_id': '42-001-0001-POC7-1 HOUR', 'date_local': '2024-01-02', 'sample_duration': '1 HOUR'}, {'site_id': '42-001-0001', 'monitor_id': '42-001-0001-POC7', 'channel_id': '42-001-0001-POC7-1 HOUR', 'date_local': '2024-01-03', 'sample_duration': '1 HOUR'}]
+note
+ # Pennsylvania PM2.5 2024: data decisions
+
+## Scope and grain
+Source `pm25_daily.csv` was filtered to state FIPS 42 and local dates 2024-01-01 through 2024-12-31. The extract contains **40,693 daily rows** at **50 recorded physical-site keys** (`state_fips + county_fips + site_num`), **82 site/POC monitor keys**, and **140 POC/duration channels**. `sites.gpkg` is one feature per recorded site key; `observations.csv` retains one source row per observation, identified by `observation_id` and linked via `site_id`. The observation key is site key + POC + sample duration + local date; all 40,693 keys are unique.
+
+## Identity and county decisions
+County and site identifiers remain zero-padded strings. The same `site_num` in different counties is not assumed to be one location. A site with multiple coordinates would remain a single recorded-key row with null geometry and `LOCATION_UNRESOLVED`; no coordinate would be chosen. County polygons independently assign a unique point-in-polygon GEOID. Recorded county is never overwritten: mismatches, no match, or multiple matches are flagged and excluded from county comparisons, while their observations remain in the CSV. For this extract, **50** sites match recorded county; 0 require quarantine. All 40,693 rows currently meet the geographic/value/unit screening flag.
+
+## Use and limitations
+Rows are retained, not deduplicated across POCs or durations. Duration counts: 1 HOUR: 19,583, 24 HOUR: 1,764, 24-HR BLK AVG: 19,346. These are distinct measurement products; compare counties within duration and do not pool them as interchangeable or count channels as extra sites. For county summaries, first form site-day summaries using a predeclared channel/POC rule so multi-monitor sites do not receive extra weight. `observation_count` is preserved; no completeness or regulatory-validity threshold is inferred. `county_comparison_usable` means only that value is finite/nonnegative, units match the extract, and site county assignment matches the polygon check; it is not a regulatory certification.
+
+## Reproduction
+Run `python analysis.py` with the supplied files in `AGENT_DATA_DIR`; artifacts are written to `AGENT_WORKSPACE`. CRS for site geometry is EPSG:4326.
+

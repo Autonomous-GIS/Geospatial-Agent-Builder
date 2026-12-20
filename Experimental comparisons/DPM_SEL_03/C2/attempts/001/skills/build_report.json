@@ -1,0 +1,218 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_4cr53y63/skills/python-gis-road-feature-selection_r001/SKILL.md",
+    "skill_sha256": "bd152f7936623a79ada621c7b3b80860ead31a738f123ec15e17f524cb5dc415",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "798f7d91e9826e2e391b97773f26cbd6a5bc6a2ae207d712c6a5a27ac1c1db33"
+    },
+    "goal_sha256": "96e335625b2ee5eb3da50813c5e47acd3146e88050440408e50de38115af7ab5",
+    "rule_sha256": "e172f798f13b673f8d9e1a1496ecf505ba24bd1562807c2f2636e85a35131927",
+    "limitations": [
+      "Provisional conceptual guidance; no executable checks are included in the package, and no independently supplied reference suite was available. A hand-built GeoPandas 1.2.0/Shapely toy exercise checked boundary intersection versus containment, whole-feature selection versus clipping, and duplicate join matches, but this is not broad semantic validation.",
+      "GeoPandas documentation was inspected, including API references that may differ from older installed versions; future agents must check their actual library versions and predicate availability.",
+      "No real user dataset or task-specific road schema, CRS, threshold, or output requirements were provided; rules deliberately require those to be established per task."
+    ],
+    "export_hashes": {
+      "SKILL.md": "bd152f7936623a79ada621c7b3b80860ead31a738f123ec15e17f524cb5dc415"
+    }
+  },
+  "goal": {
+    "title": "Python GIS road feature selection",
+    "purpose": "Build reusable guidance for selecting road features from vector GIS data with Python, emphasizing sound spatial predicates, reproducible implementation, and verification rather than one fixed task workflow.",
+    "intended_tasks": [
+      "Select roads by attribute, spatial relationship, or combined conditions in common vector datasets",
+      "Choose and implement suitable GeoPandas/Shapely operations and understand their semantics",
+      "Validate selections for CRS, geometry, boundary behavior, data integrity, and expected counts"
+    ],
+    "context": "Assume a future Python-based GIS agent receives road features and a selection objective, but its source schema, GIS stack/version, and precise selection criteria are not specified. Cover transferable concepts and avoid inventing fields or thresholds. Proceed without clarification.",
+    "limits": [
+      "Focus on vector road feature selection, not network routing, raster analysis, map matching, or comprehensive transportation modeling",
+      "Do not assume a particular road schema, CRS, geometry validity, or software version; require inspection and state condition-dependent choices",
+      "Distinguish a feature selection from clipping/splitting geometries and from network analysis",
+      "Do not prescribe arbitrary buffers, distance tolerances, or jurisdictional rules without task-specific justification"
+    ],
+    "decisions": [
+      {
+        "id": "selection_semantics",
+        "question": "Translate the request into a precise feature-level predicate, and distinguish attribute filtering, spatial predicates, combinations, and geometry-changing operations?",
+        "why_it_matters": "Ambiguous selection semantics can return the wrong roads, especially at boundaries or where clipping is mistaken for selecting whole features.",
+        "verification": "State the predicate in plain language; test representative features, boundary cases, and whether output geometry should remain unchanged."
+      },
+      {
+        "id": "crs_and_geometry",
+        "question": "How should CRS, spatial units, geometry types/validity, and coordinate transformation be handled before spatial selection?",
+        "why_it_matters": "Distance and area operations in geographic coordinates, mismatched CRSs, and invalid or unexpected geometries can silently produce incorrect spatial results.",
+        "verification": "Inspect CRS and geometry metadata, confirm compatible coordinate systems and units, and validate sample or all geometries and transformation outcomes."
+      },
+      {
+        "id": "implementation",
+        "question": "Which Python GIS operation or workflow fits the predicate and data scale, while preserving identifiers and intended output?",
+        "why_it_matters": "Choosing among GeoPandas filtering, Shapely predicates, spatial joins/indexes, and overlays affects semantics, performance, and whether geometries are altered.",
+        "verification": "Check documented predicate behavior, output row/geometry counts, identifier uniqueness/retention, and equivalence on a small sample or independent method."
+      },
+      {
+        "id": "result_validation",
+        "question": "What checks establish that the selected road set is complete, reproducible, and fit for downstream use?",
+        "why_it_matters": "A syntactically valid file can still contain omissions, duplicates, CRS errors, schema loss, or unexpected geometry changes.",
+        "verification": "Use predicate-specific invariants and boundary examples, compare counts and IDs where possible, inspect map/sample results, and verify written output can be reopened with CRS and schema intact."
+      }
+    ]
+  },
+  "rules": {
+    "predicate-not-vague-spatial-selection": {
+      "id": "predicate-not-vague-spatial-selection",
+      "decision_id": "selection_semantics",
+      "trigger": "The request asks for roads near, in, crossing, touching, contained by, or spatially associated with another geometry.",
+      "action": "Specify the feature-level predicate before coding. Use intersects when any shared boundary/interior contact counts; use within/contains only when full containment is intended and orient the left/right operands accordingly. For proximity, define distance units and threshold from task requirements. Use attribute filtering for schema values and combine boolean masks explicitly. If selecting whole road features, filter rows; use clip/overlay only when the requested geometry should be cut or intersected.",
+      "limits": "Intersects includes boundary contact; within/contains direction matters and boundary-only cases may not satisfy strict containment. sjoin may produce multiple rows for a road matching multiple mask features; deduplicate by a stable road ID only when the desired output is one row per source road. Predicate availability depends on spatial index; don't imply a spatial join itself edits geometries.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "True if geometries intersect (boundaries and interiors)",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "True if left geometry is completely within right geometry",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Binary predicate. Valid values are determined by the spatial index used.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a4a076faf9fe667a",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "The mask\u2019s geometry is dissolved into one geometric feature",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Create explicit representative cases for interior cross, boundary-only touch, wholly inside, outside, and a road matching overlapping mask features. Confirm selected stable IDs and whether each output geometry equals the source or is clipped."
+    },
+    "crs-properly-transform-before-measurement": {
+      "id": "crs-properly-transform-before-measurement",
+      "decision_id": "crs_and_geometry",
+      "trigger": "Spatial operation compares layers or computes distance/buffer/area/length, or input CRS may be missing or incompatible.",
+      "action": "Inspect both CRS values and coordinate units; establish whether they genuinely describe the coordinates. Reproject one dataset to the other's appropriate CRS with to_crs before cross-layer operations. For distance/buffer, choose an appropriate local projected CRS with meaningful linear units (or a geodesic approach) and document it. Only set/assign CRS when correcting missing or wrong metadata based on independent evidence; setting CRS does not transform coordinates.",
+      "limits": "A projected CRS is not automatically suitable everywhere and may use feet or other units; verify its area of use, distortion and units for the task. Missing CRS cannot safely be inferred from coordinate magnitudes alone. Avoid numeric distance operations in longitude/latitude degrees.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Re-projecting is the process of changing the representation of locations from one coordinate system to another.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "GeoDataFrame.to_crs()",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Assert non-null and compatible CRS before spatial operations; inspect CRS axis units; reproject and inspect known locations/extents; independently check distances near threshold using a suitable method."
+    },
+    "select-method-matches-output-intent": {
+      "id": "select-method-matches-output-intent",
+      "decision_id": "implementation",
+      "trigger": "Choosing a Python method for attribute, spatial, proximity or combined road selection.",
+      "action": "Inspect columns, geometry type, IDs, nulls, CRS, and versions first. Use pandas boolean masks for attribute predicates; use GeoSeries/Shapely geometry predicates or sjoin for spatial matching; use spatial indexes/sjoin for many-to-many feature matching; use dwithin or sjoin_nearest only when proximity semantics and units are explicit and supported. Preserve stable source IDs and keep the original road geometry for whole-feature selection. Use clip/overlay only to create new intersected geometries.",
+      "limits": "sjoin retains the geometry column from the chosen side and can create one output record per match, so cardinality need not equal source-road count. Right/left orientation changes containment meaning. Available predicates depend on actual index backend/version; consult sindex.valid_query_predicates. Don't rely on a DataFrame index as a durable feature ID unless verified.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "\u2018inner\u2019: use intersection of keys from both dfs; retain only",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Binary predicate. Valid values are determined by the spatial index used.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a4a076faf9fe667a",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "The mask\u2019s geometry is dissolved into one geometric feature",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Run a tiny hand-checkable example, compare returned stable IDs against direct expected predicates, verify row cardinality/duplicate matching behavior, and confirm output geometry unchanged for selection-only operations."
+    },
+    "validate-selection-and-output": {
+      "id": "validate-selection-and-output",
+      "decision_id": "result_validation",
+      "trigger": "Before treating a road selection result as complete or saving/delivering it.",
+      "action": "Validate inputs and outputs against the stated predicate: record source and selected counts; inspect null/empty/invalid geometries and ID uniqueness; test boundary and near-threshold cases; verify attribute values and spatial matches; ensure no unintended duplicates or lost fields; confirm geometry equality for row-only selection or expected geometric change for clip. Reopen exported data and check CRS, schema, IDs, geometry types and counts.",
+      "limits": "Counts alone do not prove correctness, and geometry equality can be sensitive to serialization/precision; use topological equality or documented tolerance only where justified. Visual inspection detects gross errors but does not establish completeness. Repair invalid geometry only when necessary and record that repair can alter topology.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "\u2018left\u2019: use keys from left_df; retain only left_df geometry column",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a4a076faf9fe667a",
+          "text_sha256": "411aed0f56a6b6df112649e6c6f87e50dd1ef31785434ce5884194f24131802c",
+          "quote": "If True, the results will be sorted in ascending order using the",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.clip.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "All GeometryArray-based operations preserve projection",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Recompute expected IDs independently on a small sample or with direct per-feature predicates, assert predicate-specific invariants, write and reopen a test output, then visually inspect a representative map including boundary cases."
+    },
+    "use-indexed-spatial-workflow-when-scaled": {
+      "id": "use-indexed-spatial-workflow-when-scaled",
+      "decision_id": "implementation",
+      "trigger": "Spatial comparisons involve many roads and geometries, and direct pairwise predicates would be expensive.",
+      "action": "Prefer GeoPandas operations such as sjoin (or overlay/clip when semantically appropriate) that apply spatial indexes automatically; use direct index queries for advanced matching not covered by those operations. Preserve the exact predicate after index prefiltering and verify matches against geometry predicates on a sample.",
+      "limits": "Indexes prefilter possible matches and do not replace exact predicates; small or simple cases may be clearer as direct operations. Performance depends on geometry complexity, spatial distribution and stack/version; benchmark representative data rather than promising fixed speedups.",
+      "evidence": [
+        {
+          "source_id": "src_52c53b4b64730472",
+          "text_sha256": "ed9289c6225f5e608401af4c6d25c2ec1a2a1bdc5958ee9aba6a972111d8bea9",
+          "quote": "spatial index is a more efficient method for pre-filtering comparisons of geometries",
+          "url": "https://geopandas.org/en/v1.1.1/docs/user_guide/spatial_indexing.html",
+          "title": "Spatial indexing \u2014 GeoPandas 1.1.1+0.ge9b58ce.dirty documentation"
+        },
+        {
+          "source_id": "src_52c53b4b64730472",
+          "text_sha256": "ed9289c6225f5e608401af4c6d25c2ec1a2a1bdc5958ee9aba6a972111d8bea9",
+          "quote": "GeoPandas already uses it automatically",
+          "url": "https://geopandas.org/en/v1.1.1/docs/user_guide/spatial_indexing.html",
+          "title": "Spatial indexing \u2014 GeoPandas 1.1.1+0.ge9b58ce.dirty documentation"
+        }
+      ],
+      "verification": "For a representative sample, compare indexed join IDs against direct per-feature geometry predicate results; benchmark on actual data only if performance matters."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

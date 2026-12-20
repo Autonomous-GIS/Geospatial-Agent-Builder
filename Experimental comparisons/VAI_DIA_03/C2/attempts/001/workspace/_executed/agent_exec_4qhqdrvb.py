@@ -1,0 +1,2 @@
+import os,json,pathlib
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']); p=ws/'skill_task_state.json';j=json.loads(p.read_text());j['validation_gates']['csv_rows']=728;j['validation_gates']['csv_tract_rows']=707;j['validation_gates']['csv_summary_rows']=21;p.write_text(json.dumps(j,indent=2)+'\n');print(j['validation_gates'])

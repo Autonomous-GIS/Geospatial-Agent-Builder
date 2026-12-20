@@ -1,0 +1,3 @@
+import os,subprocess
+w=os.environ['AGENT_WORKSPACE']; p=os.path.join(w,'analysis.py'); s=open(p).read().replace('acs = acs.loc[(acs["state"] == "04") & (acs["county"] == COUNTY_FIPS)].copy()','acs["state"] = acs["state"].astype("string").str.zfill(2)\nacs = acs.loc[(acs["state"] == "04") & (acs["county"] == COUNTY_FIPS)].copy()');open(p,'w').write(s)
+r=subprocess.run(['python',p],cwd=w,capture_output=True,text=True);print('exit',r.returncode,'out',r.stdout,'err',r.stderr[:1500])

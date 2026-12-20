@@ -1,0 +1,3 @@
+import os, subprocess, pathlib, pandas as pd
+ws=os.environ['AGENT_WORKSPACE']; p=subprocess.run(['python',ws+'/analysis.py'],capture_output=True,text=True); print(p.returncode,p.stdout,p.stderr[:2000]);
+df=pd.read_csv(ws+'/results.csv');print(df.shape);print(df.head(2).to_string(index=False));print(df.iloc[2:].disagreement_type.value_counts().to_dict());print(df.iloc[2:][['feature_full_length_km','feature_clipped_length_km']].isna().sum().to_dict())

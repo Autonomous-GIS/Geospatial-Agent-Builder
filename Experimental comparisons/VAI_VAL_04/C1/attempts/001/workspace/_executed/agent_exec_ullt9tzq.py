@@ -1,0 +1,4 @@
+# nearest out-of-county PA monitor to Allegheny tract geometry and sites list
+import geopandas as gpd,pandas as pd,os
+D=os.environ['AGENT_DATA_DIR']; tr=gpd.read_file(os.path.join(D,'tracts_pa.gpkg')); tr['COUNTYFP']=tr.COUNTYFP.astype(str).str.zfill(3); a=tr[tr.COUNTYFP=='003'].to_crs('EPSG:26917');
+d=pd.read_csv(os.path.join(D,'pm25_daily.csv')); d['date_local']=pd.to_datetime(d.date_local);q=d[(d.state_fips==42)&(d.date_local.dt.year==2024)&d.pm25_daily_mean.notna()];s=q.groupby(['county_fips','site_num'],as_index=False).agg(lon=('longitude','median'),lat=('latitude','median'),n=('pm25_daily_mean','count')); s=s[s.county_fips!=3]; sg=gpd.GeoDataFrame(s,geometry=gpd.points_from_xy(s.lon,s.lat),crs=4326).to_crs(26917); u=a.geometry.union_all(); sg['distance_km']=sg.geometry.distance(u)/1000;print(sg.sort_values('distance_km')[['county_fips','site_num','n','distance_km']].head(8).to_string(index=False))

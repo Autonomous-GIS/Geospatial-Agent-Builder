@@ -1,0 +1,2 @@
+import os,subprocess,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; r=subprocess.run(['python',os.path.join(w,'analysis.py')],capture_output=True,text=True); print(r.returncode,r.stdout,r.stderr); d=pd.read_csv(os.path.join(w,'map_data.csv')); print(d.shape,d.location_group_id.nunique(),d.location_group_size.value_counts().to_dict()); print([(f,os.path.getsize(os.path.join(w,f))) for f in ['map.png','map_data.csv','decision_note.md','analysis.py']])

@@ -1,0 +1,17 @@
+import geopandas as gpd, pandas as pd, os, numpy as np
+D=os.environ['AGENT_DATA_DIR']; h=pd.read_csv(os.path.join(D,'hospitals.csv')); c=gpd.read_file(os.path.join(D,'counties.geojson'))
+tx=h[h.state.eq('TX')].copy(); ct=c[c.STATEFP.eq('48')].copy()
+print('missing coords',tx[['latitude','longitude']].isna().any(axis=1).sum())
+print('bounds coordinates',tx.longitude.min(),tx.longitude.max(),tx.latitude.min(),tx.latitude.max())
+txg=gpd.GeoDataFrame(tx,geometry=gpd.points_from_xy(tx.longitude,tx.latitude),crs='EPSG:4326')
+joined=gpd.sjoin(txg,ct[['GEOID','NAME','geometry']],how='left',predicate='intersects')
+counts=joined.groupby('hospital_id').GEOID.count()
+print('assignment matches distribution',counts.value_counts().sort_index().to_dict())
+# unique point rows counts and mismatch compared recorded both
+one=joined[joined.GEOID.notna()].drop_duplicates('hospital_id')
+one['fips_recorded']=one.county_fips.astype('Int64').astype(str).str.zfill(5)
+one['name_match']=one.county.str.strip().str.casefold().eq(one.NAME.str.casefold())
+one['fips_match']=one.fips_recorded.eq(one.GEOID)
+print('unique map',len(one),'name mismatch',(~one.name_match).sum(),'fips mismatch',(~one.fips_match).sum(),'either',(~(one.name_match&one.fips_match)).sum())
+print(one[~(one.name_match&one.fips_match)][['hospital_id','name','county','county_fips','NAME','GEOID','latitude','longitude']].to_string(index=False))
+print('nonunique rows',joined[joined.hospital_id.isin(counts[counts>1].index)][['hospital_id','county','GEOID','NAME']].to_string(index=False))

@@ -1,0 +1,2 @@
+import os,pathlib,pandas as pd,json,hashlib
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']); print('files',[p.name for p in ws.iterdir() if p.name in {'analysis.py','results.csv','decision_note.md','skill_task_state.json'}]); print('---CSV---'); print((ws/'results.csv').read_text()); print('---note wordcount---',len((ws/'decision_note.md').read_text().split())); print('---script---'); print((ws/'analysis.py').read_text());

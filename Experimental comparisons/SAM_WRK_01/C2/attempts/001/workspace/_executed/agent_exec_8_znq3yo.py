@@ -1,0 +1,10 @@
+import os
+from pathlib import Path
+p=Path(os.environ['AGENT_WORKSPACE'])/'analysis.py'; s=p.read_text()
+s=s.replace('DEVELOPED_CODES = {21, 22, 23, 24}  # standard NLCD developed intensity codes; input legend not supplied','DEVELOPED_CODES = {21, 22, 23, 24}  # assumed standard NLCD developed codes; input legend not supplied\nWATER_CODE = 11  # assumed standard NLCD open-water code; exclude from land-share denominator')
+s=s.replace('dev_n = int(np.isin(values, list(DEVELOPED_CODES)).sum()) if valid_n else 0','dev_n = int(np.isin(values, list(DEVELOPED_CODES)).sum()) if valid_n else 0\n        land_n = int(np.count_nonzero(values != WATER_CODE)) if valid_n else 0\n        water_n = int(np.count_nonzero(values == WATER_CODE)) if valid_n else 0')
+s=s.replace('"developed_pixel_count": dev_n,\n            "valid_mapped_area_m2": valid_n * cell_area,','"developed_pixel_count": dev_n,\n            "valid_land_pixel_count_excl_water": land_n,\n            "water_pixel_count_assumed_code_11": water_n,\n            "valid_mapped_area_m2": valid_n * cell_area,')
+s=s.replace('"developed_share_valid_mapped_pct": (100 * dev_n / valid_n if valid_n else np.nan),','"developed_share_valid_mapped_pct": (100 * dev_n / valid_n if valid_n else np.nan),\n            "developed_share_valid_land_pct": (100 * dev_n / land_n if land_n else np.nan),')
+s=s.replace('paired = out[["poverty_rate_est_pct", "developed_share_valid_mapped_pct"]]','paired = out[["poverty_rate_est_pct", "developed_share_valid_land_pct"]]')
+s=s.replace('print(f"developed_share_pct_min_max={out.developed_share_valid_mapped_pct.min():.3f},{out.developed_share_valid_mapped_pct.max():.3f}")','print(f"developed_share_valid_land_pct_min_max={out.developed_share_valid_land_pct.min():.3f},{out.developed_share_valid_land_pct.max():.3f}")\nalt = out[["poverty_rate_est_pct", "developed_share_valid_mapped_pct"]].dropna()\nprint(f"sensitivity_all_valid_mapped_area_n={len(alt)} spearman_rho={spearmanr(alt.iloc[:,0],alt.iloc[:,1]).statistic:.6f}")')
+p.write_text(s)

@@ -1,0 +1,6 @@
+import pandas as pd,os,json
+from pathlib import Path
+r=Path(os.environ['AGENT_DATA_DIR']); h=pd.read_csv(r/'hospitals.csv'); p=pd.read_csv(r/'county_population.csv');
+t=h[h.state=='TX']; print('status',t.status.value_counts(dropna=False).to_dict()); print('type',t.type.value_counts(dropna=False).to_dict()); print('trauma',t.trauma.value_counts(dropna=False).to_dict()); print('helipad',t.helipad.value_counts(dropna=False).to_dict()); print('staff non-null',t.staff.notna().sum(),'beds nonnull',t.beds.notna().sum()); print('duplicate IDs',t.hospital_id.duplicated().sum());
+tex=p[p.state_name=='Texas']; f=set(tex.GEOID.astype(str).str.zfill(5)); hf=set(t.county_fips.astype(int).astype(str).str.zfill(5)); print('pop counts',len(f),'hospital county keys',len(hf),'unmatched hospital counties',sorted(hf-f)); print('Texas geom keys',len([x for x in json.loads((r/'counties.geojson').read_text())['features'] if x['properties']['STATEFP']=='48']))
+print('county name mismatch',t.assign(key=t.county_fips.astype(int).astype(str).str.zfill(5)).merge(tex.assign(key=tex.GEOID.astype(str).str.zfill(5))[['key','county_name']],on='key',suffixes=('_h','_p')).query('county != county_name').head().to_string(index=False))

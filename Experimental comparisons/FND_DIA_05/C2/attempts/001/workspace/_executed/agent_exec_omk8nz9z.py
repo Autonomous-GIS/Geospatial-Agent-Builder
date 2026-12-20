@@ -1,0 +1,4 @@
+import os,pathlib,pandas as pd,numpy as np
+D=pd.read_csv(pathlib.Path(os.environ['AGENT_DATA_DIR'])/'pm25_daily.csv'); w=D[(D.state_fips==53)&D.date_local.str.startswith('2024')&D.sample_duration.isin(['24-HR BLK AVG','24 HOUR'])].copy(); w['date']=pd.to_datetime(w.date_local); w['pr']=w.sample_duration.map({'24 HOUR':1,'24-HR BLK AVG':2}); w=w.sort_values('pr').drop_duplicates(['county_fips','site_num','poc','date'],keep='last'); sd=w.groupby(['county_fips','site_num','date'],as_index=False).pm25_daily_mean.mean(); sy=sd.groupby(['county_fips','site_num']).agg(mean=('pm25_daily_mean','mean'),days=('date','nunique')).reset_index(); print(sy[sy.county_fips.isin([53,77,47,65])].to_string(index=False));
+# Max statistic distribution and same-day maxima conditions
+print('n obs selected',len(w),'unique physical sites',w.groupby(['county_fips','site_num']).ngroups,'unique site days',len(sd),'site POC channels',w.groupby(['county_fips','site_num','poc']).ngroups)

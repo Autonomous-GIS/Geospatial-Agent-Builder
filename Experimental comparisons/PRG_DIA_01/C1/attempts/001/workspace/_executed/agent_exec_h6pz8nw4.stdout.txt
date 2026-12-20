@@ -1,0 +1,47 @@
+# Tiled road inventory diagnostics — Maricopa County, Arizona
+
+## Run configuration
+- Input road file: `/tmp/gis_run_0mz9li94/input/roads_az.gpkg` (layer `roads`); county file: `/tmp/gis_run_0mz9li94/input/counties.geojson`.
+- County filter: state `AZ`, county GEOID `04013` (Maricopa County).
+- Working CRS: `EPSG:26912` (metres); measurement: planar 2D line length.
+- Tile grid: 20000 m square, fixed origin (0, 0) in the working CRS.
+- County boundary: exact intersection before tiling. Tile fragments are exact intersections with tile boxes.
+- Ownership: line components are assigned to one cell using `floor(x / tile_size), floor(y / tile_size)` at a point on surface; this makes grid boundaries lower-inclusive / upper-exclusive and avoids double counting boundary-aligned pieces.
+- Validation sample: seeded random sample of 1,000 of 124,908 selected source features (seed 20260617); CSV records one comparison per sampled source row.
+- Agreement criterion: absolute error <= max(0.0001 m, direct length × 1e-10).
+
+## Data and execution diagnostics
+- County-filtered input features: 124,908.
+- Road geometries: null 0, empty 0, invalid 0; invalid/null/empty inputs cause a hard failure.
+- Features with positive county-clipped line length: 124,816; features with zero line length after clipping: 92.
+- Grid dimensions covering county bounds: 11 columns × 10 rows; nonempty tiles processed: 82.
+- Candidate feature/tile pairs: 127,804; line fragments considered: 127,978; owned fragments measured: 127,768.
+- Non-owned zero/tolerance-length fragments observed: 0.
+
+## Direct-versus-tiled validation
+- Sample comparisons passed: 999/1000.
+- Sample failures: 1.
+- Maximum absolute difference across all selected features: 2378.89048957 m; mean: 0.235889446733 m.
+- Direct total county-clipped road length: 51660121.976 m (51660.121976042 km).
+- Tiled total: 51630657.497 m (51630.657497030 km).
+- Absolute total difference: 29464.4790125 m.
+- All-feature agreement under the same tolerance: 124698/124908; failures: 210.
+- Comparison CSV: `/tmp/gis_run_0mz9li94/workspace/tiling_comparison.csv`.
+
+## Interpretation and limitations
+The direct reference applies the same county-boundary clipping and projected length calculation to each original feature without partitioning. Tiled values sum lineal tile fragments back by an internal source-row identifier. The CSV is a deterministic random reference subset; all-feature totals and tolerances are also checked in memory and summarized here. Input `LINEARID` is retained as descriptive output but is not assumed unique. Lengths are 2D projected lengths, not geodesic lengths or travel distance; source road class filtering is not applied. County-code preselection depends on the source attributes being correctly populated. Only requested deliverables are written; no full feature inventory is exported.
+
+## Software
+- Python 3.11.17; GeoPandas 1.2.0; Shapely 2.2.0; PyProj 3.7.2; pandas 2.3.3; NumPy 2.4.6.
+
+ source_id      LINEARID    FULLNAME RTTYP MTFCC  direct_length_m  tiled_length_m  absolute_difference_m  tolerance_m  passed
+    112035 1101629322219 Teakwood Ln     M S1400        76.848809       76.678227               0.170581       0.0001   False
+count    1.000000e+03
+mean     1.705811e-04
+std      5.394249e-03
+min      0.000000e+00
+50%      0.000000e+00
+90%      0.000000e+00
+99%      1.435296e-14
+99.9%    1.705811e-04
+max      1.705811e-01

@@ -1,0 +1,12 @@
+import os
+from pathlib import Path
+w=Path(os.environ['AGENT_WORKSPACE']); f=w/'analysis.py'; s=f.read_text()
+s=s.replace("rec=[]\nfor ti, tg in enumerate(tract_geoms):\n    ids = tree.query(tg, predicate='intersects')\n    clip_len = boundary_len = 0.0\n    hit_count = 0", "rec=[]\nfor ti, tg in enumerate(tract_geoms):\n    ids = tree.query(tg, predicate='intersects')\n    clip_len = boundary_len = local_len = 0.0\n    hit_count = 0")
+s=s.replace("        boundary_len += part.intersection(tg.boundary).length\n    rec.append((clip_len, boundary_len, hit_count))", "        boundary_len += part.intersection(tg.boundary).length\n        if roads.iloc[int(ri)].MTFCC == 'S1400': local_len += length\n    rec.append((clip_len, boundary_len, hit_count, local_len))")
+s=s.replace("tracts['intersecting_feature_count'] = lengths[:,2].astype(int)", "tracts['intersecting_feature_count'] = lengths[:,2].astype(int)\ntracts['mtfcc_S1400_length_m'] = lengths[:,3]\ntracts['mtfcc_S1400_share_pct'] = np.where(tracts.road_length_m>0,100*tracts.mtfcc_S1400_length_m/tracts.road_length_m,0)")
+s=s.replace("uniq_len = np.zeros(len(tracts), dtype=float)\nfor ti,tg in enumerate(tract_geoms):\n    for ri in uniq_tree.query(tg,predicate='intersects'):\n        part=uniq_geoms[int(ri)].intersection(tg)\n        if not part.is_empty: uniq_len[ti] += part.length", "uniq_len = np.zeros(len(tracts), dtype=float)\nuniq_boundary_len = np.zeros(len(tracts), dtype=float)\nfor ti,tg in enumerate(tract_geoms):\n    for ri in uniq_tree.query(tg,predicate='intersects'):\n        part=uniq_geoms[int(ri)].intersection(tg)\n        if not part.is_empty:\n            uniq_len[ti] += part.length\n            uniq_boundary_len[ti] += part.intersection(tg.boundary).length")
+s=s.replace("tracts['density_unique_geometry_km_per_km2'] = (uniq_len/1000)/tracts.area_km2\n", "tracts['density_unique_geometry_km_per_km2'] = (uniq_len/1000)/tracts.area_km2\ntracts['density_unique_half_boundary_km_per_km2'] = ((uniq_len-0.5*uniq_boundary_len)/1000)/tracts.area_km2\n")
+s=s.replace("'intersecting_feature_count','noncounty_tagged_length_m'", "'intersecting_feature_count','mtfcc_S1400_length_m','mtfcc_S1400_share_pct','density_unique_half_boundary_km_per_km2','noncounty_tagged_length_m'")
+s=s.replace("'density_half_boundary_km_per_km2','density_unique_geometry_km_per_km2']].to_dict('records')", "'density_half_boundary_km_per_km2','density_unique_geometry_km_per_km2','density_unique_half_boundary_km_per_km2','mtfcc_S1400_share_pct']].to_dict('records')")
+f.write_text(s)
+print('updated')

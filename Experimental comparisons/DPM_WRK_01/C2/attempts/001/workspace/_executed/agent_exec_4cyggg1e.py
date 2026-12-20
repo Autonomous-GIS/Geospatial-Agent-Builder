@@ -1,0 +1,3 @@
+import os,pandas as pd,geopandas as gpd
+from pathlib import Path
+w=Path(os.environ['AGENT_WORKSPACE']); a=pd.read_csv(w/'tx_county_services.csv',dtype={'GEOID':str}); b=gpd.read_file(w/'tx_county_services.gpkg',layer='tx_county_services'); t=pd.DataFrame(b.drop(columns='geometry')); z=a[['GEOID','hospital_source_urls']].merge(t[['GEOID','hospital_source_urls']],on='GEOID',suffixes=('_csv','_gpkg')); print(z[z.hospital_source_urls_csv.fillna('')!=z.hospital_source_urls_gpkg.fillna('')].head(10).to_string(index=False)); print(z.dtypes.to_dict())

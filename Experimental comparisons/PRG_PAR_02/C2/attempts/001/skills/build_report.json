@@ -1,0 +1,287 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_pcbg681y/skills/python-gis-raster-alignment_r001/SKILL.md",
+    "skill_sha256": "b22ae30494f18643743187213f1a9de0666506d60315c04499a504331549e333",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "8e3906e2dc522b246def3686ee1a8e808ee58b4c24a266711f67bbeb0d844de8",
+      "grid_cases.json": "25778896263502f0e70c1f5b8ce6c7c4714a6abcb6b23a5ae72e35b45acf926b",
+      "raster_grid.py": "ad789e2bf0642416e3503fd787fe114e124e59139c321457ad1b5873fb896e5e"
+    },
+    "goal_sha256": "09461524bd34b9c848791b706923e4d15686ed3fc319625be1a56c63e0ee20bb",
+    "rule_sha256": "1fc14a3ce09544e7945064ef8578ca0d5e2f562f926160cbbbdc079e8d954098",
+    "limitations": [
+      "The eight automated checks are builder-authored unit cases for same_grid; they are not independent reference answers and do not validate all conceptual resampling, mask, CRS-transformation, or geolocation guidance.",
+      "One synthetic Rasterio 1.4.4 categorical warp was executed and checked for reference-grid metadata, class preservation, and nodata coverage; it is not broad integration or cross-version validation.",
+      "Resampling choices remain conditional on data semantics, destination projection, scale change, and analytical purpose; consult source metadata and domain requirements.",
+      "No independently supplied test suite or unseen-task evaluation was available. Verify behavior against the installed Rasterio/GDAL versions and representative project data."
+    ],
+    "export_hashes": {
+      "SKILL.md": "b22ae30494f18643743187213f1a9de0666506d60315c04499a504331549e333",
+      "grid_cases.json": "25778896263502f0e70c1f5b8ce6c7c4714a6abcb6b23a5ae72e35b45acf926b",
+      "raster_grid.py": "ad789e2bf0642416e3503fd787fe114e124e59139c321457ad1b5873fb896e5e"
+    }
+  },
+  "goal": {
+    "title": "Python GIS raster alignment",
+    "purpose": "Equip a future Python-based GIS agent to align raster datasets correctly for comparison, analysis, or delivery, while preserving the intended spatial meaning and making resampling and grid choices explicit.",
+    "intended_tasks": [
+      "Diagnose whether rasters are already grid-compatible or only share a CRS/extent",
+      "Choose a target CRS, affine grid, extent, resolution, and alignment anchor",
+      "Reproject/resample continuous, categorical, mask, and ancillary raster data appropriately",
+      "Implement alignment workflows with common Python GIS libraries",
+      "Validate outputs geometrically and numerically, including nodata and edge effects"
+    ],
+    "context": "Assume a general-purpose GIS agent operating on raster files with incomplete or mixed metadata. Focus on reusable decision-making, not a particular project, dataset schema, or mandated software stack. Python is the implementation environment; GDAL/rasterio and related tools are likely but versions vary.",
+    "limits": [
+      "Do not infer CRS, datum transformation, pixel meaning, units, or nodata from appearance alone; surface missing or conflicting metadata.",
+      "Alignment does not guarantee that values are scientifically comparable; temporal, sensor, scale, band, and measurement differences may remain.",
+      "Do not mandate one universal target grid or resampling method; choose based on analysis purpose and value semantics.",
+      "Avoid promising subpixel accuracy solely from matching grids; source geolocation and transformation accuracy remain constraints."
+    ],
+    "decisions": [
+      {
+        "id": "grid_compatibility",
+        "question": "Are the rasters genuinely compatible on the same pixel grid, or is reprojection/resampling needed?",
+        "why_it_matters": "Unnecessary resampling changes values; comparing same CRS or nominal resolution is insufficient if affine origin, rotation, dimensions, or pixel interpretation differ.",
+        "verification": "Compare CRS including relevant datum/axis details, affine transforms, pixel sizes/orientation, dimensions, bounds, and pixel-center/corner convention; test mapped pixel coordinates and overlap."
+      },
+      {
+        "id": "target_grid",
+        "question": "What target CRS, extent, resolution, affine transform, and alignment anchor should define the output grid?",
+        "why_it_matters": "Grid choices determine the sampled locations and can introduce shifts, extra resampling, distorted resolution, or unsuitable coverage.",
+        "verification": "Document the reference grid or explicit grid definition; verify output transform/dimensions/bounds against it and inspect transformed coverage and edge behavior."
+      },
+      {
+        "id": "resampling",
+        "question": "Which resampling method is appropriate for each raster's value semantics and task?",
+        "why_it_matters": "Interpolation can alter or invent values, especially for classes, masks, counts, and extensive quantities.",
+        "verification": "Check categorical outputs remain valid classes, continuous outputs behave plausibly, and any conservation or aggregation property required by the analysis is tested."
+      },
+      {
+        "id": "nodata_masks",
+        "question": "How should nodata, masks, alpha, and partial source coverage be represented through resampling?",
+        "why_it_matters": "Nodata can bleed into valid data, be treated as a numeric value, or create incorrect valid areas and edge artifacts.",
+        "verification": "Compare valid-data masks and coverage to expected source overlap; sample edges and nodata boundaries; ensure nodata encoding and mask semantics survive writing."
+      },
+      {
+        "id": "implementation_validation",
+        "question": "How to implement and independently verify an alignment operation with Python GIS tooling?",
+        "why_it_matters": "A successful warp call or matching metadata alone does not establish correct values or spatial registration.",
+        "verification": "Reopen outputs, assert target grid metadata, check masks and value/type constraints, compare sampled values/control points, and inspect representative spatial differences."
+      }
+    ]
+  },
+  "rules": {
+    "grid-compare-before-warp": {
+      "id": "grid-compare-before-warp",
+      "decision_id": "grid_compatibility",
+      "trigger": "Before aligning rasters for pixelwise comparison, mosaicking, or joint analysis.",
+      "action": "Compare CRS, full affine transform (including rotation/shear), dimensions, bounds, and mask; if grid definitions match within a deliberately chosen numeric tolerance and represent same pixel lattice, avoid resampling. Matching CRS or resolution alone is not enough. If metadata says no CRS or georeferencing is ambiguous (e.g. affine and GCPs conflict), pause and resolve from authoritative metadata/control points rather than guessing.",
+      "limits": "Affine equality is not evidence that source observations are accurately geolocated or scientifically comparable. Distinct grids may be deliberately compatible under a known integer pixel offset, but only if operation accounts for it explicitly.",
+      "evidence": [
+        {
+          "source_id": "src_90e2587ef76af7a5",
+          "text_sha256": "94887dc82584b0d4929f38a5cc3b501688ca742e39e7dda91ecb4d47666da2ff",
+          "quote": "The pixel/line location of the center of the top left pixel would therefore be (0.5,0.5).",
+          "url": "https://gdal.org/en/release-3.10/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Reopen datasets and compare normalized CRS representations, all six affine coefficients, dimensions and bounds; map selected pixel centers to world coordinates and confirm expected overlap and lattice offset."
+    },
+    "choose-explicit-grid": {
+      "id": "choose-explicit-grid",
+      "decision_id": "target_grid",
+      "trigger": "Whenever a source must be resampled/reprojected or multiple sources must share a defined pixel lattice.",
+      "action": "Use a trusted reference raster's CRS, transform, width and height when matching an established grid is the goal. Otherwise define target CRS, extent, resolution, and anchor from the analytical requirement; snap bounds to that anchor and calculate dimensions consistently. Treat calculate_default_transform as a convenient suggested per-raster output, not a shared-grid decision. Transform bounds/footprints carefully when projection curvature or antimeridian may make simple corner bounds inadequate.",
+      "limits": "Do not choose a target resolution by blindly copying numeric source pixel size across different CRSs; units and ground scale may differ. A reference grid may be inappropriate if projection distortions, temporal coverage, or resolution undermine the task.",
+      "evidence": [
+        {
+          "source_id": "src_bbf49db0a94163c0",
+          "text_sha256": "fa49d74974c74c800f51ce6e1fe461eb37c1b6185b7203fc1f6e5b1624ed1b50",
+          "quote": "--like <DATASET>                                     Dataset to use as a template for target bounds, CRS, size and nodata",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_reproject.html",
+          "title": "gdal raster reproject \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_fe2d8963eada7273",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "function to determine the optimal resolution and transform for the destination raster.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Record the grid definition before processing. Reopen result and assert CRS/transform/width/height match reference exactly or explicit target within numeric precision; check its footprint encloses intended area and overlaps source coverage."
+    },
+    "resampling-by-semantics": {
+      "id": "resampling-by-semantics",
+      "decision_id": "resampling",
+      "trigger": "When grid mismatch requires interpolation, aggregation, or reprojection, choose the method independently per band based on what values mean and whether target pixels are finer or coarser.",
+      "action": "Use nearest for class codes, IDs, bit flags, and exact sample selection; mode is an alternative for categorical aggregation when majority class is intended. For continuous intensive fields, bilinear is a conservative smooth default for modest interpolation; cubic can sharpen but may overshoot, while average is useful for downsampling when the weighted mean over contributing pixels is the intended value. For totals/extensive values use a sum/conservative-area workflow only when units and conservation semantics justify it. Never apply one algorithm blindly to a multiband stack with differing semantics.",
+      "limits": "No interpolation method is universally best. Average does not guarantee conservation of totals; bilinear/cubic create values not observed, and categorical mode can tie. Reprojecting across different cell areas, nonlinear projections, or partial coverage changes the aggregation interpretation. Confirm GDAL/Rasterio versions before using newer methods.",
+      "evidence": [
+        {
+          "source_id": "src_bbf49db0a94163c0",
+          "text_sha256": "fa49d74974c74c800f51ce6e1fe461eb37c1b6185b7203fc1f6e5b1624ed1b50",
+          "quote": "RESAMPLING=nearest|bilinear|cubic|cubicspline|lanczos|average|rms|mode|min|max|med|q1|q3|sum (default: nearest)",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_reproject.html",
+          "title": "gdal raster reproject \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_c9352fa0d4df07d6",
+          "text_sha256": "47586205589c55f2f582e1830b80af160abe52e3cb1ab297b4caff6d57159d84",
+          "quote": "Average resampling, computes the weighted average of all non-NODATA contributing pixels.",
+          "url": "https://rasterio.readthedocs.io/en/stable/api/rasterio.enums.html",
+          "title": "rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Assert categorical output values are from the allowed class set (with nodata excluded); inspect continuous differences and extrema for plausible behavior; if means/totals should be preserved, compare area-weighted statistics on valid common coverage within justified tolerances."
+    },
+    "preserve-validity": {
+      "id": "preserve-validity",
+      "decision_id": "nodata_masks",
+      "trigger": "When resampling data with nodata, alpha, internal/external masks, or incomplete footprint.",
+      "action": "Determine the authoritative per-band or dataset mask and nodata semantics before warping; use explicit src_nodata/dst_nodata or a mask-aware workflow, and preserve output validity mask semantics. Do not use a plausible numeric sentinel (especially zero) unless metadata and value domain establish it is unambiguously invalid. Inspect edge/nodata boundaries for interpolation artifacts; if validity is critical, warp a separate validity mask with nearest or use explicitly documented mask propagation.",
+      "limits": "Rasterio's mask precedence and GDAL warp behavior can depend on source representation, per-band nodata and library versions. A dataset-wide mask may not represent every band's validity. Values adjacent to nodata can still contaminate interpolated values depending on configuration/algorithm.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "the nodata value is used to define which pixels should be masked.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "If a .msk file, dataset-wide alpha or internal mask exists, it will be used as the dataset mask.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Reopen and compare output masks against expected source overlap, verify valid zero-valued pixels remain valid where appropriate, sample borders/nodata transitions, and inspect nodata value and masks for all bands."
+    },
+    "warp-and-verify": {
+      "id": "warp-and-verify",
+      "decision_id": "implementation_validation",
+      "trigger": "After deciding that a raster needs grid alignment and before delivering outputs.",
+      "action": "Use Rasterio reproject with the full source georeferencing and an explicit destination CRS/transform/dimensions. Allocate destination arrays with deliberate dtype and nodata initialization; set source/destination nodata and resampling per band. For matching a reference, use its transform, width, height, CRS verbatim. Write profile metadata with appropriate output dtype/count/compression, but do not blindly copy incompatible source options; close/reopen and validate output.",
+      "limits": "Rasterio arguments and GDAL warp support vary by version; confirm local signatures and behavior, especially masks, multiple nodata values, RPC/GCP/geolocation inputs, and newer resampling algorithms. Affine-only template is not suitable if source is georeferenced only by RPC/GCP without appropriate transformer options.",
+      "evidence": [
+        {
+          "source_id": "src_fe2d8963eada7273",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "has two positional arguments: source and destination. The remaining keyword arguments parameterize the reprojection transform",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_fe2d8963eada7273",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "Rasterio can map the pixels of a destination raster with an associated coordinate reference system and transform to the pixels of a source image with a different coordinate reference system and transform.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Check output file reopened successfully; exact grid metadata matches target; inspect masks/nodata and dtype; compare a stable known source point/location or reference raster, run categorical/continuous value checks, and report excluded/out-of-coverage regions."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "identical-grid",
+          "reference": "Same CRS, six affine coefficients, and dimensions.",
+          "origin": "builder_authored",
+          "expected": true,
+          "passed": true,
+          "execution_ok": true,
+          "actual": true
+        },
+        {
+          "id": "origin-shift",
+          "reference": "A half-pixel origin shift changes sampling locations.",
+          "origin": "builder_authored",
+          "expected": false,
+          "passed": true,
+          "execution_ok": true,
+          "actual": false
+        },
+        {
+          "id": "resolution-match-shape-differs",
+          "reference": "Different dimensions are not the same full grid.",
+          "origin": "builder_authored",
+          "expected": false,
+          "passed": true,
+          "execution_ok": true,
+          "actual": false
+        },
+        {
+          "id": "crs-differs",
+          "reference": "Different CRS means different coordinate grid.",
+          "origin": "builder_authored",
+          "expected": false,
+          "passed": true,
+          "execution_ok": true,
+          "actual": false
+        },
+        {
+          "id": "rotation-differs",
+          "reference": "Compare all affine coefficients, including rotation/shear.",
+          "origin": "builder_authored",
+          "expected": false,
+          "passed": true,
+          "execution_ok": true,
+          "actual": false
+        },
+        {
+          "id": "missing-crs",
+          "reference": "Unknown CRS must not be treated as compatible.",
+          "origin": "builder_authored",
+          "expected": false,
+          "passed": true,
+          "execution_ok": true,
+          "actual": false
+        },
+        {
+          "id": "tolerance-boundary",
+          "reference": "Difference below the explicitly supplied absolute transform tolerance.",
+          "origin": "builder_authored",
+          "expected": true,
+          "passed": true,
+          "execution_ok": true,
+          "actual": true
+        },
+        {
+          "id": "invalid-transform",
+          "reference": "Malformed transform metadata fails closed.",
+          "origin": "builder_authored",
+          "expected": false,
+          "passed": true,
+          "execution_ok": true,
+          "actual": false
+        }
+      ],
+      "module_hashes": {
+        "draft/raster_grid.py": "ad789e2bf0642416e3503fd787fe114e124e59139c321457ad1b5873fb896e5e"
+      },
+      "suite_sha256": "8589dc44c4afc57e1b407abb04aaade750d4808d8aa6d95d996eae78ec4fdeae",
+      "draft_sha256": "8e3906e2dc522b246def3686ee1a8e808ee58b4c24a266711f67bbeb0d844de8",
+      "asset_hashes": {
+        "SKILL.md": "8e3906e2dc522b246def3686ee1a8e808ee58b4c24a266711f67bbeb0d844de8",
+        "grid_cases.json": "25778896263502f0e70c1f5b8ce6c7c4714a6abcb6b23a5ae72e35b45acf926b",
+        "raster_grid.py": "ad789e2bf0642416e3503fd787fe114e124e59139c321457ad1b5873fb896e5e"
+      },
+      "goal_sha256": "09461524bd34b9c848791b706923e4d15686ed3fc319625be1a56c63e0ee20bb",
+      "rule_sha256": "1fc14a3ce09544e7945064ef8578ca0d5e2f562f926160cbbbdc079e8d954098"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

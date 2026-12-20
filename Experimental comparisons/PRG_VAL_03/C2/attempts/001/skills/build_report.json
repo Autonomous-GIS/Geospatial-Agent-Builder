@@ -1,0 +1,219 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_jbs_2rnb/skills/python-gis-buffer-overlay_r001/SKILL.md",
+    "skill_sha256": "d43bf2c8a84ffd0f1924aa2bcd33d0f34ea42e8c59f8dbdcd5bb17d3947f18b2",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "014509357020662a8266b83f5d9481d39f75c5e8aef86c359d285015ff54aa26"
+    },
+    "goal_sha256": "1f2cf5586228d2adc41614a8a1f019cc5c64db53a6a4b137f57fbc1f6be86b41",
+    "rule_sha256": "b872779b08db31fde1b8ddd1a3fdd0b85151a683826fe81ef703c2e3c25fee92",
+    "limitations": [
+      "Provisional conceptual guidance only; no executable helper or automated check suite is included.",
+      "No independently supplied reference cases or unseen-task evaluation were available.",
+      "Documentation evidence is official but some snapshots are versioned/development builds; agents must confirm APIs against their installed GeoPandas, Shapely and GEOS versions.",
+      "No particular data CRS, region, accuracy tolerance, geometry family, regulatory requirement, or domain-specific definition was supplied; those choices remain task-dependent."
+    ],
+    "export_hashes": {
+      "SKILL.md": "d43bf2c8a84ffd0f1924aa2bcd33d0f34ea42e8c59f8dbdcd5bb17d3947f18b2"
+    }
+  },
+  "goal": {
+    "title": "Python GIS buffering and overlay",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to select, implement, and verify geometry buffering and overlay operations without assuming one dataset, CRS, geometry type, or analysis objective.",
+    "intended_tasks": [
+      "Choose and perform planar buffers with appropriate distance, units, CRS, and cap/join/precision semantics.",
+      "Choose and perform common vector overlays such as intersection, difference, union, symmetric difference, and clipping, including handling attributes and geometry validity.",
+      "Diagnose topology, CRS, dimensionality, precision, and performance problems; explain expected outputs and limitations.",
+      "Validate results using geometric, topological, attribute, and CRS checks suitable to the objective."
+    ],
+    "context": "Assume a Python GIS environment commonly uses GeoPandas and Shapely with GEOS, but versions and engines can vary. No particular data schema, CRS, study objective, or regulatory definition is supplied; guidance must prompt for or infer these carefully and distinguish assumptions from requirements.",
+    "limits": [
+      "Do not silently treat coordinate units as meters or degrees as suitable planar distance units.",
+      "Do not present buffer or overlay as geodesic, legally authoritative, or uncertainty-free unless the method and data support that claim.",
+      "Do not prescribe a universal tolerance, validity repair, precision grid, or geometry type expectation; make these task/data dependent.",
+      "Focus on vector geometry operations in Python; raster overlay, network analysis, and detailed domain-specific legal standards are out of scope."
+    ],
+    "decisions": [
+      {
+        "id": "crs_distance",
+        "question": "Is the input CRS appropriate for the requested buffer distance and planar operation, and how should it be transformed or interpreted?",
+        "why_it_matters": "A numerically valid operation can be spatially meaningless when coordinate units or projection distortion are inappropriate.",
+        "verification": "Inspect and report CRS, axis/unit semantics and area of use; check transformed coordinates and compare scale/distortion against task tolerance or a suitable independent geodesic/reference calculation."
+      },
+      {
+        "id": "buffer_semantics",
+        "question": "Which buffer parameters and geometry handling match the intended distance-zone semantics?",
+        "why_it_matters": "Cap/join styles, single-sided behavior, dissolve choices, and polygonal approximation alter boundary shape and whether output preserves feature distinctions.",
+        "verification": "Check output type/emptiness/validity, expected distance behavior, area/containment or boundary conditions, and compare representative cases to known geometric expectations."
+      },
+      {
+        "id": "overlay_method",
+        "question": "Which overlay operation and attribute/geometry behavior express the requested set relationship?",
+        "why_it_matters": "Intersection, difference, union, symmetric difference, and clipping are not interchangeable; they produce different partitions and attribute schemas.",
+        "verification": "Check set identities and coverage relations against inputs, feature/attribute provenance, dimensionality, and area or length conservation where mathematically applicable."
+      },
+      {
+        "id": "topology_precision",
+        "question": "How should invalid geometries, near-coincident boundaries, precision, and mixed geometry dimensions be handled?",
+        "why_it_matters": "Topology failures or precision changes can cause errors, slivers, collapsed features, or scientifically consequential changes.",
+        "verification": "Inspect validity diagnostics and operation logs; quantify geometry/area changes and slivers; rerun key invariants at justified precision and confirm changes are within task-specific tolerance."
+      },
+      {
+        "id": "implementation_validation",
+        "question": "Which Python implementation, scalable execution strategy, and independent checks are appropriate for the available software/data?",
+        "why_it_matters": "Library APIs and overlay engines differ by version; hidden reprojection, row loss, attribute suffixing, and invalid output may evade visual inspection.",
+        "verification": "Record library versions and operation parameters; use small known-answer cases plus full-result counts, schemas, validity, CRS, and independent geometric invariants."
+      }
+    ]
+  },
+  "rules": {
+    "crs_is_semantics": {
+      "id": "crs_is_semantics",
+      "decision_id": "crs_distance",
+      "trigger": "A task asks for distances, buffers, areas, or planar overlay and the input CRS/units are unknown, geographic, or unsuitable to the analysis extent/accuracy.",
+      "action": "Inspect CRS using CRS metadata (e.g. gdf.crs, pyproj.CRS axis_info and area_of_use). Never use set_crs to convert coordinate values: use it only to assign a known missing CRS; use to_crs to transform coordinates to a suitable local/project-specific projected CRS. State planar approximation and projection scale limitations; for global/large-area geodesic distance tasks use a geodesic workflow or localized tiled projections appropriate to the specification.",
+      "limits": "A projected CRS with metre units is not automatically accurate; verify area of use and distortion for the spatial extent and required tolerance. estimate_utm_crs is a useful local starting point, not universal for multi-zone, polar, global, or legal work.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "All projections of locations on the Earth into a two-dimensional plane have distortions.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Re-projecting is the process of changing the representation of locations from one coordinate system to another.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Check original and target CRS, units, area-of-use intersection and extent; quantify or independently estimate scale/distance distortion against requested tolerance. On a small test, confirm to_crs changes coordinate values while preserving the intended location; do not claim a meaningful distance result if units/CRS cannot be established."
+    },
+    "buffer_shape_and_geometry": {
+      "id": "buffer_shape_and_geometry",
+      "decision_id": "buffer_semantics",
+      "trigger": "The task asks for a distance zone, proximity zone, erosion/dilation, corridor, or one-sided line buffer.",
+      "action": "Define whether output is per-feature or dissolved and what distance means before coding. In a suitable planar CRS, use GeoSeries.buffer(distance, **kwargs) or shapely.buffer; use positive distance to expand, negative distance to erode polygonal shapes. Select cap_style for line ends, join_style and mitre_limit for corners, single_sided only for a directional side-of-line result, and quad_segs to manage circular-arc approximation. Use keyword arguments for Shapely 2.1+ buffer style parameters. Dissolve afterward only if overlap-free combined coverage is desired; retain IDs/attributes if per-source results matter.",
+      "limits": "Shapely buffers are polygonal approximations of a Minkowski sum/difference, not exact circles; output is 2D and ignores Z. Zero/negative buffer of points/lines is empty. Negative polygon buffers can collapse/disappear. A buffer of every row does not dissolve across rows. Don't use buffer(0) as a generic repair without checking its effects.",
+      "evidence": [
+        {
+          "source_id": "src_74067a9685c2c214",
+          "text_sha256": "a9a8fe27c1b5708bcc15616e7041ab665c32d49d545451ebd87960f276e3a171",
+          "quote": "The buffer of a geometry is defined as the Minkowski sum (or difference, for negative distance) of the geometry with a circle with radius equal to the absolute value of the buffer distance.",
+          "url": "https://shapely.readthedocs.io/en/2.1.1/reference/shapely.buffer.html",
+          "title": "Shapely 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_74067a9685c2c214",
+          "text_sha256": "a9a8fe27c1b5708bcc15616e7041ab665c32d49d545451ebd87960f276e3a171",
+          "quote": "The buffer operation always returns a polygonal result. The negative or zero-distance buffer of lines and points is always empty.",
+          "url": "https://shapely.readthedocs.io/en/2.1.1/reference/shapely.buffer.html",
+          "title": "Shapely 2.1.1 documentation"
+        },
+        {
+          "source_id": "src_74067a9685c2c214",
+          "text_sha256": "a9a8fe27c1b5708bcc15616e7041ab665c32d49d545451ebd87960f276e3a171",
+          "quote": "Specifies the number of linear segments in a quarter circle in the approximation of circular arcs.",
+          "url": "https://shapely.readthedocs.io/en/2.1.1/reference/shapely.buffer.html",
+          "title": "Shapely 2.1.1 documentation"
+        }
+      ],
+      "verification": "Test representative point, line and polygon examples with known geometry. Verify units/CRS and buffer type, validity, emptiness and per-feature preservation. For point disks, compare area to pi*r^2 and inspect boundary distance/arc approximation; test caps and joins with a line fixture; confirm negative buffers shrink/collapse as expected. Check dissolved output equals union of row buffers within justified tolerance."
+    },
+    "overlay_sets": {
+      "id": "overlay_sets",
+      "decision_id": "overlay_method",
+      "trigger": "Two vector datasets must be partitioned/combined by spatial set relationships, or features need geometry clipped against another layer.",
+      "action": "Translate intent into set semantics: intersection=shared portion; difference=left minus right; symmetric_difference=exclusive parts of either; union=all partitioned parts including overlap and non-overlap; identity=left geometry partitioned by right while retaining left coverage. Use GeoDataFrame.overlay for new geometries plus attributes from both inputs. Use clip for geometry masking when only the mask boundary matters, and sjoin when the need is relational matching without cutting geometries. For polygon-only result, set keep_geom_type=True deliberately and inspect warnings; use False if boundary-only line/point intersections matter. Preserve stable source keys because overlay can split one input into many rows and unmatched-side attributes can be null.",
+      "limits": "Overlay is planar and ignores Z. GeoPandas overlay expects uniform geometry family per input (polygon, point, or line family); mixed or heterogeneous collections may need deliberate extraction/normalization. Row counts are not an invariant; union may generate many partition pieces. Never interpret area/length of mixed-dimensional result without filtering by dimension.",
+      "evidence": [
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "Method of spatial overlay: \u2018intersection\u2019, \u2018union\u2019, \u2018identity\u2019, \u2018symmetric_difference\u2019 or \u2018difference\u2019.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "If True, return only geometries of the same geometry type as df1 has, if False, return all resulting geometries.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "overlays operate at the DataFrame level, not on individual geometries, and the properties from both are retained.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html"
+        }
+      ],
+      "verification": "Construct simple overlapping/non-overlapping geometries with known set results. Check intersection is covered by both, difference by left and disjoint from right (within tolerance), symmetric difference excludes intersection, and union covers both. Check attributes trace to the correct input IDs, unmatched fields are null where expected, and inspect warnings/dropped dimensions."
+    },
+    "repair_precision_conservatively": {
+      "id": "repair_precision_conservatively",
+      "decision_id": "topology_precision",
+      "trigger": "Overlay errors, invalid geometries, near-coincident boundaries, unexpected slivers/collapses, or mixed geometry output appear.",
+      "action": "Diagnose before modifying: report null/empty counts, is_valid and explain_validity where available, geometry types, minimum_clearance, coordinate scales, overlaps/gaps, and CRS. If invalid, preserve a raw copy and apply make_valid explicitly; inspect resulting types and quantify changed area/length because repair can return multipart or lower-dimensional geometries. Normalize only to the task-required dimension. Consider precision snapping/grid only when supported by source accuracy and task tolerance; compare pre/post area, boundaries, counts, slivers and key invariants. Do not indiscriminately buffer(0), snap or delete small pieces.",
+      "limits": "Repair is a semantic change, not a neutral cleanup; precision-grid choice must follow source resolution/accuracy, not a universal default. Validity alone does not ensure a gap-free or overlap-free coverage. Lower-dimensional intersections can be correct results, not errors.",
+      "evidence": [
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "If True, any invalid input geometries are corrected with a call to make_valid()",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "Currently only supports data GeoDataFrames with uniform geometry types, i.e. containing only (Multi)Polygons, or only (Multi)Points, or a combination of (Multi)LineString and LinearRing shapes.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Record invalidity reasons before/after and repair counts; compare repaired geometries with originals using symmetric-difference area/length and type changes; rerun overlay at baseline and justified precision settings and document changes. Investigate only discrepancies above user/data-derived tolerance."
+    },
+    "reproducible_run_checks": {
+      "id": "reproducible_run_checks",
+      "decision_id": "implementation_validation",
+      "trigger": "Implementing a buffer or overlay in Python, especially with multiple layers, significant row counts, or outputs for downstream use.",
+      "action": "Use GeoPandas for dataframe-level overlay/attributes and Shapely for geometry-level operations. Inspect installed GeoPandas/Shapely/GEOS versions and confirm parameter signatures rather than relying on old examples; keep geometry operations in vectorized methods where practical. Align CRS explicitly, preserve source identifiers, choose overlay `how` and `keep_geom_type` explicitly, and log repair/precision choices. For scale, reduce candidate pairs with spatial index or spatially filtered subsets, but compare optimized results against a small brute-force fixture. Keep inputs immutable and write output CRS/schema/operation metadata.",
+      "limits": "API signature and backend behavior vary by versions; GeoPandas overlay is planar and does not implement 3D topology. Spatial filtering may change results if bounds/CRS are wrong. Do not claim independent verification when checks only repeat the same operation or merely inspect a plot.",
+      "evidence": [
+        {
+          "source_id": "src_d60392cf245aa4da",
+          "text_sha256": "d0bd4a77c934bdc3f66c2104988af72bfe58310367d00b4d23b4d54c81c7e8a5",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.overlay.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bd5cc09a88d53dd1",
+          "text_sha256": "203fdc79fa964dc80dd80e01c93862540698ce509f5018647b5ebaf68766d70b",
+          "quote": "overlays operate at the DataFrame level, not on individual geometries, and the properties from both are retained.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/set_operations.html"
+        }
+      ],
+      "verification": "Create hand-computable tests covering overlap, disjoint and touching features, both input orders for difference, geometry-family edge cases, null/empty/invalid records, CRS mismatch and buffer style. Validate output CRS/schema/IDs, nulls, type and validity counts, and set-based invariants; check area/length conservation only where assumptions allow. Record library versions and tolerances."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

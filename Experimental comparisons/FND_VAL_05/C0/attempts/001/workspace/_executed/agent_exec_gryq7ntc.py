@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; df=pd.read_csv(w+'/results.csv'); note=open(w+'/decision_note.md').read(); print(df.shape,df.record_type.value_counts().to_dict()); print(df[df.record_type=='county_summary'][['metric','value','unit']].to_string(index=False)); print('tract row check',df[df.record_type=='tract'].shape,df[df.record_type=='tract'].GEOID.nunique(),df[df.record_type=='tract'].nearest_open_distance_mi.isna().sum()); print('note words',len(note.split())); print(note)

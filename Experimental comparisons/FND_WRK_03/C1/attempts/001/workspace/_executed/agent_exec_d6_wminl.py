@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+D=os.environ['AGENT_DATA_DIR']; c=gpd.read_file(os.path.join(D,'counties.geojson')); p=c[c.STATEFP=='42'].to_crs('EPSG:5070'); print('area km2',p.geometry.area.sum()/1e6, 'union',p.geometry.union_all().area/1e6); print(p.total_bounds); t=gpd.read_file(os.path.join(D,'tracts_pa.gpkg')).to_crs('EPSG:5070');print('tract area',t.geometry.area.sum()/1e6,'union',t.geometry.union_all().area/1e6,'bounds',t.total_bounds)

@@ -1,0 +1,3 @@
+import geopandas as gpd, os
+r=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/roads_az.gpkg')
+d=r[r.LINEARID.duplicated(False)].sort_values('LINEARID'); print('rows repeated id',len(d),'unique repeated',d.LINEARID.nunique()); print(d.groupby('LINEARID').size().value_counts().head().to_dict()); print('exact geometry repeats',r.geometry.to_wkb().duplicated().sum()); print(d[['LINEARID','county_geoid','MTFCC','FULLNAME']].head(15).to_string(index=False))

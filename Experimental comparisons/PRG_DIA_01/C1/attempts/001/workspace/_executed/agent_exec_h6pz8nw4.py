@@ -1,0 +1,2 @@
+import os,pandas as pd
+ws=os.environ['AGENT_WORKSPACE']; print(open(ws+'/diagnostics.md').read()); d=pd.read_csv(ws+'/tiling_comparison.csv'); print(d.loc[~d.passed].head(10).to_string(index=False)); print(d.absolute_difference_m.describe(percentiles=[.5,.9,.99,.999]).to_string())

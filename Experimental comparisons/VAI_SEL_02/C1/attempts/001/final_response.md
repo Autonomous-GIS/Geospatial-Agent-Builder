@@ -1,0 +1,4 @@
+The comparison supports a **descriptive, matched-monitor finding**: among 19 Washington sites meeting the stated 75%-of-days screen in both years, the equal-site mean of annual site means was 7.35 µg/m³ in 2023 and 5.97 µg/m³ in 2024—a difference of −1.37 µg/m³. Values were lower at 16 sites and higher at 3. This does not establish a statewide population exposure change, a cause, or a regulatory finding.
+
+- [Download the comparison CSV](sandbox:/tmp/gis_run_4w60zleg/workspace/wa_pm25_year_comparison.csv)
+- [Read the recommendation and methods](sandbox:/tmp/gis_run_4w60zleg/workspace/recommendation.md)

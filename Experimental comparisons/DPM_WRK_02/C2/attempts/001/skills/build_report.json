@@ -1,0 +1,195 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_zsdenf0a/skills/python-gis-road-inventory-preparation_r001/SKILL.md",
+    "skill_sha256": "6ce410a45ca395adcfa8a860953625bccb10c51da27fe11367681a26bf8bad53",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "1a827c83c36503c06e1a63fd578c8bd38cdf37cc8fc59a8f00243d20bdfdcf42"
+    },
+    "goal_sha256": "4242a71b5d5d902b3373bb8c0994333206fa5650299c6bc52c9c8065e06b3401",
+    "rule_sha256": "f06d14ff9782c625ed48d455f7f6200173f26668ec96c309931595d8d8af550e",
+    "limitations": [
+      "Conceptual guidance only; no executable helper functions were included, so no executable checks were run.",
+      "No independent reference suite was available/passed; compare_skill responses are advisory and do not establish correctness or improvement.",
+      "Rules rely on documentation for particular software products/datasets; API and data-model details vary by package version, driver, source schema and jurisdiction. CRS, mappings, positional accuracy and connectivity tolerances must be determined for each dataset.",
+      "Does not prove source completeness, legal/asset authority, routing correctness, or fitness for safety-critical use."
+    ],
+    "export_hashes": {
+      "SKILL.md": "6ce410a45ca395adcfa8a860953625bccb10c51da27fe11367681a26bf8bad53"
+    }
+  },
+  "goal": {
+    "title": "Python GIS road inventory preparation",
+    "purpose": "Build reusable, evidence-grounded guidance for a Python-based GIS agent that prepares road inventory data for analysis or operational handoff, with explicit decisions about geometry, attributes, topology, CRS, QA and export.",
+    "intended_tasks": [
+      "Inspect and profile road datasets from common vector formats",
+      "Validate and repair road geometry and spatial reference where justified",
+      "Normalize schema and road attributes while preserving provenance",
+      "Identify and resolve duplicate, disconnected, invalid, or inconsistent features with conservative rules",
+      "Produce documented outputs and reproducible QA reports"
+    ],
+    "context": "User requests broad reusable capability, not a specific dataset/task. Assume inputs may be GeoPackage, Shapefile, GeoJSON, file geodatabase or other vector data accessible through GDAL/GeoPandas; may include one or more line layers and optional reference data. Intended use is preparation, not authoritative adjudication of network connectivity, legal road classifications, or navigation routing.",
+    "limits": [
+      "Do not silently infer the authoritative schema, CRS, jurisdictional standards, road-class definitions, connectivity tolerance, or source-of-truth rules; surface these as configurable decisions.",
+      "Never overwrite source data; preserve raw values and record transformations. Do not claim geometric repair or snapping is semantically correct without verification.",
+      "No universal snap tolerance, precision grid, minimum segment length, or duplicate criterion: derive from source accuracy, scale, intended use, and authoritative specification.",
+      "This is not a substitute for surveying, legal/asset decisions, routing-model construction, or jurisdiction-specific standards.",
+      "Python package availability and driver support vary; provide tested patterns or clearly labeled pseudocode, not assumed universal signatures."
+    ],
+    "decisions": [
+      {
+        "id": "crs",
+        "question": "How to establish, inspect, transform and verify coordinate reference systems for road geometry and measurements?",
+        "why_it_matters": "Wrong or missing CRS corrupts overlay, distance, length and tolerance decisions while coordinates can still look plausible.",
+        "verification": "Inspect CRS metadata and coordinate bounds; distinguish assigning a known CRS from transforming; check transformed bounds and known control locations; measure in an appropriate projected CRS and document units."
+      },
+      {
+        "id": "geometry",
+        "question": "Which geometry problems can be repaired automatically, and which should be flagged or withheld?",
+        "why_it_matters": "Invalid, empty, multipart, non-linear or corrupted geometries may break processing or alter road representation if repaired indiscriminately.",
+        "verification": "Compare feature counts, geometry types, empties/validity before and after; inspect repair deltas and representative changed geometries; enforce expected line-family output."
+      },
+      {
+        "id": "topology",
+        "question": "When and how to assess network connectivity, duplicates, endpoints, intersections and snapping without fabricating connections?",
+        "why_it_matters": "Visual intersections do not always imply at-grade connectivity, and false snapping changes the road network materially.",
+        "verification": "Use source-specific tolerances and grade/bridge/tunnel attributes; report endpoint/intersection diagnostics and candidate changes; compare network components and inspect flagged cases."
+      },
+      {
+        "id": "attributes",
+        "question": "How to normalize road schemas and values while retaining source semantics, nulls and provenance?",
+        "why_it_matters": "Coercion or generic remapping can destroy meaningful distinctions in class, direction, names, access and asset identifiers.",
+        "verification": "Profile nulls/domains; compare before/after counts and value mappings; retain raw fields and document mapping, units and lineage."
+      },
+      {
+        "id": "duplicates",
+        "question": "How to identify duplicate or near-duplicate road features and choose whether to remove or flag them?",
+        "why_it_matters": "Overlapping carriageways, divided roads, ramps and coincident jurisdictional records can resemble duplicates but represent distinct assets.",
+        "verification": "Candidate detection uses geometry plus stable identifiers and relevant attributes; review counts and representative pairs; removal requires an explicit source/identity policy."
+      },
+      {
+        "id": "export_qa",
+        "question": "How to choose output format and build repeatable QA checks for a prepared road inventory?",
+        "why_it_matters": "Schema/CRS/geometry changes can be lost or altered during export, and a visually plausible layer may still fail downstream use.",
+        "verification": "Reopen written output; verify CRS, schema, feature count, geometry types, null/domain checks and length/extent plausibility; record software versions, transformations, warnings and rejected features."
+      }
+    ]
+  },
+  "rules": {
+    "crs-dont-relabel-to-transform": {
+      "id": "crs-dont-relabel-to-transform",
+      "decision_id": "crs",
+      "trigger": "CRS is missing, suspect, mismatched, or measurements/distances are needed.",
+      "action": "Establish coordinate meaning from trustworthy metadata/control first; assign CRS only to label known coordinates, and reproject with to_crs for transformation. Measure distances/lengths in suitable projected units or use a justified geodesic method; verify bounds and controls.",
+      "limits": "Do not infer CRS from a plausible-looking extent alone or use a universal projected CRS for all regions. GeoPandas behavior/API is version dependent; suitability is use and area specific.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Setting a projection may be necessary when for some reason GeoPandas has coordinate data (x-y values), but no information about how those coordinates refer to locations in the real world. Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Compare known control locations and plausible bounds before/after. Confirm expected CRS metadata on output and verify units before reporting length or tolerance values."
+    },
+    "geometry-repair-preserve-line-contract": {
+      "id": "geometry-repair-preserve-line-contract",
+      "decision_id": "geometry",
+      "trigger": "Features are null, empty, invalid, unexpectedly typed or need repair before analysis/export.",
+      "action": "Inventory geometry issues, preserve originals, repair only with an explicit rule, then test line type, emptiness, validity and change in counts/lengths; quarantine ambiguous outputs such as collections rather than coercing them silently.",
+      "limits": "make_valid does not guarantee intended road semantics or expected line type. Shapely version, algorithm and keep-collapsed settings affect behavior; do not treat validity as network topology.",
+      "evidence": [
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "When using make_valid on a Polygon, the result can be a GeometryCollection. For this example this is the case when the \u2018linework\u2019 method is used.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Compare geometry types, empty/valid counts, feature counts and lengths before/after; inspect representative geometries and ensure every retained record meets the declared line-family contract."
+    },
+    "topology-grade-aware-snap": {
+      "id": "topology-grade-aware-snap",
+      "decision_id": "topology",
+      "trigger": "Road endpoints/gaps/intersections are being checked or snapping/network connectivity is proposed.",
+      "action": "Treat spatial proximity/intersection as a candidate, consult source node/level/bridge/tunnel/direction data, and snap only for a defined objective using an accuracy-derived tolerance; otherwise report candidates without modifying data.",
+      "limits": "XY intersection does not establish real-world connectivity. Tolerance is data/use specific; snapping can omit candidates and may damage simplicity/validity. OS grade-separation fields are only an example for that dataset.",
+      "evidence": [
+        {
+          "source_id": "src_1f90fb5477ee022f",
+          "text_sha256": "96a6ebe95d03a3f7376c797612b21a44aab6e1e878ce434748e0dc97b55af5fc",
+          "quote": "if the two Road Links, when referencing the same Road Node, have different grade separation attribute values, then it's not possible to move between them at that point.",
+          "url": "https://docs.os.uk/osngd/using-os-ngd-data/os-ngd-transport/transport-networks-in-the-os-ngd/road-network",
+          "title": "Road network | OS National Geographic Database"
+        },
+        {
+          "source_id": "src_fd3d64173284ae5e",
+          "text_sha256": "f3754edb3b63f4b3011a977657e2b3663d8bd05631adf3bbfd9324ae8c836f94",
+          "quote": "Too much snapping can result in invalid topology being created, so the number and location of snapped vertices is decided using heuristics to determine when it is safe to snap.",
+          "url": "https://postgis.net/docs/ST_Snap.html",
+          "title": "ST_Snap"
+        }
+      ],
+      "verification": "Compare candidate junctions/endpoints, component counts, geometry validity/simplicity, length changes and new intersections before/after; inspect grade-separated cases and sample changes."
+    },
+    "attributes-preserve-domain-semantics": {
+      "id": "attributes-preserve-domain-semantics",
+      "decision_id": "attributes",
+      "trigger": "Renaming, type conversion, domain normalization, classification mapping or enrichment is proposed.",
+      "action": "Profile field values and null/sentinel meanings first; preserve source values and IDs, define explicit source-to-target mappings with units/provenance, and retain unmapped or ambiguous values as reviewable rather than guessing.",
+      "limits": "No universal road schema or domain mapping. OS field names/semantics are specific to its product. Joins require explicit cardinality and treatment of unmatched/multiple references.",
+      "evidence": [
+        {
+          "source_id": "src_1f90fb5477ee022f",
+          "text_sha256": "96a6ebe95d03a3f7376c797612b21a44aab6e1e878ce434748e0dc97b55af5fc",
+          "quote": "Attribution on Road Links includes the name and classification of the road, whether it is a trunk road or primary route, directionality, elevation gain and width.",
+          "url": "https://docs.os.uk/osngd/using-os-ngd-data/os-ngd-transport/transport-networks-in-the-os-ngd/road-network",
+          "title": "Road network | OS National Geographic Database"
+        }
+      ],
+      "verification": "Compare source/output null and value frequencies, key uniqueness, mapping tables and join row counts; manually inspect unmapped values and confirm the expected domain from the governing data dictionary."
+    },
+    "duplicates-flag-before-delete": {
+      "id": "duplicates-flag-before-delete",
+      "decision_id": "duplicates",
+      "trigger": "Exact/near-coincident road features or repeated attributes are detected.",
+      "action": "Create candidate pairs using stable IDs, geometry and relevant attributes; reconcile only when an authoritative identity/source policy shows they duplicate the same asset. Otherwise retain and flag. Record winner/rejected IDs and reasons for approved removal.",
+      "limits": "Overlap can represent concurrent route associations, divided roads, ramps, jurisdictions, or data errors; exact coordinate equality alone does not establish asset identity.",
+      "evidence": [
+        {
+          "source_id": "src_7e25b8bacb700258",
+          "text_sha256": "6c78f89e86dff6c04588728fe694e47218fc8d560010846b4a5a20af58c322e5",
+          "quote": "Overlapping centerlines can result when:\nLoading a network with routes and the network being loaded has concurrent routes\nLoading another network in addition to an already-loaded network",
+          "url": "https://desktop.arcgis.com/en/arcmap/latest/guide-books/extensions/roads-and-highways/removing-duplicate-centerline-geometry.htm",
+          "title": "Removing duplicate centerline geometry\u2014ArcMap | Documentation"
+        }
+      ],
+      "verification": "Report exact and near-duplicate pair counts separately; inspect candidates with attributes/source lineage; reconcile retained + removed records to the baseline and verify no meaningful asset/route attribution was lost."
+    },
+    "output-roundtrip-validate": {
+      "id": "output-roundtrip-validate",
+      "decision_id": "export_qa",
+      "trigger": "Writing a prepared road inventory to an interchange or operational format.",
+      "action": "Choose a format/driver from recipient requirements, validate field types and layer/geometry requirements, write to a new destination, reopen the exact layer, and compare CRS/schema/counts/geometry and key values with the intended output.",
+      "limits": "Available drivers and formats vary by GDAL/build/engine; supported field types and geometry-column behavior vary by format. Successful write is not proof of round-trip fidelity.",
+      "evidence": [
+        {
+          "source_id": "src_6f7bdbc7aca51721",
+          "text_sha256": "271b3553b268c91f6059a0789be44238637160b44f0014220bd17ed5c8a6e4a7",
+          "quote": "GeoDataFrame can contain more field types than supported by most of the file formats. For example tuples or lists can be easily stored in the GeoDataFrame, but saving them to e.g. GeoPackage or Shapefile will raise a ValueError. Before saving to a file, they need to be converted to a format supported by a selected driver.",
+          "url": "https://geopandas.org/en/v1.0.1/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.0.1+0.g747d66e.dirty documentation"
+        }
+      ],
+      "verification": "Reopen with the intended reader/driver and compare layer/CRS, counts, schema, null/domain values, bounds, geometry types and representative geometry/length; reconcile any conversions and retain warnings."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

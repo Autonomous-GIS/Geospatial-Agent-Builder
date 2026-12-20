@@ -1,0 +1,37 @@
+import os,json,pandas as pd,numpy as np,geopandas as gpd, matplotlib.pyplot as plt
+from matplotlib.colors import Normalize
+D=os.environ['AGENT_DATA_DIR']; W=os.environ['AGENT_WORKSPACE']; os.makedirs(W,exist_ok=True)
+s=pd.read_csv(os.path.join(D,'svi_nyc_tracts.csv'),dtype={'FIPS':str})
+for c in ['RPL_THEMES','RPL_THEME1','RPL_THEME2','RPL_THEME3','RPL_THEME4']:
+ s[c]=pd.to_numeric(s[c],errors='coerce').mask(lambda z:z<0)
+files={'Bronx':'places_tracts_bronx.gpkg','Brooklyn':'places_tracts_brooklyn.gpkg','Queens':'places_tracts_queens.gpkg'}
+fig,axs=plt.subplots(2,3,figsize=(15,10),constrained_layout=True)
+allgeo=[]
+for j,(b,f) in enumerate(files.items()):
+ g=gpd.read_file(os.path.join(D,f)); g['GEOID']=g['GEOID'].astype(str)
+ g=g.merge(s[['FIPS','RPL_THEMES']],left_on='GEOID',right_on='FIPS',how='left',validate='one_to_one')
+ g['asthma_num']=pd.to_numeric(g['casthma_crudeprev'],errors='coerce')
+ g['RPL_THEMES']=pd.to_numeric(g['RPL_THEMES'],errors='coerce').mask(lambda z:z<0)
+ g.plot(column='asthma_num',ax=axs[0,j],cmap='YlOrRd',vmin=6,vmax=17,missing_kwds={'color':'#e1e1e1','edgecolor':'white','linewidth':.12})
+ axs[0,j].set_title(b); axs[0,j].set_axis_off()
+ g.plot(column='RPL_THEMES',ax=axs[1,j],cmap='PuBu',vmin=0,vmax=1,missing_kwds={'color':'#e1e1e1','edgecolor':'white','linewidth':.12})
+ axs[1,j].set_axis_off()
+ allgeo.append((b,g))
+fig.suptitle('Modeled adult current-asthma prevalence and overall SVI rank by tract\nSupplied tract polygons; matching geographic vintage not verified',fontsize=14)
+sm1=plt.cm.ScalarMappable(cmap='YlOrRd',norm=Normalize(6,17)); sm1.set_array([])
+cb=fig.colorbar(sm1,ax=axs[0,:],orientation='horizontal',fraction=.05,pad=.03); cb.set_label('Modeled adult current-asthma prevalence (%)')
+sm2=plt.cm.ScalarMappable(cmap='PuBu',norm=Normalize(0,1)); sm2.set_array([])
+cb2=fig.colorbar(sm2,ax=axs[1,:],orientation='horizontal',fraction=.05,pad=.03); cb2.set_label('SVI overall relative rank field (0–1; field metadata not supplied)')
+axs[0,0].set_ylabel('Asthma'); axs[1,0].set_ylabel('SVI')
+out=os.path.join(W,'asthma_svi_bronx_brooklyn_queens.png'); fig.savefig(out,dpi=180,bbox_inches='tight'); plt.close(fig)
+# summary data
+p=pd.read_csv(os.path.join(D,'places_nyc_tracts.csv'),dtype={'tractfips':str}); p=p[p.countyname.isin(['Bronx','Kings','Queens'])].copy(); p['borough']=p.countyname.replace({'Kings':'Brooklyn'}); p=p.merge(s[['FIPS','RPL_THEMES','RPL_THEME1','RPL_THEME2','RPL_THEME3','RPL_THEME4']],left_on='tractfips',right_on='FIPS',how='left',validate='one_to_one'); p['asthma']=pd.to_numeric(p.casthma_crudeprev); p['adultpop']=pd.to_numeric(p.totalpop18plus)
+rows=[]
+for b,g in p.groupby('borough',sort=False):
+ v=g.dropna(subset=['RPL_THEMES']); qlo=v.RPL_THEMES.quantile(.25); qhi=v.RPL_THEMES.quantile(.75)
+ rows.append({'borough':b,'tracts_with_asthma':len(g),'mean_tract_asthma_percent':g.asthma.mean(),'median_tract_asthma_percent':g.asthma.median(),'min':g.asthma.min(),'q25':g.asthma.quantile(.25),'q75':g.asthma.quantile(.75),'max':g.asthma.max(),'adult_pop_weighted_mean_percent_approx':np.average(g.asthma,weights=g.adultpop),'svi_total_valid_tracts':len(v),'median_RPL_THEMES':v.RPL_THEMES.median(),'spearman_asthma_RPL_THEMES':g[['asthma','RPL_THEMES']].corr(method='spearman').iloc[0,1],'asthma_mean_low_svi_quartile':v.loc[v.RPL_THEMES<=qlo,'asthma'].mean(),'asthma_mean_high_svi_quartile':v.loc[v.RPL_THEMES>=qhi,'asthma'].mean()})
+pd.DataFrame(rows).to_csv(os.path.join(W,'borough_summary.csv'),index=False)
+# work state
+state={'objective':'Describe geography of supplied modeled adult current-asthma prevalence and social-vulnerability fields for Bronx, Brooklyn (Kings County), and Queens; separate within-file descriptions from cross-layer comparisons needing provenance/definition confirmation.','definitions':{'asthma':'casthma_crudeprev, tract-level modeled crude prevalence percent in adults; interval field casthma_crude95ci; release/year and case definition metadata absent from extract.','vulnerability':'RPL_THEMES and RPL_THEME1..4 supplied in SVI CSV; fields resemble relative-rank themes but vintage and indicator dictionary absent; negative -999 values treated as missing sentinel, not zero.','support':'Census tract FIPS/GEOID; county polygons in supplied GPKGs in EPSG:4269; polygon vintage not documented.'},'selected_method':'Tract-level descriptive distributions, unweighted area summaries, adult-population weighted average as supplementary approximation, joined SVI via tract FIPS, descriptive rank correlations and fixed-scale choropleth; no causal inference or formal cluster test.','required_inputs':[{'path':'data/places_nyc_tracts.csv','unit':'tract','geography':'NYC tract','date':'not stated in file','provenance':'provided source file'},{'path':'data/svi_nyc_tracts.csv','unit':'tract','date':'not stated in file','provenance':'provided source file'},{'path':'data/places_tracts_{bronx,brooklyn,queens}.gpkg','unit':'polygon tract','CRS':'EPSG:4269','vintage':'not stated','provenance':'provided source files'}], 'verified_evidence':['Bronx 347; Kings/Brooklyn 776; Queens 684 PLACES estimates; all joined to SVI FIPS','SVI file has 361 Bronx, 804 Kings, 724 Queens tract rows; 14/28/40 of these respectively have no PLACES prevalence row','among matched PLACES tracts, RPL_THEMES missing in 7 records; theme rank sentinel values below zero were treated as missing','GPKG polygon counts Bronx 361, Brooklyn 805, Queens 725; 14/29/41 polygons have missing PLACES estimate; supplied polygons include 1 more feature in Brooklyn and Queens than SVI file','calculated borough tract summaries and rank correlations','map output: Workspace/asthma_svi_bronx_brooklyn_queens.png','summary output: Workspace/borough_summary.csv'], 'completed_operations':['schema and record coverage inspection','tract-level summaries and adult-pop weighted means','Spearman correlations between asthma prevalence and supplied SVI rank fields','choropleth generated with missing tracts gray','coverage discrepancy audit'], 'assumptions_and_limits':['tract code match is not proof that boundary vintages and tract membership are identical','population-weighted average assumes PLACES prevalence and totalpop18plus align; presented only as approximate, not official borough prevalence','rank correlations are ecological descriptive associations; no adjustment, inference or causal claim','SVI high/low meaning should be confirmed from metadata/data dictionary'], 'validation_gates':['unique FIPS checked in source tables and one-to-one merge validation','tract estimates reconciled to county/county name coverage','missing SVI sentinel values handled as missing','geometry validity and CRS checked; polygon counts do not exactly match the SVI source for Brooklyn and Queens','map uses consistent scales and gray missing data'], 'unresolved':['PLACES vintage, years underlying model, definition and geography vintage','SVI vintage, version, denominator/indicator definitions and missing-data handling','polygon boundary vintage and membership crosswalk needed for defensible across-layer tract comparisons','resolve 1 extra polygon record in Brooklyn and Queens relative to SVI source'],'next_action':'Provide a conditional equity brief emphasizing supplied-file descriptive patterns and caveat cross-layer and between-tract comparisons until metadata/boundary crosswalk confirmed.'}
+with open(os.path.join(W,'skill_task_state.json'),'w') as f: json.dump(state,f,indent=2)
+print('map',out,'summary',os.path.join(W,'borough_summary.csv'))

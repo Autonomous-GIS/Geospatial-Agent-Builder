@@ -1,0 +1,2 @@
+import os,pathlib,json
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'; d=json.loads(p.read_text());d['validation_gates']['synthetic_sign_check']='passed; a four-node path yielded positive Moran I for a smooth gradient (0.4) and negative I for an alternating pattern (-1.0)';d['validation_gates']['permutation_p_check']='passed; all CSV p-values equal (upper-tail exceedances + 1)/(permutations + 1)';p.write_text(json.dumps(d,indent=2)+'\n'); print('state updated')

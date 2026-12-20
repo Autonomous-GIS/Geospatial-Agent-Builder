@@ -1,0 +1,19 @@
+import os,json,math
+from pathlib import Path
+import pandas as pd,numpy as np
+ws=Path(os.environ['AGENT_WORKSPACE'])
+j=json.loads((ws/'king_spatial_pattern.json').read_text())
+c=pd.read_csv(ws/'tract_spatial_context.csv',dtype={'GEOID':str})
+assert len(c)==494 and c.GEOID.is_unique
+assert np.isfinite(c.poverty_rate_pct).all() and np.isfinite(c.local_moran_I).all()
+assert c.GEOID.tolist()==sorted(c.GEOID.tolist())
+assert int(c.local_fdr_05.sum())==j['local_moran_exploration']['significant_tracts_fdr_05']==21
+assert abs(j['global_test']['observed_I']-0.4307489242574696)<1e-12
+assert j['geography']['tracts_analyzed']==len(c)
+state={'objective':'Assess whether estimated tract poverty rates in King County, Washington show geographic clustering beyond chance.','definitions':{'unit':'Census tract; stable 11-character GEOID','outcome':'100 × below_poverty_est / poverty_universe_est (percent)','population_scope':'Washington FIPS 53, King County FIPS 033','time':'Estimate vintage not identified in supplied inputs'},'selected_method':'Global Moran I with row-standardized Queen contiguity and randomization permutations; Rook sensitivity; conditional local Moran with BH-FDR.','required_inputs':[{'file':'tracts_wa.gpkg','provenance':'provided read-only input','date_or_vintage':'not identified','units':'Washington tract polygons, EPSG:4326'},{'file':'acs_wa.csv','provenance':'provided read-only input','date_or_vintage':'not identified','units':'estimate counts'}],'verified_evidence':['495 King County tracts matched estimates one-to-one; valid/nonempty geometries; 494 finite rates after excluding one zero denominator.','Queen weights: no islands, two components (492 and 2); stable ID order matched analysis rows.','Global Moran and Rook sensitivity computed with 9,999 permutations; fixed seed 20250620.','Local Moran conditional permutation results computed; quadrant signs cross-checked; BH-FDR across all 494 tests.'],'calculations':{'queen_moran_I':j['global_test']['observed_I'],'queen_pseudo_p':j['global_test']['permutation_pseudo_p'],'rook_moran_I':j['sensitivity']['observed_I'],'rook_pseudo_p':j['sensitivity']['permutation_pseudo_p'],'local_fdr_significant_n':int(c.local_fdr_05.sum())},'artifact_paths':['king_spatial_pattern.json','tract_spatial_context.csv','methods.md'],'completed_operations':['Joined estimates to King County geometries by GEOID and audited coverage/IDs/geometries.','Calculated rates and excluded undefined zero denominator.','Built Queen and Rook graphs, audited graph properties and visually reviewed representative edge links.','Computed global/local statistics, performed local BH adjustment, and created deliverables.'],'unresolved_assumptions':['Vintage and estimate margins of error unavailable; uncertainty not propagated.','Contiguity is an assumed interaction model; not causal.','Permutation inference treats rates as fixed and exchangeable under null; no covariate control.'],'validation_gates':['494 unique IDs and finite rates, output order sorted/stable: passed.','Weights ID/order alignment, valid geometries, islands/components documented: passed.','Permutation count/seed, weights and local FDR documented: passed.','JSON parses; CSV count, local discoveries and statistic values cross-checked: passed.'],'next_action':'Deliver conditional conclusion and three requested output files.'}
+(ws/'skill_task_state.json').write_text(json.dumps(state,indent=2)+'\n')
+try:(ws/'_queen_graph_check.png').unlink()
+except FileNotFoundError:pass
+print('validated',[(name,(ws/name).stat().st_size) for name in ['king_spatial_pattern.json','tract_spatial_context.csv','methods.md','skill_task_state.json']])
+print('global queen',j['global_test']['observed_I'],j['global_test']['permutation_p_report'],'rook',j['sensitivity']['observed_I'],j['sensitivity']['permutation_p_report'])
+print('local class counts',j['local_moran_exploration']['significant_quadrant_counts'])

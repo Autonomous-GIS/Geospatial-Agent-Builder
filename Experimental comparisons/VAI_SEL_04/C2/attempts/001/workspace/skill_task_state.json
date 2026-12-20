@@ -1,0 +1,67 @@
+{
+  "objective": "Prepare a 2024 site-level PM2.5 concentration and annual-coverage summary for Allegheny County, PA; flag sites below 75% and assess reporting suitability.",
+  "definitions": {
+    "target": "2024-01-01 through 2024-12-31, local-date records, Allegheny County FIPS 42003",
+    "coverage": "unique dates with finite reported pm25_daily_mean / 366 calendar days; explicitly a calendar-day availability proxy because schedules are absent",
+    "concentrations": "one selected daily value per site-date; unweighted summary of daily means",
+    "threshold": "<75% calendar-day proxy, requested by user, not asserted as regulatory criterion"
+  },
+  "method": "Filter PM2.5 daily records by FIPS, year; validate coordinate locations against target county GeoJSON; count unique finite-valued site dates; resolve within-site/date alternatives using highest observation_count, then duration rank and low POC; summarize selected values.",
+  "inputs": [
+    {
+      "path": "input/pm25_daily.csv",
+      "provenance": "user-provided local input",
+      "observed": "278,056 rows; 11 columns; county target 2024 subset 5,283 rows",
+      "units": "Micrograms/cubic meter (LC)",
+      "time": "date_local; timezone not applicable to date-only field"
+    },
+    {
+      "path": "input/counties.geojson",
+      "provenance": "user-provided local input",
+      "observed": "Allegheny polygon GEOID 42003; all 8 sites pass point-in-polygon check"
+    }
+  ],
+  "artifacts": [
+    "Workspace/site_summary.csv",
+    "Workspace/decision_note.md",
+    "Workspace/analysis.py"
+  ],
+  "completed_operations": [
+    "Schema/range inspection",
+    "County/year filter",
+    "Coordinate polygon check",
+    "Finite values, duplicate site-date, POC, duration, units and observation-count audit",
+    "CSV summary generated",
+    "Independent distinct-date reconciliation and output invariants checked",
+    "Python compilation checked"
+  ],
+  "validation": {
+    "raw_target_rows": 5283,
+    "finite_target_rows": 5283,
+    "site_count": 8,
+    "expected_calendar_days": 366,
+    "unique_observed_site_days_total": 2409,
+    "alternative_duplicate_rows_not_used_for_concentration_summaries": 2874,
+    "below_75_sites": [
+      67,
+      1008
+    ],
+    "checks_passed": true,
+    "audit_followup": {
+      "source_schema_confirmed": "11 columns; no QA flags; date_local spans target bounds 2024-01-01 to 2024-12-31; one source unit string across 5,283 target rows",
+      "reconciliation": "5,283 finite target rows = 2,409 unique site-dates + 2,874 additional within-site/date records; independently counted unique days agree with CSV",
+      "concentration_check": "Independent duplicate sorting and site-wise mean/min/max checks match CSV to output rounding",
+      "spatial_check": "GeoJSON reports CRS84; all eight stable coordinates lie within Allegheny geometry",
+      "synthetic_check": "Valid zero retained; duplicate date counts once; null does not count as observed",
+      "artifact_check": "analysis.py compiled and reran successfully; note is 293 words",
+      "remaining_critical_limitation": "True schedule-adjusted and QA-valid completeness cannot be determined from provided inputs."
+    }
+  },
+  "unresolved_assumptions": [
+    "No schedule / active dates supplied; calendar days used only as denominator proxy and may understate completeness for scheduled intermittent monitors.",
+    "No QA flags or validated data rules; finite numerical values treated as reported observations, not proven QA-valid values.",
+    "One selected value per duplicate site-date chosen by observation_count/duration/POC deterministic rule; method identity and instrument equivalence unavailable.",
+    "No site name/monitor method/annual reporting rule/representativeness information supplied."
+  ],
+  "next_action": "Deliver artifacts; explain that regulatory reporting suitability remains unresolved."
+}

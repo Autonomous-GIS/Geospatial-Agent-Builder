@@ -1,0 +1,489 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_vqtydjdh/skills/python-raster-compatibility_r001/SKILL.md",
+    "skill_sha256": "6fa7260218d8226900dda1ef4a43b1e37a378bfcedefc45cdff2ebc37b7b8b34",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "ed3f56bc24f90bafc2d6d371871a9ea976f1eb0f91a58e02b237e2fb29993235",
+      "raster_grid.py": "ad30df63506b91ae82b9f340276debfc4e67c84a28fa5da573ee240584f088ab"
+    },
+    "goal_sha256": "40090765934a33cc019ec5675458a6dc0bb8a35bad73631044b75bddd3cf476b",
+    "rule_sha256": "1485f51b517c4a193d63af270a9d61c2d17640a1377165358c9d6faa6c90f741",
+    "limitations": [
+      "The grid helper is intentionally narrow: it compares only CRS equality, dimensions, and affine coefficients. Normalize CRS inputs using Rasterio for semantic equivalence; it does not inspect actual raster files, coverage, masks, units, or georeferencing truth.",
+      "The executable cases are self-authored invariant tests, not independent reference data or real-world raster warp integration tests. No independently supplied test suite or baseline comparison was available.",
+      "Semantic choices (resampling, nodata policy, units, acceptable tolerances, and scientific suitability) remain task-specific and should be validated against provenance/domain evidence."
+    ],
+    "export_hashes": {
+      "SKILL.md": "6fa7260218d8226900dda1ef4a43b1e37a378bfcedefc45cdff2ebc37b7b8b34",
+      "raster_grid.py": "ad30df63506b91ae82b9f340276debfc4e67c84a28fa5da573ee240584f088ab"
+    }
+  },
+  "goal": {
+    "title": "Python GIS raster compatibility assessment",
+    "purpose": "Equip a Python-based GIS agent to determine whether raster datasets can safely be compared, combined, masked, stacked, or used together in an analysis, and to explain any required preprocessing and validation.",
+    "intended_tasks": [
+      "Inspect raster metadata and establish whether datasets share a usable spatial grid",
+      "Assess compatibility for a stated operation such as pixelwise comparison, stacking, masking, mosaicking, or resampling",
+      "Recommend and, where appropriate, implement reprojection, alignment, resampling, nodata handling, and type normalization",
+      "Verify post-processing alignment and identify when metadata alone is insufficient"
+    ],
+    "context": "Assume common geospatial raster formats accessed from Python with Rasterio/GDAL and NumPy. Tasks may involve incomplete metadata or differing CRS, affine transforms, dimensions, band counts, data types, masks, nodata, resolutions, and extents. User's requested capability is general reusable raster compatibility assessment, not a hidden fixed schema.",
+    "limits": [
+      "Do not infer suitability from matching CRS or dimensions alone; compatibility depends on the intended operation and measurement semantics.",
+      "Do not prescribe universal numeric tolerances, resampling methods, or nodata policies; justify these from data precision, semantics, and analytical purpose.",
+      "Metadata checks cannot establish that coordinate reference information, pixel values, georeferencing, or scientific meaning are correct.",
+      "Avoid treating reprojection or resampling as lossless, and distinguish a shared grid from overlapping spatial coverage.",
+      "Do not silently alter source data or imply that a raster is compatible just because software can open it."
+    ],
+    "decisions": [
+      {
+        "id": "operation",
+        "question": "What is the intended joint operation, and what are its minimum compatibility requirements?",
+        "why_it_matters": "Pixelwise math and stack operations need a common pixel grid; mosaicking can tolerate differing grids after controlled warp; descriptive side-by-side inspection needs much less.",
+        "verification": "State the operation and check only its needed invariants (grid, coverage, bands, units/meaning, masks and types); report unresolved semantic assumptions."
+      },
+      {
+        "id": "grid",
+        "question": "Do the rasters occupy the same pixel grid, including CRS, affine transform, dimensions, and pixel alignment, or must one be warped?",
+        "why_it_matters": "Equal CRS, nominal resolution, or bounds do not guarantee corresponding pixels. Misalignment can invalidate pixelwise results.",
+        "verification": "Compare CRS, dimensions, affine transforms and pixel coordinates; use Rasterio/GDAL grid-aware checks, then verify the output transform and shape after any warp."
+      },
+      {
+        "id": "warp",
+        "question": "If alignment is needed, which target grid and resampling method preserve the intended data semantics?",
+        "why_it_matters": "Warping changes sampling and may change values; categorical labels, continuous measurements, and extensive quantities have different constraints.",
+        "verification": "Document target CRS/grid and resampling choice; inspect output metadata, masks, representative values, and coverage; compare with expected behavior."
+      },
+      {
+        "id": "validity",
+        "question": "How should nodata, masks, scale/offset, units, band schema, and numeric types affect joint use?",
+        "why_it_matters": "Equal grids can still yield invalid arithmetic or misleading comparisons when invalid pixels, encoded values, or band meanings differ.",
+        "verification": "Inspect nodata and masks per band, scales/offsets, units, dtypes, color interpretation and band descriptions; test valid-pixel counts and output range/type."
+      },
+      {
+        "id": "evidence",
+        "question": "What can be concluded from available metadata and what requires independent validation?",
+        "why_it_matters": "Datasets may have missing/incorrect CRS or transforms, or represent different phenomena despite spatial compatibility.",
+        "verification": "Separate observed metadata from assumptions; report warnings and recommend control-point, provenance, visual, or domain checks when needed."
+      }
+    ]
+  },
+  "rules": {
+    "operation-specific-compatibility": {
+      "id": "operation-specific-compatibility",
+      "decision_id": "operation",
+      "trigger": "Before judging any pair/set of rasters for use together, identify the requested operation; if unspecified, state separately what metadata/grid evidence can establish and which operation remains unassessed.",
+      "action": "Define operation-specific invariants. Require a common grid for direct pixelwise array operations; separately check valid coverage and band/value semantics. Permit different grids for operations such as mosaicking only after an explicit target-grid and overlap policy is selected. Avoid unqualified compatibility claims.",
+      "limits": "Rasterio documentation establishes georeferencing dimensions but does not certify domain compatibility. The operation-specific criteria are analysis requirements, and semantic similarity cannot be inferred from file metadata alone.",
+      "evidence": [
+        {
+          "source_id": "src_5828b350f54c194c",
+          "text_sha256": "7fd6d568989cd566bf9e82054a544c1482535a390f5540ad914c6022170b45b0",
+          "quote": "There are two parts to the georeferencing of raster datasets: the definition of the local, regional, or global system in which a raster's pixels are located; and the parameters by which pixel coordinates are transformed into coordinates in that system.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Give the operation, checks needed for it, their results, and unresolved semantic assumptions. Confirm common valid footprint separately from grid equality."
+    },
+    "grid-match": {
+      "id": "grid-match",
+      "decision_id": "grid",
+      "trigger": "Direct array indexing, pixelwise arithmetic, or a stack is planned, or a target grid must be selected for downstream processing.",
+      "action": "Compare interpreted CRS, dimensions, and the complete affine transform, including origin and rotation/skew; check footprint/valid overlap separately. If affine metadata is absent or GCP/RPC/geolocation is used, stop using the affine-only helper and follow appropriate georeferencing handling. Align to an explicit shared target grid when needed.",
+      "limits": "Use only documented tolerance in coordinate units, not a blanket pixel tolerance. CRS string equality is not semantic CRS equivalence. Metadata agreement cannot rule out inaccurate georeferencing.",
+      "evidence": [
+        {
+          "source_id": "src_5828b350f54c194c",
+          "text_sha256": "7fd6d568989cd566bf9e82054a544c1482535a390f5540ad914c6022170b45b0",
+          "quote": "The mapping of these coordinates to \"world\" coordinates in the dataset's reference system is typically done with an affine transformation matrix.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_5828b350f54c194c",
+          "text_sha256": "7fd6d568989cd566bf9e82054a544c1482535a390f5540ad914c6022170b45b0",
+          "quote": "Some datasets may not have an affine transformation matrix, but are still georeferenced.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Check CRS equivalence, height/width, and six affine coefficients; after alignment reopen outputs and compare the same metadata against the declared target grid. Confirm extent and common valid-data footprint independently."
+    },
+    "resampling-target-grid": {
+      "id": "resampling-target-grid",
+      "decision_id": "warp",
+      "trigger": "Input grids/CRSs differ and operation requires common grid, or resolution change/reprojection is requested.",
+      "action": "Choose and record one target CRS, transform, dimensions, resolution and extent; provide explicit source/destination georeferencing, nodata and resampling to Rasterio/GDAL. Select nearest for label-preserving categorical reprojection; consider mode for intended categorical aggregation; select continuous interpolation/aggregation based on quantity semantics. Treat output values as recalculated, not lossless.",
+      "limits": "There is no universal best resampler or numeric tolerance. Derived default transforms do not guarantee that separate warps share identical grids. Avoid resampling unless required by the operation.",
+      "evidence": [
+        {
+          "source_id": "src_c934683b711e6bc1",
+          "text_sha256": "9a33b3690c8dfa1522954fcd23569f28c875c62cdaa0a0fbdd641407dfab86a3",
+          "quote": "When you change the raster cell grid, you must recalculate the pixel values.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/resampling.html",
+          "title": "https://rasterio.readthedocs.io/en/latest/topics/resampling.html"
+        },
+        {
+          "source_id": "src_c934683b711e6bc1",
+          "text_sha256": "9a33b3690c8dfa1522954fcd23569f28c875c62cdaa0a0fbdd641407dfab86a3",
+          "quote": "There is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/resampling.html",
+          "title": "https://rasterio.readthedocs.io/en/latest/topics/resampling.html"
+        },
+        {
+          "source_id": "src_5a589ea875959491",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "[-dstalpha] [-tr <xres> <yres>|square] [-ts <width> <height>]",
+          "url": "https://gdal.org/en/stable/programs/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Reopen outputs and assert CRS/transform/shape equal the declared target, verify coverage/mask and dtype/nodata, and inspect representative pixel values for semantic behavior (e.g. categorical values remain permitted labels)."
+    },
+    "mask-and-values": {
+      "id": "mask-and-values",
+      "decision_id": "validity",
+      "trigger": "Rasters are used jointly in calculations, band stacks, masking, or conversion to an output format.",
+      "action": "Inspect band-specific masks/nodata and mask flags, scale/offset, units, descriptions/order, and dtypes. Build an explicit common valid mask for required operands; distinguish Rasterio valid-mask polarity from NumPy masked arrays. Confirm nodata is not a valid observation and that scale/offset, type promotion and output nodata are deliberate.",
+      "limits": "A nodata tag or common dtype does not establish valid observations or equivalent units. Mask semantics may vary by band and file driver; review the actual dataset and installed library behavior.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "True values in a masked array\u2019s mask indicate that the corresponding data elements are invalid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Read masks per band, inspect valid counts and sample flagged values, then verify calculated outputs preserve intended valid pixels, value range, units/scales and representable dtype."
+    },
+    "evidence-validation": {
+      "id": "evidence-validation",
+      "decision_id": "evidence",
+      "trigger": "A compatibility assessment is based on metadata alone, or CRS/georeferencing/semantics are missing, unusual, or high consequence.",
+      "action": "Separate observed metadata from inferences and assumptions; qualify the conclusion to the operation and grid. Treat absent CRS as unknown rather than guessed, and recognize non-affine georeferencing models. Request provenance/control points or inspect independent reference data where coordinate truth or scientific validity matters.",
+      "limits": "Opening a raster or matching metadata does not prove correct CRS, registration, measurements, units, acquisition time or meaning. Visual plausibility is supporting evidence only.",
+      "evidence": [
+        {
+          "source_id": "src_5828b350f54c194c",
+          "text_sha256": "7fd6d568989cd566bf9e82054a544c1482535a390f5540ad914c6022170b45b0",
+          "quote": "Some datasets may not have an affine transformation matrix, but are still georeferenced.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_5828b350f54c194c",
+          "text_sha256": "7fd6d568989cd566bf9e82054a544c1482535a390f5540ad914c6022170b45b0",
+          "quote": "The coordinate reference system of a dataset is accessed from its :attr:`.DatasetReader.crs` attribute.",
+          "url": "https://rasterio.readthedocs.io/en/latest/_sources/topics/georeferencing.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Label each conclusion as observed, inferred, or unresolved; for critical work validate against independent landmarks/reference/provenance and recheck alignment after transformation."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "identical-grid",
+          "reference": "Self-authored invariant: hand-compare CRS, dimensions, and each of six affine coefficients; only an explicitly supplied absolute tolerance can forgive a coefficient difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": true,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": true,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "same-shape-shifted-origin",
+          "reference": "Self-authored invariant: hand-compare CRS, dimensions, and each of six affine coefficients; only an explicitly supplied absolute tolerance can forgive a coefficient difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": false
+            },
+            "reasons": [
+              "transform missing, invalid, or unequal"
+            ],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": false
+            },
+            "reasons": [
+              "transform missing, invalid, or unequal"
+            ],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "same-resolution-different-crs",
+          "reference": "Self-authored invariant: hand-compare CRS, dimensions, and each of six affine coefficients; only an explicitly supplied absolute tolerance can forgive a coefficient difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": false,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [
+              "CRS missing or unequal"
+            ],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": false,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [
+              "CRS missing or unequal"
+            ],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "missing-crs",
+          "reference": "Self-authored invariant: hand-compare CRS, dimensions, and each of six affine coefficients; only an explicitly supplied absolute tolerance can forgive a coefficient difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": false,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [
+              "CRS missing or unequal"
+            ],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": false,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [
+              "CRS missing or unequal"
+            ],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "dimension-difference",
+          "reference": "Self-authored invariant: hand-compare CRS, dimensions, and each of six affine coefficients; only an explicitly supplied absolute tolerance can forgive a coefficient difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": false,
+              "transform": true
+            },
+            "reasons": [
+              "dimensions unequal or invalid"
+            ],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": false,
+              "transform": true
+            },
+            "reasons": [
+              "dimensions unequal or invalid"
+            ],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "rotation-coefficient-difference",
+          "reference": "Self-authored invariant: hand-compare CRS, dimensions, and each of six affine coefficients; only an explicitly supplied absolute tolerance can forgive a coefficient difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": false
+            },
+            "reasons": [
+              "transform missing, invalid, or unequal"
+            ],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": false
+            },
+            "reasons": [
+              "transform missing, invalid, or unequal"
+            ],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "explicit-tolerance",
+          "reference": "Self-authored invariant: hand-compare CRS, dimensions, and each of six affine coefficients; only an explicitly supplied absolute tolerance can forgive a coefficient difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": true,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": true,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": true
+            },
+            "reasons": [],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "missing-transform",
+          "reference": "Self-authored counterexample: absent affine transform cannot establish grid equivalence.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": false
+            },
+            "reasons": [
+              "transform missing, invalid, or unequal"
+            ],
+            "valid_input": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": true,
+              "shape": true,
+              "transform": false
+            },
+            "reasons": [
+              "transform missing, invalid, or unequal"
+            ],
+            "valid_input": true
+          }
+        },
+        {
+          "id": "negative-tolerance-fails-closed",
+          "reference": "Self-authored API behavior: a negative absolute tolerance is invalid and must not yield a compatible-grid result.",
+          "origin": "builder_authored",
+          "expected": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": false,
+              "shape": false,
+              "transform": false
+            },
+            "reasons": [
+              "invalid tolerance: expected a finite non-negative number"
+            ],
+            "valid_input": false
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "compatible_grid": false,
+            "checks": {
+              "crs": false,
+              "shape": false,
+              "transform": false
+            },
+            "reasons": [
+              "invalid tolerance: expected a finite non-negative number"
+            ],
+            "valid_input": false
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/raster_grid.py": "ad30df63506b91ae82b9f340276debfc4e67c84a28fa5da573ee240584f088ab"
+      },
+      "suite_sha256": "d49f5bdd9212dcb7bf0b629d1a3a4ded8463362466549ab7cc40d1f7f388cd3e",
+      "draft_sha256": "ed3f56bc24f90bafc2d6d371871a9ea976f1eb0f91a58e02b237e2fb29993235",
+      "asset_hashes": {
+        "SKILL.md": "ed3f56bc24f90bafc2d6d371871a9ea976f1eb0f91a58e02b237e2fb29993235",
+        "raster_grid.py": "ad30df63506b91ae82b9f340276debfc4e67c84a28fa5da573ee240584f088ab"
+      },
+      "goal_sha256": "40090765934a33cc019ec5675458a6dc0bb8a35bad73631044b75bddd3cf476b",
+      "rule_sha256": "1485f51b517c4a193d63af270a9d61c2d17640a1377165358c9d6faa6c90f741"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

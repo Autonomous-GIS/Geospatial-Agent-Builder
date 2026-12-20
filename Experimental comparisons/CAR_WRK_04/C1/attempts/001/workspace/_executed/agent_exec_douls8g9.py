@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'acs_pa.csv'),dtype={'GEOID':str}); x=x[x.county==27]; r=100*x.below_poverty_est/x.poverty_universe_est.replace(0,float('nan')); print(r.describe(percentiles=[.2,.4,.6,.8]).to_string()); print(r.sort_values().to_list())

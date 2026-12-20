@@ -1,0 +1,2 @@
+import pandas as pd, os
+x=pd.read_csv(os.environ['AGENT_WORKSPACE']+'/results.csv'); print(x[x.record_type=='summary'].to_string(index=False)); print(x[(x.record_type=='tract')&(x.eligibility=='excluded')].to_string(index=False))

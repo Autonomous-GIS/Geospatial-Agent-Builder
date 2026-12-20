@@ -1,0 +1,2 @@
+import os,pandas as pd, pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); d=pd.read_csv(w/'results.csv'); n=(w/'decision_note.md').read_text(); assert len(d)==6 and d.hospital_id.nunique()==3; assert len(n.split())<=400; assert (abs(d.road_density_km_per_km2-d.road_length_km/d.buffer_area_km2)<1e-5).all(); print({p.name:p.stat().st_size for p in [w/'results.csv',w/'decision_note.md',w/'analysis.py']}); print('validated 6 rows; densities agree with length/area; note words',len(n.split()))

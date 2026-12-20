@@ -1,0 +1,193 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_6_qbit4l/skills/python-choropleth-mapping_r001/SKILL.md",
+    "skill_sha256": "69a3ccd42b100aa8455a4c4618e5ae6b517bfe1b708e6dce88206e8e581e99ac",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "ea5bed8ae1bb722de88576231b02f4f5384a0a346898ed675640e9f0aab78882"
+    },
+    "goal_sha256": "5f8ac6cf7d5d8d391326b2ac67257bcc2fdd5f04a4a94a37d9b372cf0b6f3c43",
+    "rule_sha256": "d220cf639a8f8273558c9445a8b1aebd212ce33ea146df8c4125dd1b15df50a4",
+    "limitations": [
+      "Released provisionally: the skill is primarily methodological guidance and has no passing executable run_checks suite or independently supplied reference suite.",
+      "The GeoPandas plotting template was run only on synthetic four-polygon test data using GeoPandas 1.2.0 and pandas 2.3.3, with mapclassify installed; other library versions and real-data pipelines were not validated.",
+      "Rendered synthetic images were inspected for class ordering, missing-data distinction, and legend placement, but no real-world map, projection choice, denominator, or task-specific classification was independently evaluated.",
+      "Several sources are general cartographic documentation; ArcGIS Insights is retired and the inspected GeoPandas API page was development-versioned. Users must verify installed-version behavior and task-specific assumptions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "69a3ccd42b100aa8455a4c4618e5ae6b517bfe1b708e6dce88206e8e581e99ac"
+    }
+  },
+  "goal": {
+    "title": "Python choropleth mapping",
+    "purpose": "Equip a Python-based GIS agent to choose, build, interpret, and validate choropleth maps for spatially aggregated data, while making methodological assumptions explicit.",
+    "intended_tasks": [
+      "Assess whether a variable and spatial units are suitable for a choropleth.",
+      "Prepare and join tabular observations to polygon geography in Python.",
+      "Choose and justify classification, normalization, color, and map layout appropriate to the objective and data.",
+      "Implement a reproducible static choropleth using common Python GIS tools.",
+      "Diagnose spatial data, classification, visualization, and interpretive errors; verify map outputs."
+    ],
+    "context": "Assume an agent has Python and may work with GeoPandas, pandas, matplotlib, and optionally mapclassify/contextily or equivalent. No particular dataset, audience, jurisdiction, projection, software versions, or distributional assumptions are provided. The future task is not necessarily identical across uses; guidance should support descriptive maps and distinguish them from inferential or causal claims.",
+    "limits": [
+      "Focus on choropleths of polygon areas and Python workflows; do not silently extend to raster, point-density, or interactive web mapping as primary tasks.",
+      "Do not prescribe a universal classification, class count, color ramp, projection, or denominator; these depend on variable, geography, audience, and purpose.",
+      "Do not infer causality, individual-level characteristics, or precise within-polygon distributions from areal values.",
+      "When contextual metadata or denominators are missing, describe what can be mapped and flag interpretive limits rather than fabricate values or assumptions.",
+      "Software-specific APIs can change; favor tested, version-aware patterns and verification over brittle claims."
+    ],
+    "decisions": [
+      {
+        "id": "suitability",
+        "question": "Is the measured variable appropriate for a choropleth, and should it be mapped as a count, rate, proportion, standardized value, or other measure?",
+        "why_it_matters": "Raw counts often confound magnitude with area or population at risk; a map may suggest an unsupported comparison if the measure and denominator do not fit the question.",
+        "verification": "Check variable definition, units, numerator/denominator, reference period, spatial support, and whether numerator/denominator are comparable across areas; document limits and alternatives."
+      },
+      {
+        "id": "join_quality",
+        "question": "How should tabular data be joined to polygon units, and are identifier, geometry, CRS, and missingness integrity preserved?",
+        "why_it_matters": "Bad keys, duplicate records, mismatched geographies, and invalid geometries can silently misplace or omit values.",
+        "verification": "Check key uniqueness and normalization, join cardinality and unmatched rows, polygon validity, CRS, feature counts, nulls, and expected geographic coverage."
+      },
+      {
+        "id": "classification",
+        "question": "Which classification and class count communicate the data honestly for this audience and comparison purpose?",
+        "why_it_matters": "Classification can alter apparent spatial patterns; quantiles, equal intervals, natural breaks, standard-deviation and fixed thresholds answer different questions and may behave badly with skew/outliers or cross-time comparisons.",
+        "verification": "Inspect distribution, duplicate values, breaks, class counts, stability across maps, and whether the legend represents the intended comparison; test plausible alternatives."
+      },
+      {
+        "id": "visual_encoding",
+        "question": "Which color scheme, legend, map extent, projection, and supporting context make the map legible without implying unsupported magnitude or order?",
+        "why_it_matters": "Poor contrast, nonsequential palettes for ordered values, missing-data confusion, clutter, and inappropriate geographic framing undermine interpretation and accessibility.",
+        "verification": "Inspect rendered output, color ordering/contrast and color-vision accessibility, legend labels/units, no-data distinction, scale/context, and projection suitability."
+      },
+      {
+        "id": "implementation_validation",
+        "question": "How should a reproducible Python choropleth be implemented and checked so the plotted map reflects the intended records and method?",
+        "why_it_matters": "Library defaults and version-specific API differences can silently choose classifications, exclude nulls, alter legends, or make map output difficult to reproduce.",
+        "verification": "Test data pipeline invariants and class membership, inspect warnings and output image, compare counts and summary statistics before/after joins/classification, and save provenance of parameters and versions."
+      }
+    ]
+  },
+  "rules": {
+    "map-the-measure-not-just-the-count": {
+      "id": "map-the-measure-not-just-the-count",
+      "decision_id": "suitability",
+      "trigger": "The target field is an area-level count or total, or the user intends comparisons between units with unequal exposure/population/area.",
+      "action": "First identify what the numerator represents and the meaningful denominator for the question. Prefer a comparable rate/proportion/ratio/density when an appropriate denominator exists; use raw counts only when the objective is genuinely total burden or volume, and consider proportional symbols or a table alongside a choropleth. If denominator or definition is unknown, do not invent it: label the mapped measure literally and state the comparison limit.",
+      "limits": "A denominator can itself be misleading or unstable; rate normalization is not automatic causal/statistical correction. Suppress or flag rates with small denominators where relevant. Aggregated rates require summing valid numerators and denominators, not averaging unit rates indiscriminately.",
+      "evidence": [
+        {
+          "source_id": "src_fa1c2a679f09e6ee",
+          "text_sha256": "3cc0824762df52df8f823789a5600fcda37361a7c7353ab8e286a920b362d3ce",
+          "quote": "Styling your map using graduated colors, like with a choropleth map, can lead to visual misinterpretations, especially when the features on the map are areas of various sizes or populations.",
+          "url": "https://doc.arcgis.com/en/insights/latest/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        },
+        {
+          "source_id": "src_fa1c2a679f09e6ee",
+          "text_sha256": "3cc0824762df52df8f823789a5600fcda37361a7c7353ab8e286a920b362d3ce",
+          "quote": "You can counter the bias created from different-sized areas in choropleth maps by styling the maps by averages, proportions, rates, and ratios instead of counts or totals.",
+          "url": "https://doc.arcgis.com/en/insights/latest/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        },
+        {
+          "source_id": "src_422e85b9fedd0415",
+          "text_sha256": "19b95900181737a7ac6ecae2a0794f3018817b7387b4c72e814c4cdd0651d8be",
+          "quote": "Modi\ufb01able Areal Unit Problem: Di\ufb00erences between various types of enumeration units change how data is aggregated and can result in dramatic di\ufb00erences in display.",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/CV-03-005",
+          "title": "UCGIS GIS&T BoK | [CV-03-005] Statistical Mapping (Enumeration, Normalization, Classification)"
+        }
+      ],
+      "verification": "Confirm the numerator, denominator, units, population at risk, period, geography, and whether ratios are comparable; recompute one or more units by hand; compare count and normalized summaries where purpose is ambiguous."
+    },
+    "auditable-one-to-one-geography-join": {
+      "id": "auditable-one-to-one-geography-join",
+      "decision_id": "join_quality",
+      "trigger": "Joining an external table of measures to polygon features by geographic identifier.",
+      "action": "Normalize key representation only with documented rules (e.g., preserve leading zeros); validate uniqueness on both sides for a one-row-per-area dataset; join from the GeoDataFrame, retain a left join for coverage audit, and inspect unmatched and duplicate IDs before plotting. Confirm CRS metadata and geometry validity separately from key joins.",
+      "limits": "Some legitimate inputs have repeated observations per area, boundary vintages, or multiple polygons per unit; aggregate or disambiguate intentionally before enforcing one-to-one. Never drop unmatched polygons or records without documenting why.",
+      "evidence": [
+        {
+          "source_id": "src_bb6186796250dfc6",
+          "text_sha256": "5aa7f765933742e05278cc29e27263f978ca8e45dc115a4e0ffabe61ef1547a2",
+          "quote": "Attribute joins are accomplished using the merge() method.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/mergingdata.html",
+          "title": "Merging data \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert expected key cardinality before and after join, compare polygon count before and after, count null join fields and unrepresented table IDs, check geometry column/type and CRS survive, and manually inspect a few known IDs against source records."
+    },
+    "classification-is-a-question-specific-model": {
+      "id": "classification-is-a-question-specific-model",
+      "decision_id": "classification",
+      "trigger": "Choosing bins for a thematic map, especially with skewed values, outliers, repeated values, or multi-map comparison.",
+      "action": "Define whether the map should communicate ranked position, meaningful fixed thresholds, distributional clusters, or deviation from a reference. Use quantiles for relative rank when tied values/classes are acceptable; equal intervals for interpretable equal-width numeric ranges when distribution supports it; Jenks/Fisher-Jenks for within-sample clustering only when the distribution is the point and sample-specific breaks are acceptable; use policy/scientific thresholds when they exist. Inspect alternatives and publish actual break values and counts.",
+      "limits": "No method is neutral or universally best. Quantile breaks can split ties or result in uneven effective classes; equal intervals can leave classes empty under skew; natural-breaks methods are data dependent and unsuitable for unqualified comparison across years/regions. Use common fixed breaks for direct comparison. Avoid too many classes for the intended display; handle constant or tiny samples explicitly.",
+      "evidence": [
+        {
+          "source_id": "src_9f139d4311b99d3a",
+          "text_sha256": "bd60c771f64b6e4c7c28c510875770efba00b4ec427a5ad0621cd3b2b657ac1b",
+          "quote": "mapclassify implements a family of classification schemes for choropleth maps.",
+          "url": "https://github.com/pysal/mapclassify/blob/main/README.md",
+          "title": "mapclassify/README.md at main \u00b7 pysal/mapclassify"
+        },
+        {
+          "source_id": "src_9f139d4311b99d3a",
+          "text_sha256": "bd60c771f64b6e4c7c28c510875770efba00b4ec427a5ad0621cd3b2b657ac1b",
+          "quote": "Its focus is on the determination of the number of classes, and the assignment of observations to those classes.",
+          "url": "https://github.com/pysal/mapclassify/blob/main/README.md",
+          "title": "mapclassify/README.md at main \u00b7 pysal/mapclassify"
+        }
+      ],
+      "verification": "Inspect histogram/quantiles and unique values; compute and record breaks, counts per class, min/max, and ties; test candidate schemes on the same sample; for comparison maps verify identical breaks, units, geography vintage, and treatment of missing values."
+    },
+    "ordered-and-explicit-map-encoding": {
+      "id": "ordered-and-explicit-map-encoding",
+      "decision_id": "visual_encoding",
+      "trigger": "Rendering numeric choropleth values or presenting polygons with missing observations.",
+      "action": "Encode ordered numeric classes with a perceptually ordered sequential palette (diverging only around a meaningful center); use a distinct neutral hatch/color for unknown data and label it separately from zero. Give a legend with units, interval semantics and source/time; choose projection and extent for geography and purpose, using an equal-area projection when area comparison is central. Render and inspect at intended size.",
+      "limits": "Color schemes do not repair an invalid measure or bins. Projection choice depends on geographic extent and use; no one projection is suitable globally. Avoid claiming within-polygon uniformity or individual-level patterns; areal aggregation and zone choice can alter apparent patterns.",
+      "evidence": [
+        {
+          "source_id": "src_fa1c2a679f09e6ee",
+          "text_sha256": "3cc0824762df52df8f823789a5600fcda37361a7c7353ab8e286a920b362d3ce",
+          "quote": "Choropleth maps use the Counts and amounts (Color) smart mapping symbol type to show normalized data as shaded points, lines, or areas.",
+          "url": "https://doc.arcgis.com/en/insights/latest/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        },
+        {
+          "source_id": "src_fa1c2a679f09e6ee",
+          "text_sha256": "3cc0824762df52df8f823789a5600fcda37361a7c7353ab8e286a920b362d3ce",
+          "quote": "Styling your map using graduated colors, like with a choropleth map, can lead to visual misinterpretations",
+          "url": "https://doc.arcgis.com/en/insights/latest/create/choropleth-maps.htm",
+          "title": "Create and use a choropleth map\u2014ArcGIS Insights"
+        }
+      ],
+      "verification": "Inspect the saved image at display scale for missing geometry, distinguishable zero/no-data, monotonic legend/color order, readable titles and units, boundary/extent integrity, and accessibility contrast; state the geographic aggregation unit and avoid person-level claims."
+    },
+    "make-the-map-reproducible-and-auditable": {
+      "id": "make-the-map-reproducible-and-auditable",
+      "decision_id": "implementation_validation",
+      "trigger": "Implementing a Python map for delivery, especially where class breaks, missing values, or joins affect the result.",
+      "action": "Keep the polygon table as the GeoDataFrame through attribute merges; create an explicit mapped field and explicit classification/legend parameters rather than relying on defaults; render to a saved figure and record software versions, source fields, units, date/geography vintage, join audit, CRS, classification method/breaks, missing-data treatment, and output path. Check the installed GeoPandas API because documentation versions change.",
+      "limits": "GeoPandas and mapclassify signatures/defaults may differ by version. Snippets are patterns, not guarantees; don't run classification on nulls or silently substitute zero. Static rendering may not reveal all invalid geometries or incorrect data definitions.",
+      "evidence": [
+        {
+          "source_id": "src_6b777178783ba37a",
+          "text_sha256": "d6d6315400c41a6868b52fa5940804404881bf7e740a972e865d43632585acc4",
+          "quote": "Plot a GeoDataFrame.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.plot.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert row and key invariants before/after merge, verify finite mapped values and expected missing count, compare classifier assignment counts to plotted units, inspect saved image, and ensure a reproducible run recreates the same values/breaks under captured versions."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

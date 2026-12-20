@@ -1,0 +1,2 @@
+p='/tmp/gis_run_skg0inkp/workspace/analysis.py';s=open(p).read();s=s.replace('    roads = roads.to_crs(TARGET_CRS)\n    roads = roads.loc[roads.geometry.notna() & ~roads.geometry.is_empty].copy()\n    return origins, roads\n', '    king_roads = king_roads.to_crs(TARGET_CRS)\n    king_roads = king_roads.loc[king_roads.geometry.notna() & ~king_roads.geometry.is_empty].copy()\n    return origins, king_roads\n')
+open(p,'w').write(s)

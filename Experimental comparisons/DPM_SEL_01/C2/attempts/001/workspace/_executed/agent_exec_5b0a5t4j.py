@@ -1,0 +1,16 @@
+import os, pandas as pd, numpy as np, geopandas as gpd, json, pathlib, importlib.metadata as im
+p=pathlib.Path(os.environ['AGENT_DATA_DIR']); df=pd.read_csv(p/'hospitals.csv')
+print('rows',len(df),'dtypes',df.dtypes.astype(str).to_dict())
+for c in df.columns: print(c,'null',int(df[c].isna().sum()),'distinct',int(df[c].nunique(dropna=True)), 'sample',df[c].dropna().astype(str).unique()[:8].tolist())
+print('state counts',df.state.value_counts(dropna=False).to_dict())
+print('status',df.status.value_counts(dropna=False).to_dict())
+print('IDs dups',df.hospital_id.duplicated(keep=False).sum())
+print('coord bounds',df.longitude.min(),df.longitude.max(),df.latitude.min(),df.latitude.max())
+print('coord missing',df[['latitude','longitude']].isna().sum().to_dict())
+print('same coords',df.duplicated(['latitude','longitude'],keep=False).sum())
+print('county FIPS pairs',df.groupby(['state','county_fips']).county.nunique().sort_values(ascending=False).head())
+print('county row samples',df.groupby(['county','county_fips']).size().to_string())
+with open(p/'counties.geojson') as f: gj=json.load(f)
+az=[x for x in gj['features'] if x['properties']['STATEFP']=='04']
+print('AZ features',len(az)); print([(x['properties']['GEOID'],x['properties']['NAME']) for x in az])
+print('versions', {pkg:im.version(pkg) for pkg in ['pandas','geopandas','shapely','pyogrio','fiona'] if any(d.metadata['Name'].lower()==pkg for d in im.distributions())})

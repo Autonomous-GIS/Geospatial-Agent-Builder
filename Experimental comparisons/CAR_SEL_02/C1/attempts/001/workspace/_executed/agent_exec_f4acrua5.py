@@ -1,0 +1,3 @@
+import pandas as pd, os
+D=os.environ['AGENT_DATA_DIR'];h=pd.read_csv(D+'/hospitals.csv'); tx=h[h.state=='TX']; pop=pd.read_csv(D+'/county_population.csv',dtype={'GEOID':str}); tx['GEOID']=tx.county_fips.astype(str).str.zfill(5); x=pop[pop.state_name=='Texas'].merge(tx.groupby('GEOID').size().rename('all').reset_index(),on='GEOID',how='left'); x['all']=x['all'].fillna(0).astype(int);x['rate']=x['all']/x.population_2024*100000
+print(x.shape, x['all'].sum(), x['all'].describe().to_dict()); print(x['rate'].describe(percentiles=[.25,.5,.75,.9,.95,.99]).to_string()); print(x.nlargest(12,'rate')[['county_name','population_2024','all','rate']].to_string(index=False));print(x.nsmallest(8,'rate')[['county_name','population_2024','all','rate']].to_string(index=False))

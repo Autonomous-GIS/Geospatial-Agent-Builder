@@ -1,0 +1,10 @@
+import geopandas as gpd, pandas as pd, numpy as np, os
+base=os.environ['AGENT_DATA_DIR']; roads=gpd.read_file(os.path.join(base,'roads_wa.gpkg'),layer='roads').reset_index(drop=True); counties=gpd.read_file(os.path.join(base,'counties.geojson'))
+roads['_audit_row']=np.arange(len(roads)); wa=counties[counties.STATEFP=='53'][['GEOID','NAME','geometry']].reset_index(drop=True)
+rp=roads.to_crs('EPSG:5070'); cp=wa.to_crs('EPSG:5070')
+cand=gpd.sjoin(rp[['_audit_row','geometry']],cp,how='inner',predicate='intersects')
+li=cand.index.to_numpy(); ri=cand['index_right'].to_numpy(dtype=int)
+ints=rp.geometry.iloc[li].reset_index(drop=True).intersection(cp.geometry.iloc[ri].reset_index(drop=True))
+cand['overlap_m']=ints.length.to_numpy()
+print('pairs',len(cand),'positive',int((cand.overlap_m>0.001).sum()),'zero',int((cand.overlap_m<=0.001).sum()),'unique roads',cand.index.nunique())
+print(cand[['GEOID','overlap_m']].head())

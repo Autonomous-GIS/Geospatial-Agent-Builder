@@ -1,0 +1,11 @@
+import pandas as pd, os, numpy as np
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'road_boundary_audit.csv'); d=pd.read_csv(p,dtype={'county_geoid':'string','dominant_mapped_geoid':'string','mapped_county_geoids':'string'})
+king=d.county_geoid.eq('53033')
+coverage=d.county_coverage_length_pct.fillna(0); r=d.recorded_county_length_pct.fillna(0)
+status=np.where(coverage<=0,'NO_INTERSECTION',np.where(coverage<50,'LOW_COVERAGE_REVIEW',np.where(r>=99,'STRONG_MATCH',np.where(r>=50,'PARTIAL_MATCH','ASSOCIATION_MISMATCH'))))
+print(pd.Series(status).value_counts().to_dict()); print(pd.Series(status[king]).value_counts().to_dict())
+print('King mismatch mapped different',d.loc[king & (pd.Series(status,index=d.index)=='ASSOCIATION_MISMATCH'),'dominant_mapped_county'].value_counts().to_dict())
+print('all coverage <50 nonzero',int(((coverage>0)&(coverage<50)).sum()),'king',int(((coverage>0)&(coverage<50)&king).sum()))
+print('all mismatch median cov',coverage[pd.Series(status,index=d.index).eq('ASSOCIATION_MISMATCH')].median())
+print('other associated King positive',int((~king & d.mapped_county_geoids.str.split('|').apply(lambda x:'53033' in x)).sum()))
+print('mapped multi count',int(d.mapped_county_geoids.str.contains(r'\|').sum()))

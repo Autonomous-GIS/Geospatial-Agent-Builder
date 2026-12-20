@@ -1,0 +1,11 @@
+import os
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'analysis.py'); s=open(p).read()
+s=s.replace('xytext=(10, -29),\n                        textcoords="offset points", fontsize=7.4, color="#473e36",','xytext=(-12, -38),\n                        textcoords="offset points", ha="right", fontsize=7.4, color="#473e36",')
+s=s.replace('handles.append(ax.scatter([], [], s=max_diameter_pt**2 * v/max_beds,\n                                  marker="o", color="#176b87", alpha=.84,\n                                  edgecolors="white", linewidths=.65))','handles.append(Line2D([], [], marker="o", linestyle="None",\n                                  markersize=max_diameter_pt*np.sqrt(v/max_beds),\n                                  markerfacecolor="#176b87", markeredgecolor="white",\n                                  markeredgewidth=.65, alpha=.84))')
+s=s.replace('labelspacing=.8, borderpad=.85)','labelspacing=.8, borderpad=.85, handlelength=5.0, handletextpad=.8)')
+s=s.replace('fig.suptitle("OPEN hospitals | Pima County, Arizona", x=.08, y=.975, ha="left",','fig.suptitle("OPEN hospitals | Pima County, Arizona", x=.08, y=.985, ha="left",')
+s=s.replace('fig.text(.08, .937, subtitle,','fig.text(.08, .925, subtitle,')
+s=s.replace('fig.subplots_adjust(left=.065, right=.975, top=.87, bottom=.105)','fig.subplots_adjust(left=.065, right=.975, top=.85, bottom=.105)')
+s=s.replace('inset.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{x/1000:.0f}"))\n    inset.yaxis.set_major_formatter(FuncFormatter(lambda y, pos: f"{y/1000:.0f}"))','inset.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{x/1000:.0f}"))\n    inset.yaxis.set_major_formatter(FuncFormatter(lambda y, pos: f"{y/1000:.0f}"))\n    inset.set_xlabel("Easting (km)", fontsize=6.5, labelpad=1)\n    inset.set_ylabel("Northing (km)", fontsize=6.5, labelpad=1)')
+open(p,'w').write(s)
+print('updated')

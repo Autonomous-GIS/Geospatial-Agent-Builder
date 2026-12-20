@@ -1,0 +1,42 @@
+119: context = context_all[context_all.geometry.intersects(county_utm.buffer(30000))]
+120: 
+121: # CSV: one descriptive record. Null vertical units are explicitly rendered as unknown.
+122: with open(CSV_OUT, 'w', newline='', encoding='utf-8') as f:
+123:     fields = ['county','state','GEOID','source_sha256','software_versions','elevation_value_units','vertical_datum','surface_type',
+124:               'source_acquisition_date','valid_cell_count','inside_cell_count',
+125:               'valid_pct_rasterized_inside','county_area_km2_geodesic',
+126:               'valid_area_km2_approx','valid_area_to_county_area_ratio_pct_approx',
+127:               'mean','stddev_population','minimum','p01','p05','p25','median','p75','p95','p99','maximum',
+128:               'source_crs','source_pixel_width_degrees','source_pixel_height_degrees',
+129:               'source_dtype','source_nodata','source_scale','source_offset','statistics_sampling']
+130:     dem_hash = hashlib.sha256()
+131: with open(DEM, 'rb') as source_file:
+132:     for block in iter(lambda: source_file.read(8 * 1024 * 1024), b''):
+133:         dem_hash.update(block)
+134: versions = f'rasterio {rasterio.__version__}; GDAL {rasterio.__gdal_version__}; geopandas {gpd.__version__}; numpy {np.__version__}; pyproj {pyproj.__version__}; matplotlib {matplotlib.__version__}'
+135: row = {'county':'Centre','state':'Pennsylvania','GEOID':str(selected.iloc[0]['GEOID']),
+136:            'source_sha256':dem_hash.hexdigest(),'software_versions':versions,
+137:            'elevation_value_units':'undocumented source units','vertical_datum':'undocumented',
+138:            'surface_type':'undocumented (bare-earth/DSM not established)',
+139:            'source_acquisition_date':'undocumented',
+140:            'valid_cell_count':stats['valid_cell_count'],'inside_cell_count':stats['inside_count'],
+141:            'valid_pct_rasterized_inside':stats['valid_pct_rasterized_inside'],
+142:            'county_area_km2_geodesic':stats['county_area_km2_geodesic'],
+143:            'valid_area_km2_approx':stats['valid_area_km2_approx'],
+144:            'valid_area_to_county_area_ratio_pct_approx':stats['valid_area_to_county_area_ratio_pct_approx'],
+145:            'mean':stats['mean'],'stddev_population':stats['stddev_population'],
+146:            'minimum':stats['minimum'],'p01':stats['p01'],'p05':stats['p05'],
+147:            'p25':stats['p25'],'median':stats['median'],'p75':stats['p75'],
+148:            'p95':stats['p95'],'p99':stats['p99'],'maximum':stats['maximum'],
+149:            'source_crs':stats['source_crs'],
+150:            'source_pixel_width_degrees':stats['source_pixel_width_degrees'],
+151:            'source_pixel_height_degrees':stats['source_pixel_height_degrees'],
+152:            'source_dtype':stats['source_dtype'],'source_nodata':stats['source_nodata'],
+153:            'source_scale':stats['source_scale'],'source_offset':stats['source_offset'],
+154:            'statistics_sampling':stats['inside_mask_method']}
+155:     writer=csv.DictWriter(f,fieldnames=fields); writer.writeheader(); writer.writerow(row)
+156: 
+157: # Cartographic elevation-only map; no hillshade/slope is derived because z unit
+158: # and scale are undocumented. Color ramp shows the supplied numeric values.
+159: fig, ax = plt.subplots(figsize=(10,8), dpi=220)
+160: img=ax.imshow(np.ma.masked_invalid(display), extent=(xmin,xmax,ymin,ymax), origin='upper',

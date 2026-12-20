@@ -1,0 +1,170 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_eklpf9l9/skills/python-raster-zonal-statistics_r001/SKILL.md",
+    "skill_sha256": "b83c63262b56544ff278f72cb6b4cf559b15079a10089b21938b252b4f151613",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "e7506e6aab6cf8eb0428f451c71539ce25bfc417dd1b89b4ed48ebf9a651d536"
+    },
+    "goal_sha256": "639fc741f80e271e41f16ff2e164261decc5369daf37779d0f02b5d9a2cf2c9f",
+    "rule_sha256": "088a1f796bdab63bc9aa2f8b10745e8a117e7ed8aa48d82c08107c6d521c7ab5",
+    "limitations": [
+      "Provisional conceptual guidance only: no executable GIS helper or current passing run_checks suite was produced; independent suite unavailable.",
+      "No independent accuracy benchmark or unseen-task evaluation was available.",
+      "Software package APIs and defaults are version-sensitive; future agents must verify installed versions/signatures and actual input metadata.",
+      "Guidance does not determine domain-specific estimands, value scaling, NoData meaning, or legal sampling requirements."
+    ],
+    "export_hashes": {
+      "SKILL.md": "b83c63262b56544ff278f72cb6b4cf559b15079a10089b21938b252b4f151613"
+    }
+  },
+  "goal": {
+    "title": "Python raster zonal statistics",
+    "purpose": "Create reusable, evidence-grounded guidance for a Python GIS agent to choose, compute, interpret, and validate zonal statistics from raster data and vector zones.",
+    "intended_tasks": [
+      "Define zonal statistics and select suitable methods/statistics for raster and zone characteristics",
+      "Prepare and align raster/vector inputs without silently changing measurement meaning",
+      "Implement zonal summaries with suitable Python GIS libraries",
+      "Explain edge, NoData, CRS, resampling, overlap, and weighting decisions",
+      "Validate outputs and diagnose common errors"
+    ],
+    "context": "Broad reusable capability request; no specific input schema, software versions, raster type, zone geometry, or statistic is specified. Assume a general Python geospatial stack and emphasize conditional choices rather than one fixed workflow.",
+    "limits": [
+      "Not a substitute for domain-specific sampling design or legal/regulatory specifications",
+      "Do not infer undocumented raster scale factors, NoData semantics, category codes, or zone inclusion rules",
+      "Distinguish cell-center/all-touched and area-weighted methods; do not silently treat them as interchangeable",
+      "Software API details may vary by package version and must be checked against installed documentation",
+      "No claim of independent performance evaluation unless such a check is available"
+    ],
+    "decisions": [
+      {
+        "id": "method_selection",
+        "question": "Which zonal statistic and cell-to-zone assignment/weighting method is appropriate for the question and data?",
+        "why_it_matters": "Edge inclusion and weighting can materially change results, especially for small zones, coarse grids, categorical rasters, and non-equal-area cells.",
+        "verification": "State the chosen estimand and inclusion rule; compare plausible alternatives or synthetic geometries where boundary sensitivity matters."
+      },
+      {
+        "id": "input_preparation",
+        "question": "How should raster and zones be checked/aligned, and when is reprojection or resampling justified?",
+        "why_it_matters": "CRS mismatches, grid shifts, inappropriate resampling, invalid geometries, and implicit NoData handling can produce plausible but wrong summaries.",
+        "verification": "Check CRS, transform, resolution, extent, units, raster validity/NoData and geometry validity; document any transformations and test on known features/cells."
+      },
+      {
+        "id": "implementation",
+        "question": "How should a Python implementation produce reproducible zonal summaries while preserving identifiers and handling masks, overlaps, and empty zones?",
+        "why_it_matters": "API semantics, masking, duplicate IDs, overlap behavior, and output alignment affect correctness and reproducibility.",
+        "verification": "Use explicit parameters and stable zone IDs; compare selected results to a hand-calculated/synthetic reference and inspect counts and empty-zone outcomes."
+      },
+      {
+        "id": "interpretation_validation",
+        "question": "How should outputs be interpreted and validated, including limitations of counts, summaries, and spatial sampling?",
+        "why_it_matters": "Numerical plausibility alone cannot detect spatial misalignment, biased inclusion, invalid inputs, or mistaken units/statistic interpretation.",
+        "verification": "Check invariants, counts, representative zones, output schema/units, and independently recompute a small case or cross-check another method."
+      }
+    ]
+  },
+  "rules": {
+    "choose-cell-rule-and-weighting": {
+      "id": "choose-cell-rule-and-weighting",
+      "decision_id": "method_selection",
+      "trigger": "Before zonal calculation, especially when polygon boundaries, small zones, coarse cells, categorical values, or area interpretation could affect inclusion/weighting.",
+      "action": "State the estimand and explicitly select center/Bresenham-style, all-touched, or fractional-coverage selection. For physical-area summaries, weight by intersection area/cell area rather than assuming binary inclusion or coverage fractions alone provide physical area on varying-area grids. Choose statistics appropriate to categorical vs continuous data.",
+      "limits": "Boundary rules are not universally interchangeable or universally best. Exactextract coverage fractions describe geometric coverage; scientific suitability and physical area weighting depend on raster value model and CRS/cell area.",
+      "evidence": [
+        {
+          "source_id": "src_76e01d1a021b5c6f",
+          "text_sha256": "cc6515c5796132503a6879237920f3a394db81ba79d46c0da03ffd551eabc825",
+          "quote": "Whether to include every raster cell touched by a geometry, or only\nthose having a center point within the polygon.",
+          "url": "https://github.com/perrygeo/python-rasterstats/blob/master/src/rasterstats/main.py",
+          "title": "python-rasterstats/src/rasterstats/main.py at master \u00b7 perrygeo/python-rasterstats"
+        },
+        {
+          "source_id": "src_61326d0a70c9c0b6",
+          "text_sha256": "2edb90f143260b4ca64fb129826a2b612acaae68e406b7955f951cd2b7d8ff18",
+          "quote": "``exactextract`` computes the fraction of each pixel that is covered by a polygon to determine if the pixel should be used and/or to weigh computations using this coverage fraction.",
+          "url": "https://isciences.github.io/exactextract/_sources/index.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Document the selected rule/weights and compare a hand-computed small geometry, then compare boundary-sensitive zones under a plausible alternative rule."
+    },
+    "validate-and-align-inputs": {
+      "id": "validate-and-align-inputs",
+      "decision_id": "input_preparation",
+      "trigger": "Before masking, reprojection, or extracting values from raster/vector inputs.",
+      "action": "Inspect raster CRS, transform, bands, dimensions, mask/NoData and measurement metadata; inspect vector CRS, geometry validity and IDs. Transform geometries using a verified source CRS to match raster CRS; do not assign a guessed CRS. Resample/repair only with a justified, logged reason.",
+      "limits": "Unknown CRS, value scaling or NoData semantics cannot be repaired by an algorithmic guess; seek authoritative metadata or make results explicitly provisional. Resampling changes the grid/value support.",
+      "evidence": [
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "An optional single nodata pixel value",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "An optional nodata mask band marking pixels as nodata",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Check CRS, bounds, transform, dimensions, band, units and mask/NoData before and after transformations; spot-check a known point/polygon overlay and confirm transformed coordinates are plausible."
+    },
+    "implement-with-explicit-parameters-and-ids": {
+      "id": "implement-with-explicit-parameters-and-ids",
+      "decision_id": "implementation",
+      "trigger": "When selecting a Python zonal-statistics implementation and constructing production summaries.",
+      "action": "Pass explicit band, statistics, NoData and boundary parameters; preserve stable unique zone IDs and join safely. Keep masked values excluded, handle no-valid-cell zones as null/diagnostic outcomes, and check the installed package's API/version.",
+      "limits": "Library defaults and supported statistic names may differ by version. Do not join by row order if filtering/reordering could occur; do not replace nulls with zero without domain justification.",
+      "evidence": [
+        {
+          "source_id": "src_76e01d1a021b5c6f",
+          "text_sha256": "cc6515c5796132503a6879237920f3a394db81ba79d46c0da03ffd551eabc825",
+          "quote": "all_touched: bool, optional",
+          "url": "https://github.com/perrygeo/python-rasterstats/blob/master/src/rasterstats/main.py",
+          "title": "python-rasterstats/src/rasterstats/main.py at master \u00b7 perrygeo/python-rasterstats"
+        },
+        {
+          "source_id": "src_76e01d1a021b5c6f",
+          "text_sha256": "cc6515c5796132503a6879237920f3a394db81ba79d46c0da03ffd551eabc825",
+          "quote": "Which statistics to calculate for each zone.",
+          "url": "https://github.com/perrygeo/python-rasterstats/blob/master/src/rasterstats/main.py",
+          "title": "python-rasterstats/src/rasterstats/main.py at master \u00b7 perrygeo/python-rasterstats"
+        }
+      ],
+      "verification": "On a synthetic raster and polygons, assert zone ID preservation and feature count, expected values/counts, masked sentinel exclusion, and null result for a zone with no valid raster coverage."
+    },
+    "verify-statistics-and-interpretation": {
+      "id": "verify-statistics-and-interpretation",
+      "decision_id": "interpretation_validation",
+      "trigger": "After calculation and before interpreting or publishing zonal statistics.",
+      "action": "Validate output IDs/counts/nulls and basic statistical invariants; confirm units/scale-offset and valid-cell counts. Recompute a tiny case by hand or independently with matched selection/weighting semantics, inspect representative zones, and report sensitivity and unresolved metadata.",
+      "limits": "Plausibility or cross-tool agreement alone does not prove correctness; results may differ legitimately under different inclusion, NoData, area weighting, grid, or statistic conventions.",
+      "evidence": [
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "An optional offset and scale for transforming raster values",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "An optional raster unit name.",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Check min \u2264 mean \u2264 max and count nonnegative for nonempty ordinary data, test a known small raster by hand, inspect edge/NoData zones, and compare repeated sorted results with documented floating tolerance."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

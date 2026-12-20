@@ -1,0 +1,157 @@
+records 2991 units ['Micrograms/cubic meter (LC)'] durations {'1 HOUR': 1423, '24-HR BLK AVG': 1392, '24 HOUR': 176} sites 4
+                          rows  dates      mean
+site_num sample_duration                       
+30       1 HOUR            359    359  6.556808
+         24-HR BLK AVG     353    353  6.527479
+57       1 HOUR            361    361  6.503682
+         24 HOUR            60     60  6.470000
+         24-HR BLK AVG     356    356  6.472191
+69       1 HOUR            359    359  6.897788
+         24-HR BLK AVG     348    348  6.878161
+80       1 HOUR            344    344  4.192758
+         24 HOUR           116    116  4.843966
+         24-HR BLK AVG     335    335  4.148955
+date daily rows per site durations
+{'count': 1430.0, 'mean': 2.0916083916083914, 'std': 0.3578562451066928, 'min': 1.0, '25%': 2.0, '50%': 2.0, '75%': 2.0, 'max': 3.0}
+full24_only {30: {'mean': 6.527478753541076, 'count': 353}, 57: {'mean': 6.466620111731844, 'count': 358}, 69: {'mean': 6.87816091954023, 'count': 348}, 80: {'mean': 4.284393063583815, 'count': 346}}
+24hr_block_only {30: {'mean': 6.527478753541076, 'count': 353}, 57: {'mean': 6.472191011235955, 'count': 356}, 69: {'mean': 6.87816091954023, 'count': 348}, 80: {'mean': 4.148955223880598, 'count': 335}}
+1h_only {30: {'mean': 6.556807637883009, 'count': 359}, 57: {'mean': 6.503681706371191, 'count': 361}, 69: {'mean': 6.897788086350975, 'count': 359}, 80: {'mean': 4.192758415697674, 'count': 344}}
+csv records overview (4, 43)
+#!/usr/bin/env python3
+"""Site-level descriptive GIS analysis of 2024 King County PM2.5 and developed land.
+Inputs are read-only; outputs are written beside this script (AGENT_WORKSPACE).
+"""
+import os, json, itertools
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+import rasterio
+from rasterio.features import geometry_mask, geometry_window
+from rasterio.windows import transform as window_transform
+from shapely.geometry import Point, mapping
+from pyproj import Transformer
+from scipy.stats import pearsonr, spearmanr
+
+DATA = Path(os.environ.get('AGENT_DATA_DIR', '../input'))
+OUT = Path(os.environ.get('AGENT_WORKSPACE', Path(__file__).resolve().parent))
+CSV = DATA / 'pm25_daily.csv'
+TIF = DATA / 'landcover_wa.tif'
+COUNTIES = DATA / 'counties.geojson'
+DEVELOPED = {21, 22, 23, 24}  # standard NLCD-style developed codes; raster metadata lacks a legend
+RADII_M = (500, 1000, 2000)
+
+# Restrict to King County records and 2024; one site_num represents one physical location.
+df = pd.read_csv(CSV)
+df['date'] = pd.to_datetime(df['date_local'], errors='coerce')
+df['pm25_daily_mean'] = pd.to_numeric(df['pm25_daily_mean'], errors='coerce')
+df = df[(df.state_fips == 53) & (df.county_fips == 33) & (df.date.dt.year == 2024)].copy()
+df = df[df.pm25_daily_mean.notna() & df.latitude.notna() & df.longitude.notna()]
+if df.empty:
+    raise ValueError('No valid King County 2024 records.')
+# Collapse repeated daily summaries/POCs at same physical site to a site-day mean;
+# then every observed date contributes equally to that site's annual mean.
+site_day = (df.groupby(['site_num', 'date'], as_index=False)
+              .agg(day_mean=('pm25_daily_mean', 'mean'), records=('pm25_daily_mean', 'size')))
+site_stats = (site_day.groupby('site_num', as_index=False)
+              .agg(pm25_mean_2024=('day_mean', 'mean'), observed_days=('date', 'nunique'),
+                   records=('records', 'sum'), first_day=('date', 'min'), last_day=('date', 'max'),
+                   mean_records_per_day=('records', 'mean')))
+coords = (df.groupby('site_num', as_index=False)
+          .agg(latitude=('latitude', 'median'), longitude=('longitude', 'median'),
+               pocs=('poc', 'nunique')))
+# Coordinate stability check at each site.
+spread = df.groupby('site_num').agg(lat_range=('latitude', lambda s: s.max()-s.min()),
+                                      lon_range=('longitude', lambda s: s.max()-s.min()))
+site_stats = site_stats.merge(coords, on='site_num').merge(spread, on='site_num')
+
+# Check sites against supplied King County boundary, and perform metric buffer geometry in raster CRS.
+county = gpd.read_file(COUNTIES)
+king = county[county['GEOID'].astype(str).str.zfill(5) == '53033']
+if king.empty:
+    raise ValueError('King County (GEOID 53033) not found in county boundary file.')
+king_geom = king.to_crs('EPSG:4326').geometry.union_all()
+site_stats['inside_king_county'] = [king_geom.covers(Point(x, y)) for x, y in zip(site_stats.longitude, site_stats.latitude)]
+
+with rasterio.open(TIF) as src:
+    if src.crs is None:
+        raise ValueError('Land-cover raster has no CRS.')
+    transformer = Transformer.from_crs('EPSG:4326', src.crs, always_xy=True)
+    cover_results = []
+    for row in site_stats.itertuples():
+        x, y = transformer.transform(row.longitude, row.latitude)
+        point = Point(x, y)
+        out = {}
+        for radius in RADII_M:
+            circle = point.buffer(radius, resolution=64)
+            try:
+                win = geometry_window(src, [mapping(circle)], north_up=True, rotated=False)
+            except Exception:
+                valid_pct = developed_pct = np.nan
+                total = valid = developed = 0
+            else:
+                arr = src.read(1, window=win, masked=False)
+                inside = geometry_mask([mapping(circle)], out_shape=arr.shape,
+                                       transform=window_transform(win, src.transform),
+                                       invert=True, all_touched=False)
+                vals = arr[inside]
+                total = int(vals.size)
+                valid_mask = (vals != src.nodata) if src.nodata is not None else np.ones(vals.shape, bool)
+                valid = int(valid_mask.sum())
+                developed = int(np.isin(vals[valid_mask], list(DEVELOPED)).sum())
+                valid_pct = 100 * valid / total if total else np.nan
+                developed_pct = 100 * developed / valid if valid else np.nan
+            out[f'developed_pct_{radius}m'] = developed_pct
+            out[f'valid_landcover_pct_{radius}m'] = valid_pct
+            out[f'buffer_pixels_{radius}m'] = total
+            out[f'valid_pixels_{radius}m'] = valid
+        cover_results.append(out)
+site_stats = pd.concat([site_stats.reset_index(drop=True), pd.DataFrame(cover_results)], axis=1)
+
+# Equal-site associations: n is the number of geographic sites, not daily records.
+n = len(site_stats)
+if n < 3:
+    raise ValueError(f'Need at least 3 sites for descriptive association; found {n}.')
+def exact_spearman_p(x, y):
+    """Two-sided exact permutation p-value for rank correlation (all n! permutations)."""
+    xr = pd.Series(x).rank(method='average').to_numpy()
+    yr = pd.Series(y).rank(method='average').to_numpy()
+    observed = np.corrcoef(xr, yr)[0, 1]
+    vals = [np.corrcoef(xr, p)[0, 1] for p in itertools.permutations(yr)]
+    return float(np.mean(np.abs(vals) >= abs(observed) - 1e-12))
+
+def assoc(y, x):
+    ok = np.isfinite(y) & np.isfinite(x)
+    if ok.sum() < 3:
+        return np.nan, np.nan, np.nan, np.nan
+    rho, _ = spearmanr(x[ok], y[ok])
+    r, p = pearsonr(x[ok], y[ok])
+    return float(rho), exact_spearman_p(x[ok], y[ok]), float(r), float(p)
+
+stats = {}
+for rad in RADII_M:
+    y = site_stats.pm25_mean_2024.to_numpy(float)
+    x = site_stats[f'developed_pct_{rad}m'].to_numpy(float)
+    rho, p_exact, r, p_pearson = assoc(y, x)
+    stats[f'spearman_rho_{rad}m'] = rho
+    stats[f'spearman_exact_p_{rad}m'] = p_exact
+    stats[f'pearson_r_{rad}m'] = r
+    stats[f'pearson_p_{rad}m'] = p_pearson
+x = site_stats.developed_pct_1000m.to_numpy(float)
+y = site_stats.pm25_mean_2024.to_numpy(float)
+loo = [spearmanr(np.delete(x, i), np.delete(y, i)).statistic for i in range(n)]
+stats['spearman_loo_min_1km'] = float(np.nanmin(loo))
+stats['spearman_loo_max_1km'] = float(np.nanmax(loo))
+stats['n_sites'] = n
+
+# Add the common analysis summary to each site row so results.csv remains one row per site.
+for key, value in stats.items():
+    site_stats[key] = value
+site_stats['developed_class_codes'] = '21;22;23;24'
+site_stats['buffer_method'] = 'circular; pixel-center inclusion; valid-cell denominator'
+site_stats['concentration_method'] = 'mean records within site-day; then equal-weight mean observed days'
+site_stats.to_csv(OUT / 'results.csv', index=False, float_format='%.6f')
+
+summary = {
+  'n_sites': int(n), 'n_site_days': int(len(site_day)), 'n_records': int(len(df)),
+  'n_county_boundary_inside': int(site_stats.inside_king_c

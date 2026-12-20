@@ -1,0 +1,3 @@
+import os
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'analysis.py'); s=open(p).read(); s=s.replace('    county_projected = gpd.GeoSeries([county], crs=roads.crs).to_crs(LENGTH_CRS).iloc[0]\n',''); s=s.replace('exact-WKB duplicate geometry groups, contributing {repeated_inside_km:,.2f} km from repeated rows.', 'exact-WKB duplicate group members in the union; {int(repeated_rows.sum()):,} are repeated copies ({int((repeated_rows & mapped_mask).sum()):,} mapped-selected), contributing {repeated_inside_km:,.2f} km from repeated copies in the mapped clipping total.')
+open(p,'w').write(s); print('updated')

@@ -1,0 +1,1 @@
+import shapely,inspect; print(inspect.signature(shapely.get_parts)); print(shapely.get_parts.__doc__[:1500])

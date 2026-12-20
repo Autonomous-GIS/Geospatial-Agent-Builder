@@ -1,0 +1,2 @@
+import os, pathlib, pandas as pd
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); note=(w/'decision_note.md').read_text(); print('words',len(note.split())); print('files',[(p.name,p.stat().st_size) for p in w.iterdir() if p.name in ['map.png','map_data.csv','decision_note.md','analysis.py']]); d=pd.read_csv(w/'map_data.csv'); print(d.shape, d.GEOID.nunique(),d.below_poverty_est.sum(),d.count_class.value_counts().to_dict()); print(note)

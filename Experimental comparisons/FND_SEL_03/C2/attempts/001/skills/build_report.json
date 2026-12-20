@@ -1,0 +1,318 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_300bj9nn/skills/population-proximity-gis_r001/SKILL.md",
+    "skill_sha256": "15abc7fe5e55578835d310ce190f94e0a7d8baecaf9f8ae75e203f4df2c8a757",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "2a1e3bca6033f05f4ee3681f84e9838ef941dcb4a7224d4cc718209e3a29dc42",
+      "area_weighting.py": "ad327c964ab59d610c0780238d5f9967c1f1fa5565142b94b0333dc76c97445d",
+      "area_weighting_cases.json": "1fae958c309b9afd492505ef5b1776f6388009e11288c5b9e02ff0ad7a3287ff"
+    },
+    "goal_sha256": "3dbf06575d574554850fb01f9adb854ec2d8cd7bdc0bc483fdc863c887ada2e0",
+    "rule_sha256": "a6a1b50d68dbe914d7eee262380cb6ceeb08cf3e576c5c493006a98149ae94bc",
+    "limitations": [
+      "The executable checks are self-authored arithmetic tests for areal-weighting allocation only; they do not validate GeoPandas/Shapely overlays, CRS selection, raster cell extraction, routing, or accuracy against observed population.",
+      "No independently supplied reference suite, external review, or unseen-task evaluation has passed; the published skill is provisional and task-specific data/library validation remains necessary.",
+      "The cited evidence supports selected source-specific claims and is not a universal validation of every method recommendation."
+    ],
+    "export_hashes": {
+      "SKILL.md": "15abc7fe5e55578835d310ce190f94e0a7d8baecaf9f8ae75e203f4df2c8a757",
+      "area_weighting.py": "ad327c964ab59d610c0780238d5f9967c1f1fa5565142b94b0333dc76c97445d",
+      "area_weighting_cases.json": "1fae958c309b9afd492505ef5b1776f6388009e11288c5b9e02ff0ad7a3287ff"
+    }
+  },
+  "goal": {
+    "title": "Python GIS population proximity estimation",
+    "purpose": "Equip a Python-based GIS agent to estimate how many people are near places, services, hazards, or other features, choosing and implementing defensible distance and population-measurement methods, and verifying outputs and limitations.",
+    "intended_tasks": [
+      "Estimate population within stated distance bands of points, lines, or polygons",
+      "Compare proximity coverage among multiple facilities or scenarios",
+      "Produce reproducible GIS calculations from population counts or population rasters and vector features",
+      "Explain method choices, assumptions, uncertainty, and validation checks"
+    ],
+    "context": "Assume inputs may include census polygons with population counts, gridded population counts or densities, and vector locations/areas. User-specific jurisdiction, population vintage, distance threshold, and intended interpretation may be absent; proceed only with bounded, explicit assumptions and distinguish straight-line proximity from travel accessibility.",
+    "limits": [
+      "This capability estimates spatial proximity or accessibility proxies, not causal effects, individual-level exposure, or actual service use.",
+      "Do not silently equate Euclidean distance with route distance, a buffer with a travel-time catchment, polygon population with uniform distribution, or raster density with cell population.",
+      "Do not invent missing population values, thresholds, coordinate systems, or administrative meanings; report consequential unknowns.",
+      "Method selection is data- and question-dependent; no one approach is universally correct. Complex dasymetric modeling, routing, privacy-sensitive small-area disclosure, and demographic inference are out of scope unless explicitly requested."
+    ],
+    "decisions": [
+      {
+        "id": "meaning",
+        "question": "What population quantity and proximity concept does the question actually require, and what assumptions must be stated?",
+        "why_it_matters": "A count inside a geometric buffer, people assigned to their nearest facility, and people reachable by a network or travel-time threshold answer different questions and may not be interchangeable.",
+        "verification": "Check that the metric, population unit, feature geometry, threshold, boundary rule, overlap handling, and interpretation in outputs agree with the request and metadata."
+      },
+      {
+        "id": "distance",
+        "question": "Should distance be planar, geodesic, network-based, or travel-time based, and how should geometry/CRS affect the method?",
+        "why_it_matters": "CRS units, projection distortion, barriers, routes, and geometry validity can materially alter which locations qualify as nearby.",
+        "verification": "Inspect CRS and units; test a known distance or routing case; ensure the selected threshold units and edge/boundary behavior are correct."
+      },
+      {
+        "id": "population",
+        "question": "How should population counts or densities be spatially allocated to proximity areas, considering areal weighting, raster cell semantics, and data quality?",
+        "why_it_matters": "Polygon totals cannot identify where people live within polygons; raster values may be counts or densities. Incorrect allocation can bias estimates, especially for coarse or heterogeneous areas.",
+        "verification": "Reconcile allocations to source totals when the method implies conservation; inspect raster units, NoData, cell alignment, and a small hand-computable example."
+      },
+      {
+        "id": "overlap",
+        "question": "How should overlapping catchments, multiple facilities, and people counted in several zones be handled?",
+        "why_it_matters": "Summing facility-specific estimates can double count people, while union coverage or nearest-facility assignment produces distinct measures.",
+        "verification": "Compare sum of per-feature counts, union count, and unique assignment on a deliberately overlapping test case; state which is reported."
+      },
+      {
+        "id": "uncertainty",
+        "question": "What limitations, sensitivity checks, and validation are needed before interpreting the estimate?",
+        "why_it_matters": "Population vintage, spatial resolution, boundary effects, allocation assumptions, threshold selection, and missing data may dominate computational precision.",
+        "verification": "Run invariants and independent geometric/population checks, document metadata and assumptions, and compare plausible alternative methods or thresholds where consequential."
+      }
+    ]
+  },
+  "rules": {
+    "choose_metric_before_tools": {
+      "id": "choose_metric_before_tools",
+      "decision_id": "meaning",
+      "trigger": "When a request says population 'near', 'within reach', 'served', or 'exposed' but does not uniquely define a measurement.",
+      "action": "Define a metric first: geometric buffer count (planar proximity), network distance/time catchment, per-facility counts, unique union coverage, or nearest-facility assignment. Specify feature geometry, threshold, boundary inclusion, population source/vintage, and whether the statistic is total or people uniquely covered. Ask only if the missing choice changes the result materially; otherwise state a narrow assumption and label it.",
+      "limits": "A Euclidean buffer is not route accessibility, use, or service capacity. Nearest assignment is not the same as all facilities within a threshold. Do not imply person-level precision from area-level or modeled population data.",
+      "evidence": [
+        {
+          "source_id": "src_d33754eacefd907c",
+          "text_sha256": "5361351b5ee452849716d2e232d808f89721b12453b660e717ef5fb7a75058e3",
+          "quote": "The buffer of a geometry is defined as the Minkowski sum (or difference, for negative distance) of the geometry with a circle with radius equal to the absolute value of the buffer distance.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.buffer.html",
+          "title": "Shapely 2.1.2 documentation"
+        }
+      ],
+      "verification": "Write the metric in the result description and verify operation, threshold, and aggregation implement that exact quantity; test on overlapping catchments and a boundary case."
+    },
+    "distance_crs_method": {
+      "id": "distance_crs_method",
+      "decision_id": "distance",
+      "trigger": "Before creating buffers, measuring distances, nearest joining, or overlaying population against distance zones.",
+      "action": "Confirm every vector layer's CRS; transform coordinates with to_crs, never relabel with set_crs as a substitute. Use a suitable local projected CRS with distance units matching the threshold for regional planar buffers; assess distortion/choose an appropriate projection for larger extents, or use geodesic calculations. For travel accessibility use a routable network and impedance definition, including barriers and travel mode, rather than Euclidean buffers. Reproject vectors to raster CRS for raster masking, while preserving proper units for vector distance.",
+      "limits": "GeoPandas/Shapely geometry operations are planar and do not model earth curvature or the third dimension. A projected CRS can still distort; EPSG:3857 is generally not a measurement CRS. Global/dateline-spanning work needs explicit geodesic or tiled strategy. Network routes depend on graph completeness and access assumptions.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Distance is calculated in CRS units",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Since this join relies on distances, results will be inaccurate if your geometries are in a geographic CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Inspect CRS identifiers and axis units, check threshold conversion, compute a known pair distance against a trusted/geodesic reference, and check representative buffer dimensions at study-area edges."
+    },
+    "population_surface_semantics": {
+      "id": "population_surface_semantics",
+      "decision_id": "population",
+      "trigger": "When sourcing or overlaying population polygons, a population raster, or a derived population grid.",
+      "action": "Read metadata first: population measure, count versus density, unit and area denominator, year/reference date, geography, adjustment/model, CRS, resolution, and NoData semantics. For census polygons, allocate overlap counts as P_i * area(zone\u2229polygon)/area(polygon) only if uniform density inside each polygon is acceptable; this conserves population only across a complete, non-overlapping partition and does not locate people within polygon. Prefer appropriately validated dasymetric/population grids or residential-weighted methods when justified. For raster totals, sum fractional cell contributions using an explicit cell-overlap rule; if values are density per area, multiply by intersected area with correct units. Do not sum densities as if counts. Preserve NoData as unknown/unmapped, not automatically zero.",
+      "limits": "A population grid is a modeled allocation; nominal pixel size does not guarantee location-level accuracy. Do not infer count or density semantics from file extension or apparent values. Fractional cell allocation assumes population uniform within cell; no-data treatment and clipping can change sums.",
+      "evidence": [
+        {
+          "source_id": "src_d1659357a33c3336",
+          "text_sha256": "2b91cef4d3e6ccda3b561cf9d4ba9c2aaa17f18ada0f5385ed5ee989b8dedafd",
+          "quote": "areal weighting as the simplest form of areal interpolation that does not use any ancillary variables",
+          "url": "https://doi.org/10.5194/essd-11-1385-2019",
+          "title": "The spatial allocation of population: a review of large-scale gridded population data products and their fitness for use"
+        },
+        {
+          "source_id": "src_26f5224d738fe87c",
+          "text_sha256": "ff462b8c0d3d53d3a5e5a7e6627dbdc6055f8f69d0e6ba6e58ebee7c06203e20",
+          "quote": "The units are number of people per pixel",
+          "url": "https://hub.worldpop.org/geodata/summary?id=49931",
+          "title": "WorldPop :: Population Counts"
+        },
+        {
+          "source_id": "src_26f5224d738fe87c",
+          "text_sha256": "ff462b8c0d3d53d3a5e5a7e6627dbdc6055f8f69d0e6ba6e58ebee7c06203e20",
+          "quote": "\"NoData\" values represent areas that were mapped as unsettled",
+          "url": "https://hub.worldpop.org/geodata/summary?id=49931",
+          "title": "WorldPop :: Population Counts"
+        }
+      ],
+      "verification": "Check metadata, nodata mask and pixel units; create a toy polygon/cell intersection with hand-calculated fractions; reconcile area-weighted sums against source totals over matched, complete coverage and flag losses or gains rather than forcing totals."
+    },
+    "overlap_and_counts": {
+      "id": "overlap_and_counts",
+      "decision_id": "overlap",
+      "trigger": "When multiple facilities/catchments or nearest-service assignments are calculated.",
+      "action": "Compute per-feature totals separately from unique population coverage. For unique coverage, dissolve catchments (or allocate population cells/polygons against the union) and count each location once. For nearest assignment, use an explicit distance/network criterion and deterministic tie handling or retain all tied facilities; do not silently drop ties. Retain stable feature IDs through joins and aggregate after spatial operations to avoid duplicate rows inflating counts.",
+      "limits": "Per-site sums can exceed total resident population because catchments overlap. Dissolving is appropriate for unique coverage but erases site attribution. Nearest point/facility and nearest population polygon are different constructs; centroids are not reliable substitutes for polygons where distances matter.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record where there are multiple equidistant nearest or intersected neighbors",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Distance is calculated in CRS units",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Use a synthetic test with two overlapping facility buffers and a population unit lying in both; confirm per-facility results count it twice if requested, union coverage counts once, and ties are preserved or resolved per declared policy."
+    },
+    "uncertainty_and_checks": {
+      "id": "uncertainty_and_checks",
+      "decision_id": "uncertainty",
+      "trigger": "When reporting population proximity estimates or comparing datasets/scenarios.",
+      "action": "Treat the estimate as conditional on population data's spatial, thematic and temporal accuracy, source vintage, spatial support, redistribution model, geographic coverage, and resolution. Report data source/version/date, threshold, CRS/distance model, allocation method, NoData treatment, overlap policy, and whether counts are fractional estimates. Run sensitivity checks for thresholds and plausible allocation/distance alternatives when decisions may change; validate against source totals over comparable coverage and inspect extreme or zero results.",
+      "limits": "An exact numerical output from code is not proof of accuracy. Totals may legitimately differ when mask boundaries, NoData, different vintages, or adjusted population bases differ. Do not force conservation across mismatched coverage or characterize modeled grids as ground truth.",
+      "evidence": [
+        {
+          "source_id": "src_d1659357a33c3336",
+          "text_sha256": "2b91cef4d3e6ccda3b561cf9d4ba9c2aaa17f18ada0f5385ed5ee989b8dedafd",
+          "quote": "the nature and heterogeneity of the input population data",
+          "url": "https://doi.org/10.5194/essd-11-1385-2019",
+          "title": "The spatial allocation of population: a review of large-scale gridded population data products and their fitness for use"
+        },
+        {
+          "source_id": "src_d1659357a33c3336",
+          "text_sha256": "2b91cef4d3e6ccda3b561cf9d4ba9c2aaa17f18ada0f5385ed5ee989b8dedafd",
+          "quote": "All these factors will be systematically explored in this article.",
+          "url": "https://doi.org/10.5194/essd-11-1385-2019",
+          "title": "The spatial allocation of population: a review of large-scale gridded population data products and their fitness for use"
+        }
+      ],
+      "verification": "Audit metadata and map; compare independently computed totals for a small area or reference, check conservation/monotonicity invariants where mathematically expected, inspect failures spatially, and document remaining uncertainty."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "half",
+          "reference": "Self-authored arithmetic: 120 * 25/100.",
+          "origin": "builder_authored",
+          "expected": {
+            "value": 30.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "value": 30.0
+          }
+        },
+        {
+          "id": "zero_overlap",
+          "reference": "Self-authored edge case: zero intersected area allocates zero.",
+          "origin": "builder_authored",
+          "expected": {
+            "value": 0.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "value": 0.0
+          }
+        },
+        {
+          "id": "full_area",
+          "reference": "Self-authored conservation case: full source polygon allocates its full population.",
+          "origin": "builder_authored",
+          "expected": {
+            "value": 17.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "value": 17.0
+          }
+        },
+        {
+          "id": "tiny_overlay_overshoot",
+          "reference": "Self-authored floating-point boundary case: tiny overshoot is clamped to full allocation.",
+          "origin": "builder_authored",
+          "expected": {
+            "value": 10.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "value": 10.0
+          }
+        },
+        {
+          "id": "overlap_impossible",
+          "reference": "Self-authored invalid geometry-result case: intersection cannot materially exceed source area.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "ValueError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "ValueError"
+          }
+        },
+        {
+          "id": "zero_source_area",
+          "reference": "Self-authored invalid-input case: zero source area makes allocation undefined.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "ValueError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "ValueError"
+          }
+        },
+        {
+          "id": "negative_population",
+          "reference": "Self-authored invalid-input case: negative resident counts are not accepted.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "ValueError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "ValueError"
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/area_weighting.py": "ad327c964ab59d610c0780238d5f9967c1f1fa5565142b94b0333dc76c97445d"
+      },
+      "suite_sha256": "7bc42fa2682fccff82cf12d45a4c8ff6d316fba10a4e2005cd80d038b88f6d16",
+      "draft_sha256": "2a1e3bca6033f05f4ee3681f84e9838ef941dcb4a7224d4cc718209e3a29dc42",
+      "asset_hashes": {
+        "SKILL.md": "2a1e3bca6033f05f4ee3681f84e9838ef941dcb4a7224d4cc718209e3a29dc42",
+        "area_weighting.py": "ad327c964ab59d610c0780238d5f9967c1f1fa5565142b94b0333dc76c97445d",
+        "area_weighting_cases.json": "1fae958c309b9afd492505ef5b1776f6388009e11288c5b9e02ff0ad7a3287ff"
+      },
+      "goal_sha256": "3dbf06575d574554850fb01f9adb854ec2d8cd7bdc0bc483fdc863c887ada2e0",
+      "rule_sha256": "a6a1b50d68dbe914d7eee262380cb6ceeb08cf3e576c5c493006a98149ae94bc"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,12 @@
+# Broward County recorded-OPEN hospital points
+
+## Decision and deliverables
+Selected records with source state `FL`, county `Broward`, county FIPS `12011`, and status `OPEN`; all three geography fields had to agree. Kept every source facility type rather than silently restricting to acute-care hospitals. Output: 27 points in `facilities.gpkg` (layer `hospitals`), in EPSG:4326; `audit.csv` accounts for all 1,703 source rows and records the inclusion decision and QA flags. `analysis.py` reproduces both outputs from the read-only inputs using `AGENT_DATA_DIR` and `AGENT_WORKSPACE`.
+
+## Findings
+There were 28 Broward/FL/FIPS-matching records: 27 OPEN and one CLOSED (excluded). The selected records comprise 17 general acute care, 7 psychiatric, and 2 rehabilitation facilities. Source-listed bed counts are present and positive for all 27; their sum is 6,715 (range 26–797). This is a sum of reported bed values, not verified staffed, licensed, available, or operational capacity. The closed candidate was long-term care.
+
+All 28 county-matching coordinates were finite and fell inside the supplied Broward county polygon; all 27 output points round-tripped as non-empty Point geometries. Three pairs of points are within 250 m; this is only a review flag, not a deduplication rule, and records were retained separately. Every Broward source row has the same name value, `Florida`, so names do not distinguish facilities. The selected records have no staff values and trauma level is populated for only 3/27. Raw IDs, names, coordinates, categories, status, bed field, and source field are retained; no facility names were invented.
+
+## Limitations
+The CSV provides no extraction/reference date or explicit coordinate CRS/accuracy metadata. EPSG:4326 is a working assignment based on longitude/latitude columns, plausible Florida values, and agreement with the supplied EPSG:4326 county polygon—not source certification or positional verification. The source field lists Florida Health Finder, but its records were not independently checked. `OPEN` is the recorded status only; neither current operation nor source completeness, clinical service eligibility, or capacity is established. The county point-in-polygon test checks consistency against this supplied boundary, not definitive location truth. Review generic names, proximity pairs, source vintage, and bed definitions before operational or access analysis.

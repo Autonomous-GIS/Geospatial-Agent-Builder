@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.environ['AGENT_WORKSPACE']+'/map_data.csv');print(x[x.NAME.isin(['King','Pierce','Yakima','Okanogan','Wahkiakum','San Juan','Ferry'])][['NAME','raw_total_rank_high_to_low','per_capita_rank_high_to_low','mapped_road_km','road_km_per_1000_residents']].to_string(index=False))

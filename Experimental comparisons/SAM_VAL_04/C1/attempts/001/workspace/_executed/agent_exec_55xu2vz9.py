@@ -1,0 +1,2 @@
+import pandas as pd, os
+h=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); print(h.groupby(['state','status']).size().to_string()); print(h[h.status.eq('OPEN')].groupby('county').size().sort_values(ascending=False).to_string()); print('Pima tract count',sum((gpd.read_file(os.environ['AGENT_DATA_DIR']+'/tracts_az.gpkg',columns=['STATEFP','COUNTYFP']).STATEFP=='04') & (gpd.read_file(os.environ['AGENT_DATA_DIR']+'/tracts_az.gpkg',columns=['STATEFP','COUNTYFP']).COUNTYFP=='019')))

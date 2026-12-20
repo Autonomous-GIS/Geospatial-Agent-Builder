@@ -1,0 +1,7 @@
+# Decision note
+
+Mapped the 21 records in `hospitals.csv` with `state=AZ`, `county=Pima`, and `status=OPEN`; the supplied county boundary is `GEOID 04019` in `counties.geojson`. Each record remains a separate point, located at its supplied longitude/latitude. Positive recorded `beds` values use circles whose display area is directly proportional to beds (`Matplotlib s = 720 × beds / 541 pt²`); the legend uses that same scale. Null capacity is an orange X and recorded zero is a hollow diamond, never conflated with null. The selected data contain 16 positive values (16–541 beds), 5 unknowns, and **no recorded zeros**; the zero symbol is included in the legend to make the distinction explicit, not to imply an observed zero.
+
+The Tucson inset enlarges the dense cluster without moving points. Symbols represent reported locations and capacity totals, not individual patients or within-county distribution; overlap in the Tucson cluster can obscure coincident/nearby records. One record attributed to Pima plots approximately 606 m outside the supplied county polygon; it is retained at its original coordinates and flagged on the map. This likely reflects source-location/boundary disagreement, not grounds to silently discard or relocate it.
+
+The input extract date and bed-field reference date/definition are not supplied. `OPEN`, locations, and bed values are therefore shown as recorded, not independently verified or interpreted as current available/ staffed beds. Input source attribution is retained per record in `map_data.csv`.

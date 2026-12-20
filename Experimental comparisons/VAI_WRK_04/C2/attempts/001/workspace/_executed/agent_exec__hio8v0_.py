@@ -1,0 +1,8 @@
+import os, subprocess, sys, json, csv
+ws=os.environ['AGENT_WORKSPACE']; data=os.environ['AGENT_DATA_DIR']
+r=subprocess.run([sys.executable,os.path.join(ws,'analysis.py'),'--data-dir',data,'--output-dir',ws],capture_output=True,text=True)
+print('code',r.returncode,'stderr',r.stderr[-600:]); d=json.load(open(os.path.join(ws,'reconciliation_diagnostics.json')))
+print(json.dumps({k:d[k] for k in ['window','tract_count','tract_center_overlap_cells','county_cells_without_tract_center','tract_center_cells_outside_county','tract_sum_counts','county_direct_counts','difference_counts']},indent=2))
+with open(os.path.join(ws,'tract_reconciliation.csv')) as f:
+ rows=list(csv.DictReader(f))
+for r in rows[-3:]: print(r)

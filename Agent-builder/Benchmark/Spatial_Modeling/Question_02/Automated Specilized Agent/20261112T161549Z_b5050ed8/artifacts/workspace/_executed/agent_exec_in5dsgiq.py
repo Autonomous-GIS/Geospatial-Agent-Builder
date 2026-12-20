@@ -1,0 +1,12 @@
+import os, json
+w=os.environ['AGENT_WORKSPACE']
+record={
+ 'objective':'Quantify sensitivity of 2024 PM2.5 estimates at the supplied study-area screening grid to plausible interpolation settings.',
+ 'definitions':{'outcome':'pm25_ug_m3 at eligible monitor sites','temporal_support':'2024, as identified by input filename; within-year averaging definition unavailable','observational_unit':'87 unique monitoring sites','prediction_support':'163 point locations in pm25_screen_grid.gpkg; not polygon or population-weighted means','estimand':'unsampled-location interpolated PM2.5 concentration (screening estimates), not causal effect'},
+ 'selected_method':'Transparent inverse-distance-weighted (IDW) point interpolation; sensitivity over power p={1,2,3} and nearest-monitor count k={4,8,12}; compare spatially blocked and leave-one-out validation. Distances calculated geodesically with haversine formula from longitude/latitude.',
+ 'required_inputs':[{'path':'data/pm25_2024_eligible_monitors.gpkg','date':'2024 (filename)','units':'PM2.5 ug/m3','provenance':'provided project source'}, {'path':'data/pm25_screen_grid.gpkg','date':'not applicable','units':'point locations, EPSG:4326','provenance':'provided project source'}],
+ 'verified_evidence':{'monitor_count':87,'unique_monitor_ids':87,'grid_point_count':163,'unique_grid_ids':163,'monitor_value_summary_ug_m3':{'min':3.955751,'median':6.774105,'max':10.08268},'coordinate_extent_lonlat':{'monitors':[-80.484779,39.36326,-73.75464,44.39308],'grid':[-80.13420315,39.70199916,-74.13837613,44.03934077]}},
+ 'completed_operations':[], 'unresolved_assumptions':['No original model specification or prior estimates provided; therefore this assesses a transparent screening IDW model family, not sensitivity of a previously fitted model.','No polygon boundary, population weights, or eligible population supplied; grid locations are not asserted to represent area/population totals.','Monitor temporal aggregation and completeness details are not supplied.'],
+ 'validation_gates':['preserve IDs and support','verify spatial distance calculations and nearest-neighbor logic','report spatially aware validation as distinct from random/LOO','compare pointwise sensitivity and flag sparse monitor coverage','avoid treating interpolation as causal or as individual exposure'], 'next_action':'Run IDW variants, geographic-block and LOO checks; save estimates and diagnostics.'}
+with open(os.path.join(w,'skill_task_state.json'),'w') as f: json.dump(record,f,indent=2)
+print(os.path.join(w,'skill_task_state.json'))

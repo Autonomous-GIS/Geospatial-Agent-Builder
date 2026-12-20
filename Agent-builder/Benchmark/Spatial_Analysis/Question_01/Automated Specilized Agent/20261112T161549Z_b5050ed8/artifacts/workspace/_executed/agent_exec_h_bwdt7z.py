@@ -1,0 +1,14 @@
+import os,json
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'skill_task_state.json')
+state={
+ 'objective':'Identify Brooklyn NTAs appearing relatively poorly served by mapped park properties using supplied geographic and population evidence; distinguish property proximity/coverage from public access.',
+ 'definitions':{'reporting_unit':'NYC 2020 Neighborhood Tabulation Area (NTA), Brooklyn','population':'2020-2024 ACS 5-year estimated resident population aggregated by DCP 2020 tract-to-NTA crosswalk; exploratory, not official NTA ACS estimate','park_construct':'mapped NYC Parks property/acquisition footprints; property area is not independently confirmed accessible park space','intended_inference':'descriptive screening of relative mapped property coverage/proximity, not proof of access or causal service inequity'},
+ 'selected_method':'Join supplied NTA population and park-property-area summaries by nta2020. Compute property area per resident and property share of NTA area; rank within Brooklyn and compare metrics. If geographic footprints allow, calculate distance-to-property coverage proxy, explicitly area-weighted not population-weighted and straight-line.',
+ 'required_inputs':[{'file':'nta_population_brooklyn.gpkg','date':'2020-2024 ACS 5-year; 2020 NTA geography','units':'persons and NTA polygons','provenance':'supplied; metadata cites Census ACS API, NYC DCP NTA boundaries and tract-to-NTA crosswalk'}, {'file':'park_property_area_nta.gpkg','date':'supplied snapshot','units':'m² and NTA area fraction','provenance':'supplied; NYC Parks mapped property footprints / NTA overlay'}, {'file':'park_property_footprints_nyc.gpkg','date':'supplied snapshot','units':'polygon footprints','provenance':'supplied; metadata states NYC Parks property/acquisition, public accessibility not certified'}],
+ 'verified_evidence':{'file_inventory':['nta_population_brooklyn.gpkg','park_property_area_nta.gpkg','park_property_footprints_nyc.gpkg','nta_population_brooklyn.gpkg.metadata.json'],'population_features':69,'park_area_summary_features':201,'park_footprint_features':2061,'CRS':'EPSG:4326'},
+ 'completed_operations':['Inspected supplied file/layer schemas and CRS','Read metadata caveat: tract-based ACS aggregation exploratory, MOEs not propagated; parks are property area, not verified accessible park space'],
+ 'unresolved_assumptions':['Need verify join coverage and park feature filtering; population spatial distribution within NTA unavailable','Straight-line buffer threshold if used is a screening proxy, not network travel access'],
+ 'validation_gates':['Confirm Brooklyn joins and missing values','Recompute or check representative area metrics; verify not double counting geometries if calculating proximity','Sensitivity to chosen coverage/proximity metric'],
+ 'next_action':'Join and summarize values; assess footprint-based proximity if valid and report limits.'}
+json.dump(state,open(p,'w'),indent=2)
+print(p)

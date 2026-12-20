@@ -1,0 +1,50 @@
+        determinant = abs(raster.transform.a * raster.transform.e - raster.transform.b * raster.transform.d)
+        if raster.crs is None or not raster.crs.is_projected:
+            raise ValueError("Raster CRS must be projected to calculate square-metre areas")
+        axes = raster.crs.axis_info
+        factors = [a.unit_conversion_factor for a in axes[:2]]
+        if len(factors) < 2 or any(f is None for f in factors):
+            raise ValueError("Could not determine projected CRS linear units")
+        pixel_area_m2 = determinant * factors[0] * factors[1]
+        if not math.isfinite(pixel_area_m2) or pixel_area_m2 <= 0:
+            raise ValueError("Invalid raster pixel area")
+
+        valid_counts = np.zeros(n, dtype=np.int64)
+        developed_counts = np.zeros(n, dtype=np.int64)
+        # Explicit bounded tiles; 512 is aligned to this input's native tile layout.
+        for row_off in range(0, raster.height, window_size):
+          for col_off in range(0, raster.width, window_size):
+            win = rasterio.windows.Window(
+                col_off, row_off,
+                min(window_size, raster.width - col_off),
+                min(window_size, raster.height - row_off),
+            )
+            arr = raster.read(1, window=win)
+            valid = raster.read_masks(1, window=win) > 0
+            if not valid.any():
+                continue
+            bounds = rasterio.windows.bounds(win, raster.transform)
+            tile_box = box(*bounds)
+            # A bbox prefilter avoids rasterizing every county geometry in every tile.
+            shapes = []
+            ids = []
+            for i, (_, _, geom, gbounds) in enumerate(selected):
+                if tile_box.intersects(box(*gbounds)):
+                    shapes.append((geom, i + 1))
+                    ids.append(i + 1)
+            if not shapes:
+                continue
+            labels = rasterize(
+                shapes,
+                out_shape=arr.shape,
+                transform=rasterio.windows.transform(win, raster.transform),
+                fill=0,
+                all_touched=False,
+                dtype="int32",
+            )
+            in_tract = valid & (labels > 0)
+            if not in_tract.any():
+                continue
+            valid_counts += np.bincount(labels[in_tract], minlength=n + 1)[1:n + 1]
+            developed = in_tract & np.isin(arr, developed_classes)
+            if developed.any():

@@ -1,0 +1,336 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_w43lw5_w/skills/python-gis-geographic-identifiers_r001/SKILL.md",
+    "skill_sha256": "c5e2b68b70d2cf91fdc2cc3cb85f0c036604a38814683a042f2f934afc345336",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "71c4d303bff6d879f46940d911ec3cef541a020803e41fe4169df8d598f0b156",
+      "identifier_cases.json": "fa6d181dde732e027bab1a5e52970562f1102ccfb15251d63a3a1ce662973409",
+      "identifier_tools.py": "da13df5007a8bd48708a4d90ca49aafa2c7ce7720ec2f3eadd7d649083d17a21"
+    },
+    "goal_sha256": "5406d35df6f52a9bc95500378418f4b3659f42128842730615a5c57842a7dc1c",
+    "rule_sha256": "e86a81a40ca14df0322668c5fa1cb9f1d76950748d8c487fd05bba2183327fc8",
+    "limitations": [
+      "Broad, system-agnostic guidance; authority, identifier semantics, vintages, and crosswalks remain dataset- and jurisdiction-specific.",
+      "Self-authored checks cover the included pandas join helper only; no independently supplied reference suite, external evaluation, or comparative effectiveness test was available.",
+      "No exhaustive compatibility testing across GeoPandas, GDAL/OGR drivers, spreadsheet software, or output formats was performed.",
+      "Census guidance is a US-specific example and must not be generalized as a universal code standard."
+    ],
+    "export_hashes": {
+      "SKILL.md": "c5e2b68b70d2cf91fdc2cc3cb85f0c036604a38814683a042f2f934afc345336",
+      "identifier_cases.json": "fa6d181dde732e027bab1a5e52970562f1102ccfb15251d63a3a1ce662973409",
+      "identifier_tools.py": "da13df5007a8bd48708a4d90ca49aafa2c7ce7720ec2f3eadd7d649083d17a21"
+    }
+  },
+  "goal": {
+    "title": "Python GIS geographic identifier management",
+    "purpose": "Equip a Python-based GIS agent to select, implement, and verify robust geographic identifier handling across geospatial datasets.",
+    "intended_tasks": [
+      "Inspect identifier fields and source metadata in tabular and spatial datasets",
+      "Normalize identifiers without destroying meaningful distinctions",
+      "Match and join datasets using geographic identifiers",
+      "Validate identifier uniqueness, coverage, geographic level, and join outcomes",
+      "Document provenance, assumptions, and unresolved matching ambiguity"
+    ],
+    "context": "Broad reusable capability, not a specific jurisdiction, dataset, or identifier system. Anticipate Python GIS workflows using pandas/geopandas and common spatial formats; identifiers may be codes, names, or composite keys and may encode administrative geography or other geographic units.",
+    "limits": [
+      "Do not infer a single country, administrative hierarchy, code system, or schema without evidence",
+      "Do not treat names or coordinates as interchangeable with authoritative identifiers",
+      "Do not silently convert identifiers to numeric values or strip meaningful leading zeros",
+      "Do not claim authoritative equivalence, temporal validity, or legal status absent appropriate source metadata",
+      "Do not prescribe a fixed output schema or one matching method for every task"
+    ],
+    "decisions": [
+      {
+        "id": "identify_system",
+        "question": "How should an agent identify the identifier's system, geographic level, and temporal/authority context before using it?",
+        "why_it_matters": "Same-looking values can belong to different systems, levels, vintages, or code spaces; mistaken equivalence creates plausible but wrong joins.",
+        "verification": "Check dataset documentation, field metadata, code lists, jurisdiction and vintage; compare sampled values and geometry to an authoritative source where available. Explicitly mark unresolved context."
+      },
+      {
+        "id": "preserve_normalize",
+        "question": "Which identifier transformations are safe, and how should identifiers be represented in Python?",
+        "why_it_matters": "Numeric coercion, trimming, case changes, punctuation removal, or padding can collapse distinct identifiers or erase leading zeros.",
+        "verification": "Retain raw values; define reversible/documented normalization; compare distinct counts and collision groups before/after; test representative and edge values including nulls and leading zeros."
+      },
+      {
+        "id": "choose_match",
+        "question": "When should exact key joins, crosswalks, name-based resolution, or spatial matching be used?",
+        "why_it_matters": "Matching method determines error modes and whether results are authoritative, ambiguous, or merely approximate.",
+        "verification": "Use documented crosswalks for system/vintage changes; test key uniqueness and coverage; for fuzzy/spatial candidates inspect ambiguity and geography; validate against independent attributes or samples."
+      },
+      {
+        "id": "validate_join",
+        "question": "How should an agent validate identifier-based joins and report unmatched, duplicated, and ambiguous records?",
+        "why_it_matters": "Many-to-many expansion, dropped records, and geographic level mismatches can go unnoticed in otherwise successful Python joins.",
+        "verification": "Assert expected cardinality, report match coverage and unmatched records on both sides, inspect duplicate keys and row-count changes, and check geometry/attributes against independent expectations."
+      },
+      {
+        "id": "implementation",
+        "question": "What implementation patterns and output/provenance practices make identifier workflows safe and reproducible in Python GIS?",
+        "why_it_matters": "I/O inference, CRS/geometry operations, and undocumented transformations can undermine correct identifier logic and reproducibility.",
+        "verification": "Use explicit dtypes and merge validation; preserve raw inputs and transformation metadata; re-read saved outputs and rerun invariants; test nulls, duplicates, and boundary cases."
+      }
+    ]
+  },
+  "rules": {
+    "establish-geography-before-equating": {
+      "id": "establish-geography-before-equating",
+      "decision_id": "identify_system",
+      "trigger": "An identifier field is proposed as a join key or appears to encode geography.",
+      "action": "Establish the code system/namespace, geographic entity type and level, jurisdiction, issuing authority, and relevant vintage or effective date from documentation/code lists. Treat similarly formatted identifiers as distinct unless an authoritative specification or crosswalk establishes equivalence. Record unresolved items and avoid asserting temporal/legal equivalence.",
+      "limits": "Census GEOID/FIPS/GNIS are examples, not universal identifiers; some code components are only unique within parent areas and systems differ in assignment methodology.",
+      "evidence": [
+        {
+          "source_id": "src_19cf171faba72bb9",
+          "text_sha256": "822109b2ea334987620acce555640f828d3dfd7b8517004436e51c4f3e4ce58b",
+          "quote": "FIPS codes for smaller geographic entities are usually unique within larger geographic entities. For example, FIPS state codes are unique within nation and FIPS county codes are unique within state. Since counties nest within states, a full county FIPS code identifies both the state and the nesting county.",
+          "url": "https://census.gov/programs-surveys/geography/guidance/geo-identifiers.html",
+          "title": "Understanding Geographic Identifiers (GEOIDs)"
+        },
+        {
+          "source_id": "src_19cf171faba72bb9",
+          "text_sha256": "822109b2ea334987620acce555640f828d3dfd7b8517004436e51c4f3e4ce58b",
+          "quote": "The American National Standards Institute (ANSI), US Census Bureau, US Department of Education, US Geological Survey (USGS) and individual states all maintain GEOIDs contained in census products.",
+          "url": "https://census.gov/programs-surveys/geography/guidance/geo-identifiers.html",
+          "title": "Understanding Geographic Identifiers (GEOIDs)"
+        }
+      ],
+      "verification": "Inspect source metadata, code lists, entity level, jurisdiction, and vintage. Compare representative identifiers and names/geometry to the documented authority. Test uniqueness only at the declared level and flag unresolved system/version."
+    },
+    "preserve-identifiers-as-text": {
+      "id": "preserve-identifiers-as-text",
+      "decision_id": "preserve_normalize",
+      "trigger": "Loading or normalizing geographic identifiers from CSV, Excel, shapefile, GeoPackage, database, or another source.",
+      "action": "Represent identifiers as strings; preserve an untouched raw field and make a separately named normalized key only for documented, system-specific transformations. Do not numeric-cast, pad, strip punctuation, casefold, Unicode-normalize, or remove whitespace unless the specification confirms it is safe. Compare distinct values and detect normalization collisions before joining.",
+      "limits": "Trimming known accidental whitespace may be appropriate but must be explicit. Padding is valid only when the authoritative schema defines fixed width and no other representation semantics are lost. Some file formats or spreadsheet software may already have altered identifiers before Python reads them.",
+      "evidence": [
+        {
+          "source_id": "src_19cf171faba72bb9",
+          "text_sha256": "822109b2ea334987620acce555640f828d3dfd7b8517004436e51c4f3e4ce58b",
+          "quote": "To make these county FIPS codes unique, the state FIPS codes are added to the front of each county (01001, 02001, 04001, etc), where the first two digits refer to the state the county is in and the last three digits refer specifically to the county.",
+          "url": "https://census.gov/programs-surveys/geography/guidance/geo-identifiers.html",
+          "title": "Understanding Geographic Identifiers (GEOIDs)"
+        }
+      ],
+      "verification": "Read representative values with explicit string dtype where supported; inspect leading zeros and missingness. Compare raw and normalized nunique counts; group raw values by normalized key and investigate every many-to-one collision. Verify key format against the code list."
+    },
+    "select-match-evidence": {
+      "id": "select-match-evidence",
+      "decision_id": "choose_match",
+      "trigger": "The target records have different key formats, code vintages, or no shared exact identifier.",
+      "action": "Prefer a documented authoritative crosswalk when code systems or vintages differ. Use exact joins only after establishing common namespace, level, vintage, and key semantics. Use names for candidate generation or corroboration, not silent authoritative assignment. Use spatial predicates only when spatial relation is the intended criterion or as a candidate check; inspect boundary/multiple-match cases and keep spatially inferred matches distinct from authoritative code matches.",
+      "limits": "No geometry predicate generally proves identifier equivalence; spatial joins may be many-to-many, depend on CRS/geometry quality and predicate, and GeoPandas operations are planar. Crosswalks can be many-to-many or time dependent; preserve their provenance and match weights/relationship types.",
+      "evidence": [
+        {
+          "source_id": "src_19cf171faba72bb9",
+          "text_sha256": "822109b2ea334987620acce555640f828d3dfd7b8517004436e51c4f3e4ce58b",
+          "quote": "GEOIDs are very important for understanding and interpreting geographic and demographic data and their relationship to one another. Data users rely on GEOIDs to join the appropriate demographic data from censuses and surveys, such as the American Community Survey (ACS), to various levels of geography for data analysis, interpretation and mapping.",
+          "url": "https://census.gov/programs-surveys/geography/guidance/geo-identifiers.html",
+          "title": "Understanding Geographic Identifiers (GEOIDs)"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "predicate string, default \u2018intersects\u2019 Binary predicate. Valid values are determined by the spatial index used. You can check the valid values in left_df or right_df as left_df.sindex.valid_query_predicates or right_df.sindex.valid_query_predicates",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Record the selected method and its authority. For exact keys, check overlap and uniqueness/cardinality. For crosswalks, inspect relationship type and effective dates. For name/spatial candidates, retain ambiguity and validate independently with geography/attributes; do not auto-resolve tied candidates."
+    },
+    "guard-and-audit-merges": {
+      "id": "guard-and-audit-merges",
+      "decision_id": "validate_join",
+      "trigger": "Performing a pandas or GeoPandas attribute join using geographic identifiers.",
+      "action": "Exclude or explicitly segregate null join keys before merging; use pandas merge(validate=...) to assert intended cardinality and indicator=True (or named indicator) to audit matched/left-only/right-only records. Compare result row counts and distinct entity counts with expectations; inspect duplicate keys and report both-side unmatched keys rather than hiding them via inner joins.",
+      "limits": "Pandas matches null keys to null keys unlike typical SQL semantics; validation checks key cardinality but cannot establish geographic correctness. many_to_many is permitted without a uniqueness check. Choose join type/cardinality based on data model, not convenience.",
+      "evidence": [
+        {
+          "source_id": "src_537149d9fcce006d",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "If both key columns contain rows where the key is a null value, those rows will be matched against each other. This is different from usual SQL join behaviour and can lead to unexpected results.",
+          "url": "http://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "pandas 3.1.0 documentation"
+        },
+        {
+          "source_id": "src_537149d9fcce006d",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "\u201cmany_to_one\u201d or \u201cm:1\u201d: check if merge keys are unique in right dataset.",
+          "url": "http://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "pandas 3.1.0 documentation"
+        },
+        {
+          "source_id": "src_537149d9fcce006d",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "If True, adds a column to the output DataFrame called \u201c_merge\u201d with information on the source of each row.",
+          "url": "http://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "pandas 3.1.0 documentation"
+        }
+      ],
+      "verification": "For a left-preserving m:1 join, confirm output rows equal left input rows, indicator counts are plausible, right-side keys are unique, nulls were not accidentally matched, and sample joined names/geometries agree with an independent source. Quantify and investigate unmatched records."
+    },
+    "reproducible-io-and-provenance": {
+      "id": "reproducible-io-and-provenance",
+      "decision_id": "implementation",
+      "trigger": "Building a repeatable identifier workflow or delivering derived GIS data.",
+      "action": "Use explicit input field types where possible; keep identifiers in text columns and retain source values. Record source, authority, system/level, vintage, normalization steps, crosswalk provenance, software versions, join keys/cardinality, and match/unmatched counts. Save derived datasets with stable identifier fields and reread outputs to confirm values/dtypes and core invariants.",
+      "limits": "Format drivers may impose field-name/width/type constraints or coerce fields; file writing does not guarantee all consumers preserve text identically. Validate the actual target format and consumer, especially CSV/spreadsheets and shapefile limitations.",
+      "evidence": [
+        {
+          "source_id": "src_537149d9fcce006d",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "If both key columns contain rows where the key is a null value, those rows will be matched against each other. This is different from usual SQL join behaviour and can lead to unexpected results.",
+          "url": "http://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "pandas 3.1.0 documentation"
+        }
+      ],
+      "verification": "Round-trip read the delivered file using the intended driver/engine; compare identifier strings and counts with in-memory output, check nulls/duplicates/cardinality, geometry CRS/validity where relevant, and retain a concise provenance log."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "valid_m1_left_keeps_rows",
+          "reference": "Self-authored invariant: a many-to-one left join retains each input row and text identifiers including leading zeroes.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": 3,
+            "indicators": [
+              "both",
+              "both",
+              "both"
+            ],
+            "ids": [
+              "001",
+              "002",
+              "002"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": 3,
+            "indicators": [
+              "both",
+              "both",
+              "both"
+            ],
+            "ids": [
+              "001",
+              "002",
+              "002"
+            ]
+          }
+        },
+        {
+          "id": "null_rejected_instead_of_matched",
+          "reference": "Self-authored counterexample based on pandas documented behavior: null keys can match; helper rejects them pending explicit handling.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "ValueError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "ValueError"
+          }
+        },
+        {
+          "id": "duplicate_lookup_rejected",
+          "reference": "Self-authored cardinality test: pandas many_to_one validation requires right-side keys unique.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "MergeError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "MergeError"
+          }
+        },
+        {
+          "id": "missing_column_rejected",
+          "reference": "Self-authored input validation case: undeclared/missing key must fail before join.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "KeyError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "KeyError"
+          }
+        },
+        {
+          "id": "composite_key_works",
+          "reference": "Self-authored test: composite keys permit component-local codes with duplicate state values and preserve text.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": 2,
+            "indicators": [
+              "both",
+              "both"
+            ],
+            "ids": [
+              [
+                "01",
+                "001"
+              ],
+              [
+                "01",
+                "002"
+              ]
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": 2,
+            "indicators": [
+              "both",
+              "both"
+            ],
+            "ids": [
+              [
+                "01",
+                "001"
+              ],
+              [
+                "01",
+                "002"
+              ]
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/identifier_tools.py": "da13df5007a8bd48708a4d90ca49aafa2c7ce7720ec2f3eadd7d649083d17a21"
+      },
+      "suite_sha256": "b4360981c10577e2b3a4fd4cfb1df75fd6502627b23b1befa5a789bf8c1bf584",
+      "draft_sha256": "71c4d303bff6d879f46940d911ec3cef541a020803e41fe4169df8d598f0b156",
+      "asset_hashes": {
+        "SKILL.md": "71c4d303bff6d879f46940d911ec3cef541a020803e41fe4169df8d598f0b156",
+        "identifier_cases.json": "fa6d181dde732e027bab1a5e52970562f1102ccfb15251d63a3a1ce662973409",
+        "identifier_tools.py": "da13df5007a8bd48708a4d90ca49aafa2c7ce7720ec2f3eadd7d649083d17a21"
+      },
+      "goal_sha256": "5406d35df6f52a9bc95500378418f4b3659f42128842730615a5c57842a7dc1c",
+      "rule_sha256": "e86a81a40ca14df0322668c5fa1cb9f1d76950748d8c487fd05bba2183327fc8"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

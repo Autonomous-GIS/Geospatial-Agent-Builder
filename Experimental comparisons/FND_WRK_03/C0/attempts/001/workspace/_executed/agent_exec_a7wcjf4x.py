@@ -1,0 +1,3 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; t=pd.read_csv(w+'/tract_accounts.csv'); c=pd.read_csv(w+'/county_reconciliation.csv')
+print(t.shape,t.head(2).to_string(index=False));print(c.shape,c.head(2).to_string(index=False));print('land diff sum from file',c.developed_land_difference_acres_county_minus_tract.sum(),'pct pop tot',c.population_difference_2024_minus_tract_acs.sum()); print(open(w+'/workflow.md').read()[-800:])

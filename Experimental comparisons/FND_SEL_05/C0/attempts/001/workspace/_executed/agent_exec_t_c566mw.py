@@ -1,0 +1,3 @@
+import os,pandas as pd
+h=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); x=h[(h.state=='WA')&(h.status=='OPEN')];print(x.type.value_counts(dropna=False).to_string());print(x.groupby('type').beds.agg(['count','size','sum']).to_string());
+d=pd.read_csv(os.environ['AGENT_WORKSPACE']+'/results.csv'); print('missing beds count hist',d.facilities_with_missing_beds_within_10km.value_counts().to_dict());print('zero values count',(d.known_beds_within_10km==0).sum());

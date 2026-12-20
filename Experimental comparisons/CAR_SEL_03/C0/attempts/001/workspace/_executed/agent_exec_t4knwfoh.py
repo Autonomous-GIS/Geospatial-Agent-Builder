@@ -1,0 +1,2 @@
+import os, subprocess, sys, pandas as pd
+w=os.environ['AGENT_WORKSPACE']; r=subprocess.run([sys.executable,os.path.join(w,'analysis.py')],capture_output=True,text=True); print(r.returncode,r.stdout,r.stderr[:500]); d=pd.read_csv(os.path.join(w,'map_data.csv'),dtype={'tract_geoid':str}); print('CSV',d.shape,d.columns.tolist(),'geoid',d.tract_geoid.iloc[0],d.tract_geoid.iloc[-1], 'missing',d.isna().sum().to_dict(), 'sum',d.residents_below_poverty_est.sum())

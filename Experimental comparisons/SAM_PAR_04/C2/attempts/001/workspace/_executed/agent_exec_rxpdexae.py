@@ -1,0 +1,12 @@
+import os,pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); p=w/'analysis.py'; s=p.read_text()
+s=s.replace('Mapped road length/concentration around OPEN Centre County, PA hospitals.', 'Mapped road-line length/concentration around OPEN Centre County, PA hospitals.')
+s=s.replace('    roads = roads.loc[roads.geometry.notna() & ~roads.geometry.is_empty].copy()\n', '    roads = roads.loc[roads.geometry.notna() & ~roads.geometry.is_empty].copy()\n    if not roads.geometry.is_valid.all():\n        raise ValueError("Invalid road geometry in local subset")\n')
+s=s.replace('"road_subset_bbox_records":len(roads),"eligible_MTFCC"', '"road_subset_bbox_records":len(roads),"local_invalid_geometry_count":int((~roads.geometry.is_valid).sum()),"eligible_MTFCC"')
+p.write_text(s)
+n=w/'decision_note.md'; t=n.read_text().replace('road centerline lengths were clipped', 'mapped road-line lengths were clipped')
+t=t.replace('Source coincident lines were retained in the primary results.', 'Source coincident lines were retained in the primary results; line segments were intersected with each buffer (point-only contacts contribute zero length).')
+t=t.replace('Exact-coincident eligible line geometries with distinct IDs were preserved', 'Byte-identical eligible line geometries with distinct IDs were preserved')
+t=t.replace('a sensitivity counting each exact geometry once', 'a sensitivity counting each byte-identical geometry once')
+n.write_text(t)
+print('words',len(t.split()),'centerline refs', 'centerline' in p.read_text())

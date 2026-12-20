@@ -1,0 +1,2 @@
+import os,pandas as pd, numpy as np
+w=os.environ['AGENT_WORKSPACE']; r=pd.read_csv(os.path.join(w,'results.csv')); print(r[['site_num','latitude','longitude','observed_days','records','pocs','pm25_mean_2024','developed_pct_1000m','spearman_rho_1000m','spearman_exact_p_1000m','pearson_r_1000m','spearman_loo_min_1km','spearman_loo_max_1km']].to_string(index=False)); print('site ranges',r.latitude.max()-r.latitude.min(),r.longitude.max()-r.longitude.min()); print('files',[(x,os.path.getsize(os.path.join(w,x))) for x in ['analysis.py','results.csv','analysis_summary.json']])

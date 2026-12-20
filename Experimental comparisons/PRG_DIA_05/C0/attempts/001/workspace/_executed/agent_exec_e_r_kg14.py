@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE'];d=os.environ['AGENT_DATA_DIR'];x=pd.read_csv(w+'/results.csv',dtype={'nearest_hospital_id':str});h=pd.read_csv(d+'/hospitals.csv',dtype={'hospital_id':str});a=set(x.nearest_hospital_id);b=set(h.loc[(h.state=='AZ')&(h.status=='OPEN'),'hospital_id']);print(len(a),len(b),'missing',list(a-b)[:20]);print('example',repr(next(iter(a))),repr(next(iter(b))))

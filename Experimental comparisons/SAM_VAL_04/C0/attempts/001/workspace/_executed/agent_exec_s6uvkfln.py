@@ -1,0 +1,3 @@
+import pandas as pd,os
+r=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv'))
+print(r.head(3).to_string(index=False));print('identical nearest hospital IDs', (r.projected_hospital_id==r.geodesic_hospital_id).all()); print(r.geodesic_hospital_state.value_counts().to_dict()); print('over .01km',sum(r.absolute_difference_km>.01)); print('>0.005',sum(r.absolute_difference_km>.005)); print('csv columns',r.columns.tolist())

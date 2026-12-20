@@ -1,0 +1,297 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_dpy6mmqx/skills/python-road-length-gis_r001/SKILL.md",
+    "skill_sha256": "e4eb920e242c468e3d9f7ec6f85d489995fbef8bfbe99122edcf9bf4ddd817dd",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "d551b09807541b6dcee65a480b5d6ee50488daf5da51b4c90726d1496ffed9cb",
+      "road_length.py": "52f280f50cab819f79e2ea0bf131fceae4cc03cfa8d8af8b47ed258d7d9dcb08",
+      "road_length_cases.json": "5797a28a2852080d59419ec0533ab9e440aaddcbd648f5b423da14c6302f4612"
+    },
+    "goal_sha256": "8c027ad0ad158569f6005e6fabcc475f4fa35d0a84b5918109978af3d793f8eb",
+    "rule_sha256": "d380e620682781cde6661dbf78f5c970ec4fab85ecb8e863e24685d05620cde9",
+    "limitations": [
+      "All executable checks were self-authored analytic and misuse cases; no independently supplied reference suite or external review was available.",
+      "Tests validate helper behavior for CRS category/unit conversion, missing/empty geometry, and geometry type; they do not establish correct CRS selection, network semantics, projection suitability, or authoritative source accuracy.",
+      "No unseen-task evaluation or measured comparison against a baseline was performed.",
+      "The example EPSG:326xx is explicitly a placeholder and must be replaced after extent/area-of-use assessment."
+    ],
+    "export_hashes": {
+      "SKILL.md": "e4eb920e242c468e3d9f7ec6f85d489995fbef8bfbe99122edcf9bf4ddd817dd",
+      "road_length.py": "52f280f50cab819f79e2ea0bf131fceae4cc03cfa8d8af8b47ed258d7d9dcb08",
+      "road_length_cases.json": "5797a28a2852080d59419ec0533ab9e440aaddcbd648f5b423da14c6302f4612"
+    }
+  },
+  "goal": {
+    "title": "Python GIS road-length measurement",
+    "purpose": "Build reusable, evidence-grounded guidance for measuring road lengths from GIS vector data with Python, including CRS choice, geometry preparation, aggregation, interpretation, and verification.",
+    "intended_tasks": [
+      "Measure lengths for individual road features and aggregate by categories or regions",
+      "Choose defensible projected coordinate systems and distinguish planar from geodesic length",
+      "Inspect and repair relevant geometry issues without silently changing analytical meaning",
+      "Implement measurements with common Python GIS libraries and validate outputs"
+    ],
+    "context": "Assume a future GIS agent receives road vector data and a measurement request, but schema, locale, CRS, required units, and accuracy requirements are not pre-specified. It should inspect inputs and state assumptions rather than infer them. Scope is vector road geometries and length measurement; not network routing, travel distance, surveying-grade adjustment, or authoritative legal boundary determination.",
+    "limits": [
+      "Do not assume a particular country, CRS, geometry schema, or road-class semantics.",
+      "Do not treat coordinate units as metres merely because coordinates look plausible.",
+      "Do not prescribe one universal projection or tolerance; select based on area of use and accuracy need.",
+      "Do not silently repair, snap, deduplicate, dissolve, or filter roads in ways that change measured length.",
+      "Measurements are only as authoritative as source geometry, source scale, and modeling choices."
+    ],
+    "decisions": [
+      {
+        "id": "crs_method",
+        "question": "Should the requested measurement use planar length in a suitable projected CRS or geodesic length, and what CRS transformation is defensible?",
+        "why_it_matters": "Length in angular coordinates is not meaningful as a linear distance, and unsuitable projections can materially distort results.",
+        "verification": "Inspect source CRS and area of use; transform to an appropriate projected CRS or use an ellipsoidal/geodesic method; compare a representative sample or independent calculation and confirm units."
+      },
+      {
+        "id": "geometry_scope",
+        "question": "Which features and geometry components count as roads, and which geometry anomalies or duplicate representations require handling?",
+        "why_it_matters": "Filtering multipart, null, invalid, overlapping, duplicated, or non-road features can change totals as much as the length algorithm.",
+        "verification": "Report feature counts and inclusion criteria; inspect null/empty/invalid geometries, geometry types, duplicates, and unexpected length distributions; compare totals before and after any alteration."
+      },
+      {
+        "id": "aggregation_units",
+        "question": "How should per-feature measurements be aggregated and assigned units while preserving the requested grouping?",
+        "why_it_matters": "Unit conversion, double counting, and incorrect spatial or attribute grouping can produce plausible but wrong summaries.",
+        "verification": "Check sum of grouped totals against included per-feature total, verify output units and missing group values, and spot-check selected features."
+      },
+      {
+        "id": "quality_assurance",
+        "question": "What independent checks are adequate to catch CRS, geometry, unit, and implementation errors?",
+        "why_it_matters": "Code execution alone does not establish that measurements have the intended geographic meaning.",
+        "verification": "Use coordinate/CRS sanity checks, known or independently computed sample lengths, invariants and totals, plus documented assumptions and provenance."
+      }
+    ]
+  },
+  "rules": {
+    "prefer-suitable-planar-crs": {
+      "id": "prefer-suitable-planar-crs",
+      "decision_id": "crs_method",
+      "trigger": "Roads are in a compact or regional extent and a defensible local projected CRS is available, with acceptable scale distortion for the task.",
+      "action": "Transform a copy of the GeoDataFrame to an appropriate projected CRS, then use geometry.length; confirm the projected CRS linear units and convert explicitly (for example, feet to metres if required). Use estimate_utm_crs only as a candidate for a local dataset, not as a universal answer. If accuracy is sensitive, broad-area, polar, or crosses projection zones, use a fit-for-purpose CRS or ellipsoidal geodesic measurement and compare controls.",
+      "limits": "Never use planar .length on longitude/latitude degrees as a road distance. CRS metadata must be trustworthy; to_crs transforms coordinates but cannot correct mislabeled coordinates. GeoPandas/Shapely planar length ignores Z. Reprojection transforms vertices and treats connecting segments as straight in source coordinates, so sparse/long segments and dateline or projection-boundary crossings may need densification or specialist handling.",
+      "evidence": [
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Length may be invalid for a geographic CRS using degrees as units; use GeoSeries.to_crs() to project geometries to a planar CRS before using this function. Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_f52110968f29b23b",
+          "text_sha256": "db5764dd54901763937321863dfe8be300ce14089eb107d0ae80a240b65d5de3",
+          "quote": "estimated UTM CRS based on the bounds of the dataset.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.estimate_utm_crs.html",
+          "title": "GeoPandas 1.1.3+0.gf5fe3ff.dirty documentation"
+        },
+        {
+          "source_id": "src_cf916556a9883ede",
+          "text_sha256": "e5910d09d4b0f8d67afe53bb8928adc6e55af8d096a46348564c399bc866976f",
+          "quote": "All segments joining points are assumed to be lines in the current projection, not geodesics. Objects crossing the dateline (or other projection boundary) will have undesirable behavior.",
+          "url": "https://geopandas.org/en/v0.10.1/docs/reference/api/geopandas.GeoDataFrame.to_crs.html",
+          "title": "GeoPandas 0.10.1+0.gf9e1681.dirty documentation"
+        }
+      ],
+      "verification": "Inspect declared CRS, axis units, area of use, and total bounds; ensure study extent falls within selected CRS. Confirm measured outputs are finite/nonnegative and expressed in intended units. Spot-check representative short/long roads using an independent geodesic calculation or known control; quantify differences against task tolerance and inspect unusual crossing cases."
+    },
+    "select-road-features-with-audit": {
+      "id": "select-road-features-with-audit",
+      "decision_id": "geometry_scope",
+      "trigger": "A length request depends on selecting roads or handling null, empty, multipart, duplicated, or anomalous features.",
+      "action": "Define the feature inclusion rule from the requested road definition and available attributes; inspect geometry types and counts. Keep a per-feature length before any dissolve or overlay. Treat null/unknown and empty geometries separately, and report them rather than silently substituting zero or dropping them. Review duplicate candidates and invalid geometries; only repair/deduplicate after establishing intended network semantics and preserving an audit trail.",
+      "limits": "Geometry validity alone does not decide whether a feature is a road, a duplicate, a divided carriageway, overlapping representation, or an erroneous record. A multipart line length is the sum of its components; do not explode/dissolve unless the output requires it. Repairs may alter geometry or type. Do not interpret topological overlap as duplicate without domain evidence.",
+      "evidence": [
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "Empty geometries are actual geometry objects but that have no coordinates",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "Missing geometries are unknown values in a GeoSeries.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Return a Series containing the length of each geometry expressed in the units of the CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Record source feature count, included count, null and empty count, geometry-type counts, excluded IDs/reasons, and any repair or duplicate policy. Check that line/multiline features have finite nonnegative lengths; inspect extreme values and compare totals with/without disputed records."
+    },
+    "compute-geodesic-when-fit": {
+      "id": "compute-geodesic-when-fit",
+      "decision_id": "crs_method",
+      "trigger": "A suitable local projected CRS is unavailable or its distortion is unacceptable; or task explicitly requests ellipsoidal/geodesic surface length.",
+      "action": "Use pyproj.Geod.geometry_length on line geometries whose coordinates have first been transformed into longitude/latitude on the intended geodetic datum; select the ellipsoid consistent with that datum. For GeoDataFrame data, transform to an appropriate geographic CRS (not set_crs) before applying, then document ellipsoid and units. Consider segment densification where source segments represent projected straight paths rather than geodesics.",
+      "limits": "Geodesic length is not automatically the right answer if source segments represent straight lines in a projected CRS or observed road shape with intermediate vertices; coordinate datum/axis order must be correct. It is not 3D road-surface length or network travel distance. In pyproj documentation, geometry_length returns metres; do not apply a metre conversion twice.",
+      "evidence": [
+        {
+          "source_id": "src_a36915c61081e0fe",
+          "text_sha256": "d954c22d95a0f6ff128475cb388d9d6f504587075a4e5df472e502b052b3a1e8",
+          "quote": "Returns the geodesic length (meters) of the shapely geometry.",
+          "url": "https://pyproj4.github.io/pyproj/stable/api/geod.html",
+          "title": "Geod - pyproj 3.7.2 documentation"
+        },
+        {
+          "source_id": "src_a36915c61081e0fe",
+          "text_sha256": "d954c22d95a0f6ff128475cb388d9d6f504587075a4e5df472e502b052b3a1e8",
+          "quote": "Calculate the distances between points along a line (meters).",
+          "url": "https://pyproj4.github.io/pyproj/stable/api/geod.html",
+          "title": "Geod - pyproj 3.7.2 documentation"
+        }
+      ],
+      "verification": "Test a known geodesic control and one representative road; confirm coordinates are longitude/latitude, intended ellipsoid is used, and returned units are metres. Compare projected and geodesic results for sample features and explain differences in relation to projection distortion and line-segment interpretation."
+    },
+    "aggregate-with-units-and-attribution": {
+      "id": "aggregate-with-units-and-attribution",
+      "decision_id": "aggregation_units",
+      "trigger": "Per-feature road lengths need to be summarized by road attributes or administrative areas.",
+      "action": "Compute per-feature lengths first in one declared measurement model and unit. Aggregate the length column by requested attribute keys, explicitly retaining or excluding null keys. For regions, determine whole-feature assignment versus portion-in-region length: use a documented unique assignment criterion or intersect/clip linework with polygon boundaries and measure clipped segments. Audit spatial join multiplicity; reconcile grouped sums to the relevant per-feature or clipped-feature baseline.",
+      "limits": "Do not sum per-feature length multiple times due to many-to-many joins, overlapping polygons, duplicated roads, or unhandled shared-boundary cases. Do not compare totals in different units/CRSs or silently coerce missing group values. Regional allocation of whole roads is not the same statistic as road length physically inside each region.",
+      "evidence": [
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Return a Series containing the length of each geometry expressed in the units of the CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_2a8dc3d4ac67573b",
+          "text_sha256": "ca2e29582bdd3f3f9109597cbf3b69089327fbbbd4b7101e5889f518487a8f47",
+          "quote": "Spatial join of two GeoDataFrames.",
+          "url": "https://geopandas.org/en/v1.1.4/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Check each feature ID occurs exactly as intended in the grouping table; report unmatched and multiple region matches. Confirm grouped totals reconcile with the included feature total for attribute groups, or with total clipped length for portion-in-region summaries. Validate units and missing-key handling."
+    },
+    "verify-measurements-and-report-limitations": {
+      "id": "verify-measurements-and-report-limitations",
+      "decision_id": "quality_assurance",
+      "trigger": "Any road length result is being delivered, especially when CRS, geometry quality, spatial attribution, or accuracy is uncertain.",
+      "action": "Validate CRS and units, account for included/excluded features, inspect geometry anomalies and length outliers, reconcile per-feature and grouped totals, and independently spot-check representative features against a trusted geodesic calculation or control. Document source, CRS/ellipsoid, unit conversions, assumptions, processing and tolerances. If critical metadata are unknown, report bounded descriptive results or withhold claims requiring authoritative accuracy.",
+      "limits": "A passing script or internal sum invariant is not proof of geographic correctness. An independent geodesic check can differ because of projection distortion or segment interpretation. Numerical precision cannot overcome source-data positional uncertainty; do not imply surveying/legal accuracy unless supported.",
+      "evidence": [
+        {
+          "source_id": "src_8c6584c2387ddf11",
+          "text_sha256": "2d8a58d2558f78a851149cf05189831c1c02e269ae9805aa495d3365ba6de861",
+          "quote": "Length may be invalid for a geographic CRS using degrees as units",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.length.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_82da29517a02fec7",
+          "text_sha256": "cac26e6bd1d9fc3c2a5829540f83d850838bc09a06bf6c6b5499d30198f47cd6",
+          "quote": "Missing geometries are unknown values in a GeoSeries.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/missing_empty.html",
+          "title": "Missing and empty geometries \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Run independent checks on selected controls; validate coordinate ranges, CRS units and area of use; test invariants with explicit inclusion universe; inspect unmatched/multiple region assignments. Preserve a reproducible audit record and state residual uncertainties."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "metric-3-4-line",
+          "reference": "Self-authored analytic 3-4-5 line in metre-based projected CRS.",
+          "origin": "builder_authored",
+          "expected": [
+            5.0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            5.0
+          ]
+        },
+        {
+          "id": "us-survey-foot-conversion",
+          "reference": "Self-authored coordinate-unit conversion: EPSG:2263 axes use US survey feet, with pyproj CRS unit conversion factor 1200/3937 metres per foot; 1000 ft equals 304.80060960121924 m.",
+          "origin": "builder_authored",
+          "expected": [
+            304.80060960121926
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            304.80060960121926
+          ]
+        },
+        {
+          "id": "null-and-empty",
+          "reference": "Self-authored missing and empty geometry cases; returned as null, not fabricated zero.",
+          "origin": "builder_authored",
+          "expected": [
+            null,
+            null
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "reject-geographic-degrees",
+          "reference": "Self-authored misuse case: longitude/latitude degrees are not a planar road-length unit.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "ValueError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "ValueError"
+          }
+        },
+        {
+          "id": "reject-point",
+          "reference": "Self-authored wrong geometry-type case.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "TypeError"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "TypeError"
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/road_length.py": "52f280f50cab819f79e2ea0bf131fceae4cc03cfa8d8af8b47ed258d7d9dcb08"
+      },
+      "suite_sha256": "e14de30a6b2ac03eed92b7beaa2b1ef6f9cb4e0d59abc0444928e698395c4542",
+      "draft_sha256": "d551b09807541b6dcee65a480b5d6ee50488daf5da51b4c90726d1496ffed9cb",
+      "asset_hashes": {
+        "SKILL.md": "d551b09807541b6dcee65a480b5d6ee50488daf5da51b4c90726d1496ffed9cb",
+        "road_length.py": "52f280f50cab819f79e2ea0bf131fceae4cc03cfa8d8af8b47ed258d7d9dcb08",
+        "road_length_cases.json": "5797a28a2852080d59419ec0533ab9e440aaddcbd648f5b423da14c6302f4612"
+      },
+      "goal_sha256": "8c027ad0ad158569f6005e6fabcc475f4fa35d0a84b5918109978af3d793f8eb",
+      "rule_sha256": "d380e620682781cde6661dbf78f5c970ec4fab85ecb8e863e24685d05620cde9"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

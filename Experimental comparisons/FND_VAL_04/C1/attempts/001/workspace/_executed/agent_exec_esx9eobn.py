@@ -1,0 +1,3 @@
+import pandas as pd,os
+p=os.environ['AGENT_WORKSPACE']; a=pd.read_csv(os.path.join(p,'tract_road_accounts.csv')); r=pd.read_csv(os.path.join(p,'length_reconciliation.csv'))
+print(a.shape,a.columns.tolist());print('tract sum',a.recommended_road_km.sum(),'rows tract',a.GEOID.nunique(),'nulls',a.isna().sum().to_dict());print(r[['estimate','length_km','length_mi','difference_vs_recommended_county_pct']].to_string(index=False));print(open(os.path.join(p,'validation.md')).read()[:3500])

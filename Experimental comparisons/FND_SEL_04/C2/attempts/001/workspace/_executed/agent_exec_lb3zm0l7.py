@@ -1,0 +1,12 @@
+import os, pandas as pd, numpy as np, json
+W=os.environ['AGENT_WORKSPACE']; d=pd.read_csv(W+'/county_indicators.csv',dtype={'GEOID':str})
+assert len(d)==15 and d.GEOID.nunique()==15 and set(d.GEOID.str[:2])=={'04'}
+assert d.road_length_vehicle_oriented_km.ge(0).all() and d.population_2024.gt(0).all()
+assert np.allclose(d.vehicle_road_km_per_100_km2,100*d.road_length_vehicle_oriented_km/d.county_area_km2,rtol=0,atol=0.00002)
+assert np.allclose(d.vehicle_road_km_per_1000_residents,1000*d.road_length_vehicle_oriented_km/d.population_2024,rtol=0,atol=0.00002)
+for m in ['road_length_all_mapped_km','vehicle_road_km_per_100_km2','vehicle_road_km_per_1000_residents']:
+ assert d[m+'_bottom_quartile'].sum()==4 and d.loc[d[m].idxmin(),m+'_low_rank']==1
+assert d.nsmallest(4,'vehicle_road_km_per_100_km2').NAME.tolist()==['Greenlee','Graham','Yuma','La Paz']
+assert d.nsmallest(4,'vehicle_road_km_per_1000_residents').NAME.tolist()==['Maricopa','Pima','Pinal','Yuma']
+print('VALIDATION PASS',len(d),'rows','files',[(f,os.path.getsize(W+'/'+f)) for f in ['county_indicators.csv','recommendation.md']])
+s=json.load(open(W+'/skill_task_state.json')); s['verified_evidence']['validation']={'csv_rows':len(d),'unique_geoid':int(d.GEOID.nunique()),'formula_checks':'pass; CSV rounded to five decimal places, tolerance 0.00002','rank_ranges':'1-15 across each metric','bottom_quartile_flag_checks':'4 counties per primary rank metric','county_area_primary_low4':['Greenlee','Graham','Yuma','La Paz'],'population_primary_low4':['Maricopa','Pima','Pinal','Yuma'],'hand_check':'Greenlee density and per-1,000-resident ratios independently reproduced from stored numerator/denominators'}; s['outputs']={'county_indicators.csv':W+'/county_indicators.csv','recommendation.md':W+'/recommendation.md'}; s['completed_operations'].append('wrote recommendation.md and validated output formulas, row counts, IDs, ranks and priority lists'); s['unresolved_assumptions']=['road source vintage not supplied','land-cover raster legend/vintage unavailable; NLCD-like class interpretation is provisional','source county_geoid attribution used for boundary-line assignment; midpoint discrepancies suggest attribution/clipping should be reviewed before operational use','MTFCC vehicle-oriented class selection does not establish public/legal access, condition or year-round passability','county-level population and density ratios mask sub-county distribution']; s['next_action']='Deliver CSV and recommendation with limitations.'; json.dump(s,open(W+'/skill_task_state.json','w'),indent=2)

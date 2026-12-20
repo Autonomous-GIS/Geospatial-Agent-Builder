@@ -1,0 +1,37 @@
+84: 
+85:     tracts = gpd.read_file(indir / "tracts_wa.gpkg")
+86:     if tracts.crs is None: raise ValueError("Tract CRS missing")
+87:     tracts["GEOID"] = tracts.GEOID.astype(str).str.zfill(11)
+88:     tracts = tracts[tracts.GEOID.str[:5].isin(COUNTIES)].copy()
+89:     if tracts.geometry.isna().any() or tracts.geometry.is_empty.any(): raise ValueError("Invalid tract geometry")
+90:     rep = tracts.geometry.representative_point()
+91:     # Exact nearest geodesic distance over every OPEN record. The full national
+92:     # inventory is retained; nearest-state QA reveals whether border providers matter.
+93:     lon = np.asarray([p.x for p in rep], dtype=float)
+94:     lat = np.asarray([p.y for p in rep], dtype=float)
+95:     h_lon = hosp.longitude.to_numpy(dtype=float); h_lat = hosp.latitude.to_numpy(dtype=float)
+96:     nearest_m_values = np.empty(len(tracts), dtype=float)
+97:     nearest_states = []
+98:     for i, (x, y) in enumerate(zip(lon, lat)):
+99:         _, _, dist = geod.inv(np.full(len(hosp), x), np.full(len(hosp), y), h_lon, h_lat)
+100:         j = int(np.argmin(dist))
+101:         nearest_m_values[i] = float(dist[j])
+102:         nearest_states.append(str(hosp.iloc[j].state))
+103:     tract_df = tracts.drop(columns="geometry").copy()
+104:     tract_df["nearest_m"] = nearest_m_values
+105:     tract_df["nearest_state"] = nearest_states
+106:     tract_df = tracts.drop(columns="geometry").merge(mindist, on="GEOID", how="left", validate="one_to_one")
+107:     tract_df["nearest_hospital_km"] = tract_df.nearest_m / 1000
+108:     tract_df = tract_df.merge(acs[["GEOID", "total_population_est"]], on="GEOID", how="left", validate="one_to_one")
+109:     if tract_df.nearest_hospital_km.isna().any(): raise ValueError("Missing nearest facility distance")
+110: 
+111:     records = []
+112:     qa = {"roads": road_qa, "tracts": {}, "hospital_records_open_valid_coordinates_national": int(len(hosp)),
+113:           "nearest_hospital_states": tract_df.nearest_state.value_counts().to_dict(),
+114:           "hospital_types_included": sorted(hosp.type.dropna().astype(str).unique().tolist())}
+115:     for geoid, name in COUNTIES.items():
+116:         pop = int(cp.loc[geoid, "population_2024"])
+117:         area = float(counties.loc[counties.GEOID == geoid, "area_km2"].iloc[0])
+118:         county_tracts = tract_df[tract_df.GEOID.str[:5] == geoid].copy()
+119:         acs_sum = float(county_tracts.total_population_est.sum(min_count=1))
+120:         ds = county_tracts.nearest_hospital_km

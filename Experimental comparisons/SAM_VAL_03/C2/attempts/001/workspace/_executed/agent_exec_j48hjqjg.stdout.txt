@@ -1,0 +1,41 @@
+rows = []
+for label, cls in [("Queen", Queen), ("Rook", Rook)]:
+    w = cls.from_dataframe(g, ids="GEOID")
+    assert list(w.id_order) == g.GEOID.tolist()
+    assert w.n == len(y) and not w.islands
+    components = len(set(w.component_labels))
+    cardinalities = np.array(list(w.cardinalities.values()))
+    w.transform = "r"  # each tract's neighbors contribute as an average
+    W = w.sparse.tocsr()
+    assert np.allclose(np.asarray(W.sum(axis=1)).ravel(), 1.0)
+    z = y - y.mean()
+    denom = float(z @ z)
+    S0 = float(W.sum())
+    I = float((len(y) / S0) * (z @ (W @ z)) / denom)
+    # Independent API check under identical row-standardized weights.
+    check = Moran(y, w, transformation="r", permutations=0).I
+    assert np.isclose(I, check, atol=1e-12), (I, check)
+    # Randomization null: shuffle tract rates over fixed locations; upper-tail
+    # test is prespecified because question asks for positive clustering.
+    rng = np.random.default_rng(SEED)
+    idx = np.argsort(rng.random((P, len(y))), axis=1)
+    zp = y[idx] - y.mean()
+    numer = np.einsum("ij,ij->i", zp, (W @ zp.T).T)
+    Ip = (len(y) / S0) * numer / denom
+    exceed = int(np.count_nonzero(Ip >= I - 1e-14))
+    p_upper = (exceed + 1) / (P + 1)
+    rows.append({
+        "weights": label, "variable": "below_poverty_est / poverty_universe_est",
+        "n_tracts": len(y), "excluded_undefined_rate_tracts": len(county)-len(valid),
+        "rate_min": float(y.min()), "rate_max": float(y.max()),
+        "mean_tract_rate_unweighted": float(y.mean()),
+        "weights_transform": "row-standardized", "neighbors_min": int(cardinalities.min()),
+        "neighbors_mean": float(cardinalities.mean()), "neighbors_max": int(cardinalities.max()),
+        "islands": len(w.islands), "components": components,
+        "moran_I": I, "null_expected_I": float(-1/(len(y)-1)),
+        "permutation_test": "randomization, upper-tail (positive association)",
+        "permutations": P, "seed": SEED, "upper_tail_exceedances": exceed,
+        "p_upper": p_upper, "esda_I_check": float(check)
+    })
+
+

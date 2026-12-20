@@ -1,0 +1,84 @@
+{
+  "objective": "Summarize supplied Florida tract-level ACS poverty-related estimates to county polygons and deliver reproducible CSV/GPKG pipeline plus tests.",
+  "definitions": {
+    "universe": "poverty_universe_est, the source-provided tract poverty universe estimate",
+    "numerator": "below_poverty_est, source-provided tract estimate below poverty",
+    "estimand": "100 * county sum(below_poverty_est) / county sum(poverty_universe_est); pooled share, not mean tract percentage",
+    "additional_extensive_fields": "sum total_population_est as auxiliary; count contributing tracts",
+    "excluded": "median_household_income_usd_est is not aggregated because tract medians cannot be summed or averaged into a valid county median"
+  },
+  "selected_method": "Filter state FIPS 12; validate tract GEOID equals source state+county+tract strings; sum nonnegative tract-level extensive estimates by first five GEOID characters; compute pooled ratio; one-to-one left attribute join to Florida county polygons after asserting identical county key sets; preserve boundary CRS; write CSV and GeoPackage, reopen and validate.",
+  "inputs": [
+    {
+      "path": "/tmp/gis_run_rw37vxw0/input/acs_fl.csv",
+      "rows": 5160,
+      "columns": [
+        "NAME",
+        "total_population_est",
+        "median_household_income_usd_est",
+        "poverty_universe_est",
+        "below_poverty_est",
+        "state",
+        "county",
+        "tract",
+        "GEOID"
+      ],
+      "state_coverage": "Florida only (FIPS 12), 67 county identifiers",
+      "key": "11-character GEOID; unique; retained as text",
+      "numeric_check": "poverty/count estimates nonnegative numeric; income has 110 nulls and was not used",
+      "sha256": "328921e40807c00ae840daea19ceeb2c57d26c73d32ec525874b66c13029f904",
+      "source_provenance": "Local supplied file; ACS release, table/variable IDs, estimate period and MOEs/annotations not supplied."
+    },
+    {
+      "path": "/tmp/gis_run_rw37vxw0/input/counties.geojson",
+      "features": 442,
+      "coverage": "five states; Florida subset 67 counties",
+      "key": "GEOID",
+      "crs": "EPSG:4326 as read",
+      "sha256": "042060d619073e96032a4fb633442deedf20542dc6dec157403260ceb514f9ed",
+      "vintage": "Not identified in supplied metadata."
+    }
+  ],
+  "artifacts": [
+    "/tmp/gis_run_rw37vxw0/workspace/fl_county_poverty.csv",
+    "/tmp/gis_run_rw37vxw0/workspace/fl_county_poverty.gpkg",
+    "/tmp/gis_run_rw37vxw0/workspace/poverty_pipeline.py",
+    "/tmp/gis_run_rw37vxw0/workspace/test_poverty_pipeline.py"
+  ],
+  "completed": {
+    "county_features": 67,
+    "tract_records_aggregated": 5160,
+    "county_key_mismatch": 0,
+    "county_estimate_totals": {
+      "total_population_est": 22416077,
+      "poverty_universe_est": 21946166,
+      "below_poverty_est": 2759397
+    },
+    "poverty_rate_pct_range": [
+      6.544456923041455,
+      27.909490700931137
+    ],
+    "csv_and_gpkg_reopened": true,
+    "gpkg_geometry_topologically_matches_source": true,
+    "tests": "4 passed"
+  },
+  "validation": {
+    "identifiers": "unique and key-compatible",
+    "numeric": "no null/negative values in used estimates; below <= poverty universe checked tract-wise",
+    "join": "one-to-one; exact set agreement across 67 counties",
+    "geometry": "CRS EPSG:4326; 67 nonempty valid features; county-key geometries topologically match source",
+    "exports": "67 rows/features; CSV/GPKG keys unique and rates rechecked against pooled totals",
+    "software_versions": {
+      "pandas": "2.3.3",
+      "geopandas": "1.2.0",
+      "shapely": "2.2.0",
+      "pyogrio": "0.12.1"
+    }
+  },
+  "unresolved_assumptions_and_limits": [
+    "ACS vintage, table/variable identities, reference period, official universe definitions, annotations and margins of error are absent; no release-level comparability claim can be made.",
+    "Treat supplied values as tract extensive estimates and input tract GEOID components as consistent; script validates syntax and arithmetic bounds but cannot validate source documentation.",
+    "Outputs are county-scale summaries and do not imply within-county uniformity or household-level patterns."
+  ],
+  "next_action": "Provide source release/table/period and boundary vintage metadata if provenance-complete, uncertainty-aware or temporal interpretation is required."
+}

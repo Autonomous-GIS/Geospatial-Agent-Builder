@@ -1,0 +1,14 @@
+from pathlib import Path
+import os,json,zipfile
+W=Path(os.environ['AGENT_WORKSPACE']);rp=W/'evaluation_report.json';r=json.loads(rp.read_text());r['status']='Built; data-integrity, neighborhood-index, JavaScript syntax, mocked DOM/canvas execution, and static HTTP checks passed. Real-browser behavior and performance remain unverified.'
+r['delivery_checks']['mock_runtime']={'method':'Executed the current application script in GJS with mocked DOM controls, local fetch, and no-op canvas context; this checks application loading/control/filter/search/detail logic but not browser rendering or browser performance.','passed':True,'loaded_counts':{'parks':2061,'schools':600,'neighborhoods':69},'checked_views':{'full':{'park_records':2061,'schools':600},'Greenpoint BK0101':{'park_records':14,'schools':5},'Williamsburg BK0102':{'park_records':32,'schools':11}},'search':'school ATS 13K003 returned 1 match; selected-record details resolved ATS 13K003','canvas_line_to_calls_during_mock_run':604563}
+r['delivery_checks']['js_syntax']='Current inline JavaScript parsed and executed in a mock-DOM GJS harness; standalone syntax parse also passed.'
+r['known_limits']=[x for x in r['known_limits'] if not x.startswith('Browser performance')]
+r['known_limits'].append('Real browser drawing, interaction timing, responsive visual layout, screen-reader/assistive-technology workflow and user testing were not empirically tested. Mocked DOM/canvas execution checks code paths but is not a browser or performance benchmark.')
+rp.write_text(json.dumps(r,indent=2))
+read=W/'README_explorer.md';s=read.read_text();s=s.replace('JavaScript syntax and local HTTP delivery of every required file were checked. A live browser session, actual redraw/interaction timing, screen-reader workflow, assistive technology and user testing were not available in this environment; visual/operational performance and accessibility therefore remain unverified.', 'The current JavaScript was executed with a mocked DOM/canvas harness: the app loaded all layers and exercised full-data counts, Greenpoint and Williamsburg filters, search, and record selection/details. JavaScript syntax and local HTTP delivery of every required file were also checked. This mock does not prove real-browser rendering or speed. A live browser session, screen-reader workflow, assistive technology and user testing were not available; visual/operational performance and accessibility therefore remain unverified.')
+read.write_text(s)
+include=['index.html','parks.geojson','schools.geojson','neighborhoods.geojson','park_nta_membership.json','school_nta_membership.json','nta_label_points.json','README_explorer.md','evaluation_report.json'];zp=W/'brooklyn_park_school_explorer.zip'
+with zipfile.ZipFile(zp,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+ for name in include:z.write(W/name,arcname=name)
+print('updated report, README, bundle',zp.stat().st_size)

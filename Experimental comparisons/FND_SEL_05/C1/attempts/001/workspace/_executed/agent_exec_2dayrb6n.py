@@ -1,0 +1,14 @@
+import os
+w=os.environ['AGENT_WORKSPACE']
+note='''# King County hospital-capacity screening
+
+**Recommendation.** Use `known_beds_per_10000_10km` as the primary screening indicator: sum nonmissing recorded beds at all source-listed Washington facilities marked **OPEN** within 10 km of a tract interior representative point, then divide by that tract’s ACS population and multiply by 10,000. Read it alongside `open_hospitals_10km`, `facilities_with_beds_10km` and `facilities_missing_beds_10km`. The rate measures *nearby recorded bed exposure relative to tract population*, not staffed/available beds or a catchment allocation.
+
+**Comparison and screen.** Nearest-facility distance measures closeness but says nothing about capacity; facility counts measure choices, not size. The bed rate better addresses the planner’s capacity question. Among 495 King tracts (population total 2,287,171), 22 have no OPEN listing within 10 km. Another 24 have nearby listings but none with reported beds; keep these as unknown capacity, not zero. At least one nearby listing has missing beds for 287 tracts. For a relative-priority screen, 448 tracts have positive population and at least one nearby facility with known beds; their bottom quartile is at or below **808.25 known beds per 10,000**. This flags 112 tracts, not a clinical adequacy standard. The nearest-distance median is 3.25 km, but the maximum is 33.71 km. Radius choice matters: of the 112 tracts in the 10-km bottom quartile, 37 also fall in the corresponding 5-km bottom quartile and 54 in the 20-km quartile.
+
+**Cautions.** Distances are projected straight-line distances from one point per tract—not road travel times, network routes, or access. A 10-km radius is a transparent screening convention; test 5/20-km columns before prioritizing. Beds are not verified as staffed, available or comparable; facility types include military and specialty sites, which may not serve everyone. Missing beds can make the known-bed sum understate supply. Conversely, a hospital’s beds may be counted for many tracts, while the denominator includes only each tract’s residents, so this is not a true beds-to-demand ratio. Source dates/vintage are not supplied. One zero-population tract remains in the CSV with undefined per-capita rates and is excluded from the quartile.
+
+`analysis.py` reproduces `results.csv`; GEOID is the tract key. All OPEN Washington records are considered so county boundaries do not truncate nearby supply, and missing bed values are retained as explicit counts.
+'''
+open(os.path.join(w,'decision_note.md'),'w').write(note)
+print('words',len(note.split()))

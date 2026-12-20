@@ -1,0 +1,2 @@
+import pandas as pd,os
+h=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); az=h[(h.state=='AZ')&(h.status=='OPEN')]; print('beds null AZ open',az.beds.isna().sum(),'of',len(az)); mar=az[az.county_fips==4013];print('beds null Maricopa',mar.beds.isna().sum(),'of',len(mar)); print('population columns tracts?')

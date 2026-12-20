@@ -1,0 +1,7 @@
+# Developed land near major roads: Centre County, Pennsylvania
+
+**Finding:** Yes, developed land cover is more prevalent within 1 km of MTFCC S1100/S1200 roads in this descriptive comparison. The developed share is 17.54% within the buffer and 3.81% elsewhere: a difference of 13.73 percentage points and a prevalence ratio of 4.61.
+
+**Method:** The analysis counts valid 30 m raster cells within Centre County (GEOID 42027); classes 21–24 are treated as developed land (standard NLCD developed classes). All valid cell centers are assigned once to either the union of 1,000 m Euclidean buffers around selected road centerlines or the remainder of the county. Shares are developed cells divided by all valid cells in each group. The raster grid CRS is EPSG:5070 (30 m cells); road geometries were reprojected to that CRS before buffering. Areas in `results.csv` are pixel-count area estimates.
+
+**Caveats:** This is an area-level descriptive association, not evidence roads caused development. The buffer is straight-line proximity, not network distance. Input metadata do not establish the land-cover or road reference year, so temporal alignment cannot be confirmed. Raster class interpretation assumes the standard NLCD codes; confirm the raster legend/source if that classification is not intended. Cell-center raster inclusion and the chosen county/road boundaries affect estimates. No significance test is reported because neighboring raster cells are spatially dependent.

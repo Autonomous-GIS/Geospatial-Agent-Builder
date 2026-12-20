@@ -1,0 +1,385 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_8sac0rpq/skills/python-air-quality-monitoring-comparisons_r001/SKILL.md",
+    "skill_sha256": "c54c540192f4d666f7a12ce7344becdc7d2377de4c14fc64da0335ef7a515853",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "bc1da9c0782fb6ea475d7b701e96f18bd276e9c3075283fc39b37620f984dab3",
+      "paired_compare.py": "a5c15fd4a2421ee7f4c2da8b55528d03fb9a95df9b2e48842536311b02af80ef",
+      "paired_compare_cases.json": "ee54464bee16ae7257c3236bd66468429d7a4de53f7cbdb2e51deb48baed8da5"
+    },
+    "goal_sha256": "1eb48feee3a5a28f8def4960b8ee89516049cb97f7cf6f5cb3dc9b989e191ccf",
+    "rule_sha256": "47656bf3ad9e89eda9c806e1b3a8e2ee12eb69c6a52882189ced003b3eb46758",
+    "limitations": [
+      "General guidance only; no jurisdiction-specific or pollutant-specific regulatory calculations are supplied.",
+      "Sources inspected include EPA AQS documentation/material and GeoPandas CRS documentation; no dataset-specific validation or fieldwork was performed.",
+      "Seven executable checks for the optional paired-record helper are builder-authored self-tests, not independent reference validation; they do not validate timestamp interpretation, metadata semantics, GIS accuracy, statistical claims, or the full skill.",
+      "No independently supplied test suite passed and comparative answers do not establish overall correctness or improvement.",
+      "Use the code helper only on already-normalized records with documented interval keys and explicitly selected semantic fields; it is not an end-to-end air-quality QA system."
+    ],
+    "export_hashes": {
+      "SKILL.md": "c54c540192f4d666f7a12ce7344becdc7d2377de4c14fc64da0335ef7a515853",
+      "paired_compare.py": "a5c15fd4a2421ee7f4c2da8b55528d03fb9a95df9b2e48842536311b02af80ef",
+      "paired_compare_cases.json": "ee54464bee16ae7257c3236bd66468429d7a4de53f7cbdb2e51deb48baed8da5"
+    }
+  },
+  "goal": {
+    "title": "Python GIS for air-quality monitoring comparisons",
+    "purpose": "Enable a Python-based GIS agent to compare air-quality monitoring observations across monitors and/or time while preserving measurement meaning, spatial and temporal alignment, uncertainty, and reproducibility.",
+    "intended_tasks": [
+      "Inspect and validate monitor, pollutant, timestamp, unit, and quality metadata",
+      "Prepare point-monitor data and supporting GIS layers in Python",
+      "Compare measurements across sites or periods with defensible spatial/temporal alignment",
+      "Summarize, map, and report descriptive differences and uncertainty",
+      "Verify coordinate, unit, aggregation, and statistical outputs"
+    ],
+    "context": "No jurisdiction, pollutant, regulatory purpose, dataset schema, or required software versions were specified. Assume a general-purpose agent using Python geospatial tools (commonly pandas, GeoPandas, Shapely, pyproj, rasterio, xarray) and monitoring data that may come from regulatory or research networks. Separate descriptive comparisons from formal regulatory/compliance judgments. Preserve source observations and document transformations.",
+    "limits": [
+      "Do not infer legal compliance or causal source attribution from simple GIS comparisons.",
+      "Do not impose universal thresholds, averaging periods, completeness rules, or statistical tests; these depend on pollutant, governing program, and study design.",
+      "Do not assume monitor coordinates, CRS, units, timestamps, or pollutant definitions are correct without checking metadata.",
+      "Avoid silently treating monitor sites as interchangeable, measurements as independent, or nearest-neighbor similarity as exposure equivalence.",
+      "No specific jurisdictional standard, data source, or production schema is known; state and verify task-specific assumptions."
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "Are the compared measurements commensurate in pollutant definition, units, averaging period, timestamp/time zone, and quality/validation status?",
+        "why_it_matters": "Apparent spatial or temporal differences may be artifacts of unlike measurement semantics, conversion, temporal basis, or data validity.",
+        "verification": "Inspect source metadata and field definitions; compare units and averaging intervals; check timestamp parsing/time zones and QA flags; retain an audit of exclusions/conversions."
+      },
+      {
+        "id": "spatial",
+        "question": "Are monitor locations and coordinate reference systems valid and suitable for the proposed spatial operation?",
+        "why_it_matters": "CRS or coordinate-order errors can place stations incorrectly and invalidate distance, buffer, overlay, interpolation, or grid matching.",
+        "verification": "Check CRS declarations against coordinate ranges and metadata, transform explicitly to an appropriate projected CRS for metric operations, and inspect mapped coordinates against known geography."
+      },
+      {
+        "id": "alignment",
+        "question": "What spatial and temporal comparison design is justified: matched monitor pairs, common-time windows, neighborhood summaries, or another design?",
+        "why_it_matters": "Different designs answer different questions; mismatched periods or nearby but non-equivalent monitors can create misleading contrasts.",
+        "verification": "Report matching criteria and unmatched records; compare sample counts and coverage by site/time; test sensitivity to defensible alternative matching windows or spatial choices."
+      },
+      {
+        "id": "method",
+        "question": "Which summary, spatial method, and uncertainty treatment fit the question and data support?",
+        "why_it_matters": "A descriptive paired difference, trend, interpolation, or statistical inference has different assumptions and data requirements; unsupported methods overstate evidence.",
+        "verification": "State estimand, aggregation and missing-data policy, independence/representativeness assumptions; inspect distributions/residuals or coverage; use validation appropriate to method, such as held-out spatial/temporal checks for prediction."
+      },
+      {
+        "id": "outputs",
+        "question": "How can results be reported and checked so they are interpretable, reproducible, and not overclaimed?",
+        "why_it_matters": "Maps and summary statistics can conceal units, coverage, uncertainty, positional errors, and limits of inference.",
+        "verification": "Reconcile output counts and units to source data, check spatial bounds and map scales, reproduce key summaries independently, and report methods, provenance, limitations, and uncertainty."
+      }
+    ]
+  },
+  "rules": {
+    "compare-like-measurements": {
+      "id": "compare-like-measurements",
+      "decision_id": "semantics",
+      "trigger": "Before pooling, subtracting, mapping, or aggregating monitor observations, especially when files differ by network, method, pollutant, or period.",
+      "action": "Confirm pollutant/parameter, units, sample duration, method, monitor/POC identity, timestamp convention and QA qualifiers. Convert units only with a documented valid conversion; stratify or exclude non-equivalent methods/averaging periods where warranted. Apply QA and exceptional-event rules for the program and study purpose, retaining exclusion reasons. Never infer comparability from numeric values alone.",
+      "limits": "AQS examples do not define rules for every pollutant or jurisdiction. Do not apply blanket qualifier or completeness rules; compliance calculations require current governing standards and approved procedures.",
+      "evidence": [
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "it represents an averaging period in the atmosphere",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "Three-digit AQS code representing the units of measurement",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "This is the \u201cParameter Occurrence Code\u201d used to distinguish",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        }
+      ],
+      "verification": "Create a metadata inventory before analysis; assert one intended parameter/unit/duration per comparison stratum; inspect records/qualifiers and report counts before and after filtering or conversion."
+    },
+    "validate-coordinates-and-crs": {
+      "id": "validate-coordinates-and-crs",
+      "decision_id": "spatial",
+      "trigger": "Before distance, buffer, spatial join, overlay, interpolation, raster sampling, or map production from station coordinates.",
+      "action": "Check coordinate fields/order and plausible geographic bounds against site metadata; preserve raw coordinates. Set the source CRS only when known from provenance, then explicitly reproject with `to_crs` into an appropriate local projected CRS for metric calculations. Confirm units, area of use, transformed bounds, and station placement on a known basemap or boundary.",
+      "limits": "Never repair a CRS by guessing or use `set_crs` as a transformation. A local UTM CRS may not suit broad or multi-zone areas; choose a projection appropriate to extent and measurement. A plotted location check cannot establish exact positional accuracy.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "The same CRS can often be referred to in many ways.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Compare site coordinates against trusted station records and geographic extent; verify CRS before/after transformation; confirm distance units and inspect a map with known control geography."
+    },
+    "choose-comparison-alignment": {
+      "id": "choose-comparison-alignment",
+      "decision_id": "alignment",
+      "trigger": "When comparing monitor levels, paired changes, co-location, neighborhood differences, or site/time trends.",
+      "action": "Define the estimand and unit of analysis first. For monitor-to-monitor contrasts, align observations on the same actual sampling interval/time basis and compatible duration, method, and units; preserve site and instrument identifiers. Report unmatched periods and per-site coverage. For neighborhood comparisons, select spatial matching based on exposure question and geography\u2014not nearest distance by default. If using nearest join, specify a maximum distance and report unmatched sites. Do not call unmatched time averages paired.",
+      "limits": "Local standard time, daylight-saving behavior, start-versus-end timestamp conventions, and sample duration vary by data product. A common timestamp string is not proof of identical sampling intervals. Proximity is not exposure equivalence; monitors may represent different microenvironments or siting objectives.",
+      "evidence": [
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "The calendar date of the sample in Local Standard Time at the monitor.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "The time of day that sampling began on a 24-hour clock in Local Standard Time.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "it represents an averaging period in the atmosphere",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        }
+      ],
+      "verification": "Inspect time-zone and start-time metadata; count and report matched/unmatched site-time records, duplicates and expected versus observed intervals; compare results under reasonable alternative alignment choices."
+    },
+    "fit-method-to-purpose": {
+      "id": "fit-method-to-purpose",
+      "decision_id": "method",
+      "trigger": "When choosing summaries, inference, trend analysis, spatial interpolation, regulatory metrics, or handling incomplete/qualified observations.",
+      "action": "Use transparent descriptive summaries and paired contrasts for descriptive questions; state the estimand, aggregation, exclusions, sampling coverage, and uncertainty. Use inferential models only when their temporal/spatial dependence and sampling assumptions are addressed. Interpolation creates predictions, not observations: map support and uncertainty, assess with spatially/temporally blocked validation suited to intended use, and compare against a simple baseline. For regulatory metrics, use pollutant-specific current rules and validated official calculations rather than generic means or completeness ratios.",
+      "limits": "No universal averaging period, completeness threshold, significance test, interpolation method, or uncertainty interval applies across pollutants, agencies, and purposes. Convenience samples and sparse monitors limit representativeness; spatial autocorrelation can make random train/test splits overoptimistic.",
+      "evidence": [
+        {
+          "source_id": "src_beda58fc4bb75653",
+          "text_sha256": "784b7e161b646ed85295aae81a456e07008d4cf616c6b62b2fe370da8ec51b50",
+          "quote": "Monitoring Completeness:  How complete is the monitoring process during the time that a monitor is operating.",
+          "url": "https://epa.gov/sites/default/files/2015-09/documents/aqs_data_handling.pdf",
+          "title": "Microsoft PowerPoint - AQS_Data_Handling.pptx"
+        },
+        {
+          "source_id": "src_beda58fc4bb75653",
+          "text_sha256": "784b7e161b646ed85295aae81a456e07008d4cf616c6b62b2fe370da8ec51b50",
+          "quote": "Regulatory Completeness:  For each year, how complete is the monitoring.",
+          "url": "https://epa.gov/sites/default/files/2015-09/documents/aqs_data_handling.pdf",
+          "title": "Microsoft PowerPoint - AQS_Data_Handling.pptx"
+        },
+        {
+          "source_id": "src_beda58fc4bb75653",
+          "text_sha256": "784b7e161b646ed85295aae81a456e07008d4cf616c6b62b2fe370da8ec51b50",
+          "quote": "The data handling requirements for most criteria pollutants are specified in 40 CFR Part 50 in one of the appendices.",
+          "url": "https://epa.gov/sites/default/files/2015-09/documents/aqs_data_handling.pdf",
+          "title": "Microsoft PowerPoint - AQS_Data_Handling.pptx"
+        }
+      ],
+      "verification": "Check whether the method matches the question and actual sampling design; report coverage/missingness and dependence; validate predictions on held-out spatial or temporal blocks; reconcile official metric definitions with current pollutant-specific regulations."
+    },
+    "auditable-results": {
+      "id": "auditable-results",
+      "decision_id": "outputs",
+      "trigger": "When delivering tables, maps, model outputs, or a repeatable analysis pipeline.",
+      "action": "Preserve raw inputs and provenance; record CRS, code/library versions, units, time basis, filters, QA handling, matching/aggregation choices and output dates. Reconcile input/output counts, units and geometry bounds; map monitor points against context, label pollutant/unit/period, show coverage and uncertainty where appropriate, and avoid visual scales that imply unsupported precision. Explain what comparison does and does not establish.",
+      "limits": "Maps do not validate data quality or representativeness. Cartographic polish, plausible surfaces, or a low error statistic cannot by itself establish causal or regulatory validity.",
+      "evidence": [
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "The measured sample value in the standard units of measure",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "Codes representing any qualifiers on the data.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        }
+      ],
+      "verification": "Recompute key aggregates from filtered source records independently; assert unit/CRS consistency; inspect map extent and station placement; save a compact transformation/exclusion log and make the script reproducible from unchanged inputs."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "paired_common_interval_and_unmatched",
+          "reference": "Self-authored arithmetic and set intersection: only h1 matches, 12-10=2; h2/h3 are unmatched.",
+          "origin": "builder_authored",
+          "expected": {
+            "pairs": [
+              {
+                "key": {
+                  "t": "h1"
+                },
+                "left": 12.0,
+                "right": 10.0,
+                "difference": 2.0
+              }
+            ],
+            "unmatched_left": [
+              {
+                "t": "h2"
+              }
+            ],
+            "unmatched_right": [
+              {
+                "t": "h3"
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "pairs": [
+              {
+                "key": {
+                  "t": "h1"
+                },
+                "left": 12.0,
+                "right": 10.0,
+                "difference": 2.0
+              }
+            ],
+            "unmatched_left": [
+              {
+                "t": "h2"
+              }
+            ],
+            "unmatched_right": [
+              {
+                "t": "h3"
+              }
+            ]
+          }
+        },
+        {
+          "id": "refuse_unit_mismatch",
+          "reference": "Self-authored counterexample: equal keys must not be differenced when units differ.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "semantic metadata mismatch for key ('h1',): ['unit']"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "semantic metadata mismatch for key ('h1',): ['unit']"
+          }
+        },
+        {
+          "id": "reject_duplicate_key",
+          "reference": "Self-authored join-cardinality counterexample: duplicate interval keys must not silently multiply pairs.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "duplicate left key: ('h1',)"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "duplicate left key: ('h1',)"
+          }
+        },
+        {
+          "id": "empty_data_is_empty_comparison",
+          "reference": "Self-authored boundary case: no observations should yield zero matched and unmatched rows.",
+          "origin": "builder_authored",
+          "expected": {
+            "pairs": [],
+            "unmatched_left": [],
+            "unmatched_right": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "pairs": [],
+            "unmatched_left": [],
+            "unmatched_right": []
+          }
+        },
+        {
+          "id": "require_explicit_semantic_fields",
+          "reference": "Self-authored safety case: the helper requires explicit matching semantics rather than implicitly assuming equivalence.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "key_fields and match_fields must be non-empty"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "key_fields and match_fields must be non-empty"
+          }
+        },
+        {
+          "id": "missing-metadata-rejected",
+          "reference": "Self-authored missing-input case: absent unit metadata must not pass as a paired comparison.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "left row 0 missing required values: ['unit']"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "left row 0 missing required values: ['unit']"
+          }
+        },
+        {
+          "id": "non-finite-value-rejected",
+          "reference": "Self-authored data-quality edge case: a non-numeric NaN sentinel must not produce a reported difference.",
+          "origin": "builder_authored",
+          "expected": {
+            "error": "left row 0 value must be finite numeric"
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "error": "left row 0 value must be finite numeric"
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/paired_compare.py": "a5c15fd4a2421ee7f4c2da8b55528d03fb9a95df9b2e48842536311b02af80ef"
+      },
+      "suite_sha256": "4c3567e9c3d4eeabb56d09b586ca191fe167588928fd0f85384bb9a54bd302ee",
+      "draft_sha256": "bc1da9c0782fb6ea475d7b701e96f18bd276e9c3075283fc39b37620f984dab3",
+      "asset_hashes": {
+        "SKILL.md": "bc1da9c0782fb6ea475d7b701e96f18bd276e9c3075283fc39b37620f984dab3",
+        "paired_compare.py": "a5c15fd4a2421ee7f4c2da8b55528d03fb9a95df9b2e48842536311b02af80ef",
+        "paired_compare_cases.json": "ee54464bee16ae7257c3236bd66468429d7a4de53f7cbdb2e51deb48baed8da5"
+      },
+      "goal_sha256": "1eb48feee3a5a28f8def4960b8ee89516049cb97f7cf6f5cb3dc9b989e191ccf",
+      "rule_sha256": "47656bf3ad9e89eda9c806e1b3a8e2ee12eb69c6a52882189ced003b3eb46758"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,35 @@
+# Semicolon-separated findings; collision does not by itself prove bad data.
+def findings(row):
+    out = []
+    if pd.isna(row["LINEARID"]) or str(row["LINEARID"]).strip() == "":
+        out.append("missing_or_blank_LINEARID)
+    if row["linearid_duplicate"]:
+        out.append("duplicate_LINEARID)
+    if row["exact_geometry_collision"]:
+        out.append("exact_geometry_collision")
+    if row["same_geometry_multiple_fullnames"]:
+        out.append("coincident_geometry_name_conflict")
+    if row["same_geometry_multiple_rttyp"]:
+        out.append("coincident_geometry_RTTYP_conflict")
+    if row["county_geoid_not_centre"]:
+        out.append("county_geoid_differs_from_Centre")
+    if pd.isna(row["FULLNAME"]) or str(row["FULLNAME"]).strip() == "":
+        out.append("missing_FULLNAME")
+    return ";".join(out) if out else "none"
+
+roads["findings"] = roads.apply(findings, axis=1)
+# Flat, audit-friendly CSV; geometry itself omitted, its exact-byte group key retained.
+cols = ["LINEARID", "FULLNAME", "RTTYP", "MTFCC", "state_code", "county_geoid",
+        "geometry_group", "exact_geometry_group_size", "linearid_count", "linearid_duplicate",
+        "exact_geometry_collision", "same_geometry_multiple_fullnames",
+        "same_geometry_multiple_rttyp", "county_geoid_not_centre", "findings"]
+roads[cols].to_csv(OUT / "results.csv", index=False)
+
+# Reproducible short decision report with computed counts and example records.
+collision = roads[roads["exact_geometry_collision"]]
+collision_groups = int(collision["geometry_group"].nunique())
+conflict_rows = collision[collision["same_geometry_multiple_fullnames"]]
+rttyp_groups = int(collision.loc[collision["same_geometry_multiple_rttyp"], "geometry_group"].nunique())
+example = collision.sort_values(["geometry_group", "LINEARID"]).groupby("geometry_group", sort=False).head(2)
+def shown_name(value):
+    return "[blank]" if pd.isna(value) or str(value).strip() == "" else str(value)

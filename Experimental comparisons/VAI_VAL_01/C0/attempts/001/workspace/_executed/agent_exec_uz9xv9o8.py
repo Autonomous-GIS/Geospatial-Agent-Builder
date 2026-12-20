@@ -1,0 +1,12 @@
+import pandas as pd, os, numpy as np
+D=os.environ['AGENT_DATA_DIR']; p=os.path.join(D,'pm25_daily.csv')
+df=pd.read_csv(p)
+print('shape',df.shape,'date',df.date_local.min(),df.date_local.max(),'states',df.state_fips.nunique(), 'unique state values',sorted(df.state_fips.unique()))
+fl=df[df.state_fips.eq(12)].copy()
+print('Florida rows',len(fl),'counties',fl.county_fips.nunique(),'sites',fl[['county_fips','site_num','latitude','longitude']].drop_duplicates().shape[0])
+print('units',fl.units.value_counts().to_dict(),'duration',fl.sample_duration.value_counts().to_dict())
+print('date ranges by year',pd.to_datetime(fl.date_local).dt.year.value_counts().sort_index().to_dict())
+print('county records summary'); print(fl.groupby('county_fips').agg(rows=('pm25_daily_mean','size'), sites=('site_num','nunique'), start=('date_local','min'),end=('date_local','max'),mean=('pm25_daily_mean','mean')).describe().to_string())
+print('duplicates exact key date site poc',fl.duplicated(['county_fips','site_num','poc','date_local']).sum())
+print('pocs sites',fl.groupby(['county_fips','site_num']).poc.nunique().value_counts().to_dict())
+print('fips sample', sorted(fl.county_fips.unique())[:5])

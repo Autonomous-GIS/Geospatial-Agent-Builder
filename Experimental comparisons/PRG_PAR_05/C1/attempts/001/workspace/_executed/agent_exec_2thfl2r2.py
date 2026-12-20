@@ -1,0 +1,4 @@
+import os,pandas as pd, json
+from pathlib import Path
+w=Path(os.environ['AGENT_WORKSPACE']); d=pd.read_csv(w/'results.csv'); print('files',[(p.name,p.stat().st_size) for p in [w/'results.csv',w/'decision_note.md',w/'analysis.py',w/'test_analysis.py',w/'skill_task_state.json']]); print('columns',list(d.columns)); print('valid counts monotonic',bool((d.all_touched_valid_cells>=d.center_valid_cells).all()),'shares in bounds',bool(d.center_developed_share_pct.between(0,100).all() and d.all_touched_developed_share_pct.between(0,100).all()),'common denominator minimum',bool((d.common_support_valid_cells>=d.all_touched_valid_cells).all()))
+print('note words',len((w/'decision_note.md').read_text().split()))

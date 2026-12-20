@@ -1,0 +1,349 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_tdurk13y/skills/python-gis-spatial-integrity-testing_r001/SKILL.md",
+    "skill_sha256": "10d55cb66e462749f51fd261e05215203d6015efd622ed575efef0cafb4ef6e7",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "afcf8bc77c0b049caa21a54da77ae749aa9470c224dc8c4ca7fb82d017b576ca",
+      "geometry_audit_cases.json": "beae2c30ca2e93c97478ed64c8712bf8267f533820f61a2f9b7a81dbb5ff98aa",
+      "helpers/geometry_audit.py": "157b918a30803416f50a8786714cf7c489ecf0d8aa4173be7fc45e9ffa1ff03c"
+    },
+    "goal_sha256": "a71aff123b5c87bf6d93bc6a54d154b8c31960691f3cac6ca970717273cbc608",
+    "rule_sha256": "bde95ba6e005f939ebf6ab7b063662597d55111b7fabc40953aa4507e4dc9d1d",
+    "limitations": [
+      "Validation scope is vector-focused; raster integrity and specialized legal, cadastral, survey-accuracy, and domain-specific authoritative checks are not covered.",
+      "No real user dataset or external specification was available, so checks and examples are general and must be adapted to the supplied contract and task.",
+      "Executable tests are self-authored Shapely WKT fixtures for valid, invalid, empty, missing, parse-error, and empty-input cases; they do not independently validate schema, CRS interpretation, topology, driver round-trips, or semantic correctness.",
+      "No independently supplied reference suite or unseen-task evaluation was available. Source references support specific API and method claims, not universal conclusions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "10d55cb66e462749f51fd261e05215203d6015efd622ed575efef0cafb4ef6e7",
+      "geometry_audit_cases.json": "beae2c30ca2e93c97478ed64c8712bf8267f533820f61a2f9b7a81dbb5ff98aa",
+      "helpers/geometry_audit.py": "157b918a30803416f50a8786714cf7c489ecf0d8aa4173be7fc45e9ffa1ff03c"
+    }
+  },
+  "goal": {
+    "title": "Python GIS spatial data integrity testing",
+    "purpose": "Create reusable guidance for a Python-based GIS agent to design, implement, interpret, and verify tests of spatial data integrity across vector and related GIS datasets.",
+    "intended_tasks": [
+      "Assess GIS datasets and their schemas, coordinate reference systems, geometries, attributes, and relationships for integrity risks.",
+      "Choose appropriate validation methods for input format and intended use, using Python GIS libraries where suitable.",
+      "Implement reproducible checks and report findings with evidence, severity, assumptions, and verification steps.",
+      "Diagnose common data defects and distinguish actual errors from valid but unusual data."
+    ],
+    "context": "Assume the future agent works in Python and may receive vector data in formats such as GeoPackage, Shapefile, GeoJSON, or PostGIS-derived exports. The requested capability is general spatial data integrity testing, not a particular dataset, jurisdiction, or schema. Cover geometric and non-geometric integrity; mention raster only where needed to bound scope, not as a complete raster QA manual. Prefer interoperable patterns and make library/version assumptions explicit.",
+    "limits": [
+      "No dataset, specification, CRS, schema, tolerance, or intended use is supplied; do not prescribe universal thresholds or assert validity without task-specific requirements.",
+      "A validation library cannot infer domain truth or positional accuracy from geometry validity alone.",
+      "Avoid a rigid one-size-fits-all workflow; recommendations must depend on the data model, format, intended use, and risk.",
+      "This skill is not a full cartographic quality, remote sensing, raster validation, or authoritative cadastral/legal review guide."
+    ],
+    "decisions": [
+      {
+        "id": "scope-plan",
+        "question": "Which integrity dimensions and checks are appropriate given the dataset, declared requirements, format, and intended use?",
+        "why_it_matters": "A sound test plan distinguishes schema/metadata, geometry, attribute, relationship, and domain constraints, without confusing absent specifications with defects.",
+        "verification": "Confirm each check has a stated requirement or explicit diagnostic purpose, a suitable data/geometry model, and a documented limitation; verify test coverage against a concise test matrix."
+      },
+      {
+        "id": "geometry",
+        "question": "How should geometric validity, coordinate reference interpretation, dimensionality, and spatial relationships be checked and handled?",
+        "why_it_matters": "CRS confusion, invalid rings, empties, precision, and inappropriate repair can silently produce wrong spatial results or corrupt source data.",
+        "verification": "Use library validity diagnostics and CRS metadata inspection; test representative edge cases and compare before/after geometry counts, types, validity, and spatial measures under documented tolerances."
+      },
+      {
+        "id": "schema-attributes",
+        "question": "How should schema and attribute integrity (types, nulls, keys, domains, uniqueness, and cross-field constraints) be validated?",
+        "why_it_matters": "Many consequential GIS errors are tabular or semantic and are not detected by geometry validators.",
+        "verification": "Compare against an authoritative schema/contract where available; test null/duplicate/domain/cross-field conditions and independently inspect sampled failures and aggregate counts."
+      },
+      {
+        "id": "relationships-topology",
+        "question": "When should feature-level relationships, topology, coverage, or network constraints be tested, and with what semantics?",
+        "why_it_matters": "Spatial predicates and topology rules are model-dependent; inappropriate rules create false positives, while missing rules hide gaps, overlaps, or connectivity defects.",
+        "verification": "Record topology rule, geometry model, CRS/precision assumptions, exclusions and tolerance; confirm flagged examples visually or with independent predicates and test known-valid and known-invalid examples."
+      },
+      {
+        "id": "implementation-reporting",
+        "question": "How should Python checks be implemented reproducibly and findings reported so results can be trusted?",
+        "why_it_matters": "Format differences, software versions, silent coercion, non-determinism, and destructive repair can undermine validation results.",
+        "verification": "Capture library/driver versions, input identity, CRS/schema, test configuration, counts and actionable examples; run non-mutating checks first and independently reproduce key results."
+      }
+    ]
+  },
+  "rules": {
+    "define-contract-driven-test-plan": {
+      "id": "define-contract-driven-test-plan",
+      "decision_id": "scope-plan",
+      "trigger": "When beginning checks without complete specifications or when different intended uses imply different tolerances.",
+      "action": "Separate contract assertions (must pass), diagnostics (report-only), and unresolved assumptions. Build checks across metadata/schema, geometry presence/type, coordinate interpretation, attributes/keys, domain rules, relationships/topology, and file/read/write integrity only as applicable; use authoritative schema/domain requirements when supplied.",
+      "limits": "No specification means no basis for universal acceptable thresholds or domain correctness. Do not classify absent metadata or unusual geometries as automatically invalid; surface the unknown and perform bounded descriptive checks.",
+      "evidence": [
+        {
+          "source_id": "src_f5252420ccf909b4",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "The coordinate reference system (CRS) is important because the geometric shapes in a GeoSeries or GeoDataFrame object are simply a collection of coordinates in an arbitrary space. A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        }
+      ],
+      "verification": "For every finding, identify whether it violates a stated requirement or is only a diagnostic. Review a test matrix against supplied specification and note untested dimensions and assumptions."
+    },
+    "geometry-validity-and-repair": {
+      "id": "geometry-validity-and-repair",
+      "decision_id": "geometry",
+      "trigger": "When checking vector geometry validity, missing/empty geometry, CRS metadata, or an invalid-geometry remediation proposal.",
+      "action": "Preserve the source; inspect CRS and geometry summaries; distinguish missing from empty and invalid; use `shapely.is_valid` plus `shapely.is_valid_reason` and report feature IDs. Treat `make_valid` as a candidate transformation only: inspect output type, components, dimension, area/length, empties, and semantic plausibility before accepting or exporting. Reproject using `to_crs` only when source CRS is known; do not use `set_crs` to transform coordinates.",
+      "limits": "Shapely/GEOS validity is a geometric model, not evidence of positional accuracy, business correctness, or suitability. Shapely 2.1+ documents `structure` and `keep_collapsed`; older installed versions may lack these arguments. Repair can change type/dimension or return collections; never silently coerce/drop pieces.",
+      "evidence": [
+        {
+          "source_id": "src_938d09d213274fea",
+          "text_sha256": "0c14e228e1c0f8b11322436e074686dadb42b42cc1dd5c78a52b8fc8e533de34",
+          "quote": "Return a string stating if a geometry is valid and if not, why. Returns None for missing values.",
+          "url": "https://shapely.readthedocs.io/en/2.1.0/reference/shapely.is_valid_reason.html",
+          "title": "Shapely 2.1.0 documentation"
+        },
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "When using make_valid on a Polygon, the result can be a GeometryCollection. For this example this is the case when the \u2018linework\u2019 method is used.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "the \u2018structure\u2019 algorithm tries to reason from the structure of the input to find the \u2018correct\u2019 repair: exterior rings bound area, interior holes exclude area. It first makes all rings valid, then shells are merged and holes are subtracted from the shells to generate valid result. It assumes that holes and shells are correctly categorized in the input geometry.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_f5252420ccf909b4",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "The coordinate reference system (CRS) is important because the geometric shapes in a GeoSeries or GeoDataFrame object are simply a collection of coordinates in an arbitrary space. A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        }
+      ],
+      "verification": "Run diagnostics on a copy and compare pre/post count, missing/empty/invalid counts, geometry types, multipart component counts, dimensions, and appropriate area/length/bounds in a justified projected CRS. Re-run validity; inspect all nontrivial repairs by map/table or independent review; preserve rejected repairs and original geometry."
+    },
+    "attribute-and-key-contracts": {
+      "id": "attribute-and-key-contracts",
+      "decision_id": "schema-attributes",
+      "trigger": "When validating feature tables, keys, or business/domain attributes against an expected dataset contract.",
+      "action": "Compare actual columns, data types, nullability, geometry column/type, and CRS to requirements. Check primary-key nulls and duplicates; foreign-key orphans against reference tables; allowed values, numeric bounds, date ordering, and cross-field conditions only when contractually specified. Use stable source IDs, not row order or generated dataframe indexes; inspect format/driver behavior before claiming an ID is missing.",
+      "limits": "A field with nulls, duplicate values, or values outside a guessed domain is not a defect unless rule/specification establishes it. GeoPackage `fid` may be stored separately and omitted from dataframe columns by default; indexes are not automatically durable identifiers.",
+      "evidence": [
+        {
+          "source_id": "src_3f46355ccd84d666",
+          "text_sha256": "cddc5cfa7531e374d3dc1544819ca88935d514c2f9099e8a2e47bc0efdd9b8ac",
+          "quote": "not included in the GeoDataFrame\u2019s columns by default.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Reconcile feature totals and key counts with source metadata where possible; emit offending stable IDs and counts by failure class; independently check a sample and any high-severity failures against source rows and documented domains."
+    },
+    "topology-model-and-spatial-relations": {
+      "id": "topology-model-and-spatial-relations",
+      "decision_id": "relationships-topology",
+      "trigger": "When expected spatial relationships matter, such as polygon coverage, containment, non-overlap, adjacency, point-in-area, or network connectivity.",
+      "action": "Translate the requirement into explicit predicates and exclusions (e.g. boundary touch, multipart, slivers, intentional overlap, disconnected components). Require compatible known CRS and use a suitable projected coordinate system and tolerance for metric distances/areas. Use spatial indexes/joins for candidate matching, then evaluate exact predicates; for coverage test gaps/overlaps only against a known boundary/complete-coverage contract, and for networks test endpoint snapping/connectivity under a declared tolerance.",
+      "limits": "A spatial join is planar and ignores Z; `intersects` includes touches and may produce multiple matches. No universal topology rule applies to every layer. Floating precision, invalid geometries, and geographic coordinate units can change outcomes; geometry predicates do not establish real-world adjacency or completeness.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Use synthetic known-good/known-bad fixtures for each rule, verify counts and edge-touch behavior, and independently inspect flagged pairs. Compare topology results after justified projection/precision choices and document where 2D analysis is insufficient."
+    },
+    "reproducible-nondestructive-reporting": {
+      "id": "reproducible-nondestructive-reporting",
+      "decision_id": "implementation-reporting",
+      "trigger": "For any validation run intended for repeatable review, automated gating, or proposed correction.",
+      "action": "Run checks read-only on a verified input snapshot; record file/layer, feature counts, stable identifiers, hashes or input version, library and GDAL/GEOS versions, CRS, test definitions, tolerances, and status. Emit machine-readable per-check result plus actionable IDs/examples; separate failed assertions from warnings, skipped checks, and unknowns. Make repairs in a new output and re-read/re-test it rather than overwriting source.",
+      "limits": "No helper library's pass status establishes semantic validity unless checks encode authoritative requirements. Driver conversions may coerce schema or omit implementation-specific IDs; test the actual read/write path and compare round-trip counts, schema, CRS and geometry properties. Record tool versions because APIs vary.",
+      "evidence": [
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "When using make_valid on a Polygon, the result can be a GeometryCollection.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.2 documentation"
+        },
+        {
+          "source_id": "src_f5252420ccf909b4",
+          "text_sha256": "aaca5eacaf59cf92b10f267c1282877ee8bef4831a9bb8ea4fed1e588f63f071",
+          "quote": "Generally, WKT or SRID\u2019s are preferred over PROJ strings as they can contain more information about a given CRS.",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        }
+      ],
+      "verification": "Re-run on an unchanged input and compare outcomes; independently recompute high-impact checks; round-trip a copy through the target format and compare feature counts, fields/types, CRS, identifiers and geometry diagnostics. Verify exact affected IDs and test edge cases, not just overall exit status."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "mixed-geometry-categories",
+          "reference": "Self-authored synthetic WKT fixtures: point is valid, None is missing, POLYGON EMPTY is empty, bow-tie ring self-intersects. Expected GEOS validity reason verified in local Shapely 2.2.0; reason string may vary by GEOS version.",
+          "origin": "builder_authored",
+          "expected": {
+            "counts": {
+              "valid": 1,
+              "invalid": 1,
+              "empty": 1,
+              "missing": 1,
+              "parse_error": 0
+            },
+            "features": [
+              {
+                "feature_id": "p",
+                "status": "valid",
+                "reason": "Valid Geometry"
+              },
+              {
+                "feature_id": "m",
+                "status": "missing",
+                "reason": null
+              },
+              {
+                "feature_id": "e",
+                "status": "empty",
+                "reason": "Valid Geometry"
+              },
+              {
+                "feature_id": "x",
+                "status": "invalid",
+                "reason": "Self-intersection[1 1]"
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "counts": {
+              "valid": 1,
+              "invalid": 1,
+              "empty": 1,
+              "missing": 1,
+              "parse_error": 0
+            },
+            "features": [
+              {
+                "feature_id": "p",
+                "status": "valid",
+                "reason": "Valid Geometry"
+              },
+              {
+                "feature_id": "m",
+                "status": "missing",
+                "reason": null
+              },
+              {
+                "feature_id": "e",
+                "status": "empty",
+                "reason": "Valid Geometry"
+              },
+              {
+                "feature_id": "x",
+                "status": "invalid",
+                "reason": "Self-intersection[1 1]"
+              }
+            ]
+          }
+        },
+        {
+          "id": "empty-input",
+          "reference": "Self-authored boundary case: no records should yield zero in every category and an empty feature list.",
+          "origin": "builder_authored",
+          "expected": {
+            "counts": {
+              "valid": 0,
+              "invalid": 0,
+              "empty": 0,
+              "missing": 0,
+              "parse_error": 0
+            },
+            "features": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "counts": {
+              "valid": 0,
+              "invalid": 0,
+              "empty": 0,
+              "missing": 0,
+              "parse_error": 0
+            },
+            "features": []
+          }
+        },
+        {
+          "id": "malformed-wkt-is-not-a-geometry-repair",
+          "reference": "Self-authored malformed serialization case: Shapely WKT parser raises; helper must report parse_error without treating it as a geometry validity or repair result.",
+          "origin": "builder_authored",
+          "expected": {
+            "counts": {
+              "valid": 0,
+              "invalid": 0,
+              "empty": 0,
+              "missing": 0,
+              "parse_error": 1
+            },
+            "features": [
+              {
+                "feature_id": "bad",
+                "status": "parse_error",
+                "reason": "WKT parse failed"
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "counts": {
+              "valid": 0,
+              "invalid": 0,
+              "empty": 0,
+              "missing": 0,
+              "parse_error": 1
+            },
+            "features": [
+              {
+                "feature_id": "bad",
+                "status": "parse_error",
+                "reason": "WKT parse failed"
+              }
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/helpers/geometry_audit.py": "157b918a30803416f50a8786714cf7c489ecf0d8aa4173be7fc45e9ffa1ff03c"
+      },
+      "suite_sha256": "5d2a284baec232a20013bfd9dd1a35ead9a835f21c80330423b7cf1222e6aee1",
+      "draft_sha256": "afcf8bc77c0b049caa21a54da77ae749aa9470c224dc8c4ca7fb82d017b576ca",
+      "asset_hashes": {
+        "SKILL.md": "afcf8bc77c0b049caa21a54da77ae749aa9470c224dc8c4ca7fb82d017b576ca",
+        "geometry_audit_cases.json": "beae2c30ca2e93c97478ed64c8712bf8267f533820f61a2f9b7a81dbb5ff98aa",
+        "helpers/geometry_audit.py": "157b918a30803416f50a8786714cf7c489ecf0d8aa4173be7fc45e9ffa1ff03c"
+      },
+      "goal_sha256": "a71aff123b5c87bf6d93bc6a54d154b8c31960691f3cac6ca970717273cbc608",
+      "rule_sha256": "bde95ba6e005f939ebf6ab7b063662597d55111b7fabc40953aa4507e4dc9d1d"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

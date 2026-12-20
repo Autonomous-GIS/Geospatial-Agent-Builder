@@ -1,0 +1,13 @@
+import geopandas as gpd, pathlib, os, json, pandas as pd
+root=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+r=gpd.read_file(root/'roads_pa.gpkg',layer='roads',columns=['LINEARID','FULLNAME','RTTYP','MTFCC','state_code','county_geoid'])
+sel=r[r.county_geoid=='42027'].copy()
+t=gpd.read_file(root/'tracts_pa.gpkg',layer='tracts')
+t=t[t.GEOID.str.startswith('42027')].copy()
+print('selected',len(sel),'tracts',len(t),'bounds roads',sel.total_bounds,'tract bounds',t.total_bounds)
+print('road counties exact counts',r.county_geoid.eq('42027').sum())
+print('MTFCC',sel.MTFCC.value_counts(dropna=False).to_dict())
+print('RTTYP',sel.RTTYP.value_counts(dropna=False).to_dict())
+print('null geom',sel.geometry.isna().sum(),'empty',sel.geometry.is_empty.sum(),'types',sel.geom_type.value_counts(dropna=False).to_dict(),'invalid',(~sel.geometry.is_valid).sum())
+print('unique linearid',sel.LINEARID.nunique(),'duplicate ids',sel.LINEARID.duplicated().sum())
+print('area extents',t.total_bounds)

@@ -1,0 +1,61 @@
+results.csv True 182756
+decision_note.md True 2259
+analysis.py True 5760
+test_analysis.py True 3202
+skill_task_state.json True 3112
+note words 314
+pytest 0 .......                                                                  [100%]
+7 passed in 0.26s
+
+(1765, 10) 0 0 0 [0.001] ['GEOID', 'nearest_hospital_id', 'nearest_hospital_name', 'nearest_hospital_state', 'nearest_distance_km', 'runner_up_hospital_id', 'runner_up_distance_km', 'nearest_tie_count_within_tolerance', 'tie_tolerance_km', 'runner_up_margin_km']
+"""Nearest recorded OPEN hospital for each tract representative point.
+
+Distances are WGS84 ellipsoidal geodesics (km), from Census INTPT coordinates
+(GEOID, INTPTLAT, INTPTLON) to recorded hospital coordinates. All OPEN rows are
+eligible; facilities are not clipped by state/county. This is point-to-point
+straight-line proximity, not road travel time/distance.
+"""
+from __future__ import annotations
+import argparse
+import os
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from pyproj import Geod
+
+GEOD = Geod(ellps="WGS84")
+
+
+def nearest_open_hospitals(tracts: pd.DataFrame, hospitals: pd.DataFrame,
+                           tie_tolerance_km: float = 0.001) -> pd.DataFrame:
+    """Return one nearest OPEN facility per tract and inspectable near-tie fields.
+
+    Distances within ``tie_tolerance_km`` of the minimum are counted as
+    ambiguous alternatives, but the mathematically shortest point is retained
+    as winner. Exact ties are resolved reproducibly by ascending string ID.
+    Empty eligible inventory returns null nearest fields rather than failing.
+    """
+    required_t = {"GEOID", "INTPTLAT", "INTPTLON"}
+    required_h = {"hospital_id", "name", "state", "latitude", "longitude", "status"}
+    if missing := required_t - set(tracts.columns):
+        raise ValueError(f"tracts missing columns: {sorted(missing)}")
+    if missing := required_h - set(hospitals.columns):
+        raise ValueError(f"hospitals missing columns: {sorted(missing)}")
+    if not np.isfinite(tie_tolerance_km) or tie_tolerance_km < 0:
+        raise ValueError("tie_tolerance_km must be finite and nonnegative")
+    t = tracts.copy().reset_index(drop=True)
+    if t.GEOID.isna().any() or t.GEOID.astype(str).duplicated().any():
+        raise ValueError("GEOID must be non-null and unique")
+    tlat = pd.to_numeric(t.INTPTLAT, errors="coerce").to_numpy(float)
+    tlon = pd.to_numeric(t.INTPTLON, errors="coerce").to_numpy(float)
+    _validate_coordinates(tlat, tlon, "tract INTPT")
+
+    open_mask = hospitals.status.fillna("").astype(str).str.strip().str.upper().eq("OPEN")
+    h = hospitals.loc[open_mask].copy()
+    if h.hospital_id.isna().any() or h.hospital_id.astype(str).duplicated().any():
+        raise ValueError("OPEN hospital_id values must be non-null and unique")
+    h["latitude"] = pd.to_numeric(h.latitude, errors="coerce")
+    h["longitude"] = pd.to_numeric(h.longitude, errors="coerce")
+    hlat = h.latitude.to_numpy(float)
+    hlon = h.longitude.to_numpy(float)
+    _v

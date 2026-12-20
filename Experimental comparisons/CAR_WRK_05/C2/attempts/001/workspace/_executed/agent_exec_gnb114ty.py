@@ -1,0 +1,7 @@
+import os
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'analysis.py'); s=open(p).read()
+s=s.replace("for x, y, sid in zip(pts.geometry.x, pts.geometry.y, summary.site_id):\n    ax.annotate(sid, (x, y), xytext=(5, 5), textcoords='offset points', fontsize=8,\n                color='#17212b', weight='bold', zorder=7)\n", "# Site IDs are labelled in the inset; suppress overlapping labels on the county-wide view.\n")
+s=s.replace("ins = inset_axes(ax, width='37%', height='36%', loc='lower left', borderpad=1.4)", "ins = inset_axes(ax, width='34%', height='34%', loc='lower left', borderpad=1.4)")
+s=s.replace("px0, py0, px1, py1 = pts.total_bounds\npadx = max((px1-px0)*.23, 2500); pady = max((py1-py0)*.20, 2500)\nins.set_xlim(px0-padx, px1+padx); ins.set_ylim(py0-pady, py1+pady)\nins.set_title('Seattle-area site detail', fontsize=8, pad=3)\nins.set_xticks([]); ins.set_yticks([])", "cx, cy = pts.geometry.x.mean(), pts.geometry.y.mean()\nins.set_xlim(cx-9000, cx+9000); ins.set_ylim(cy-9000, cy+9000)\nins.set_aspect('equal', adjustable='box')\nins.set_title('Seattle-area detail | site IDs', fontsize=8, pad=3)\nins.set_xticks([]); ins.set_yticks([]); ins.set_xlabel(''); ins.set_ylabel('')")
+open(p,'w').write(s)
+print('patched')

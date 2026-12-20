@@ -1,0 +1,2 @@
+import os,pathlib,subprocess,sys,re,pandas as pd,json
+W=pathlib.Path(os.environ['AGENT_WORKSPACE']); r=subprocess.run([sys.executable,str(W/'analysis.py')],capture_output=True,text=True,timeout=180); print('exit',r.returncode); print(r.stdout); print(r.stderr[-1500:]); print('note words',len(re.findall(r"\b[\w.-]+\b",(W/'decision_note.md').read_text())))

@@ -1,0 +1,11 @@
+import pandas as pd, geopandas as gpd, os
+base=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(os.path.join(base,'facilities_brooklyn.csv'),low_memory=False); g=gpd.read_file(os.path.join(base,'nta_brooklyn.gpkg'))
+print('nta code differences: data missing boundary', sorted(str(x) for x in set(d.nta2020.dropna())-set(g.nta2020)),'boundary absent data',sorted(set(g.nta2020)-set(d.nta2020.dropna())))
+valid=(d.latitude.between(40,41)&d.longitude.between(-75,-73))
+print('not zero but outside',d.loc[~valid & ~((d.latitude==0)&(d.longitude==0)),['uid','facname','latitude','longitude','nta2020']].to_string(index=False))
+print('capacity',d.capacity.describe(percentiles=[.5,.9,.95,.99]).to_dict(),'zero', (d.capacity==0).sum(),'positive',(d.capacity>0).sum(),'negative',(d.capacity<0).sum())
+print('captype',d.captype.value_counts(dropna=False).head(10).to_dict())
+print('optype',d.optype.value_counts(dropna=False).to_dict())
+print('datasources',d.datasource.nunique(),'dates',[c for c in d if 'date' in c.lower() or 'year' in c.lower()])
+print('null critical fields',d[['nta2010','nta2020','capacity','servarea','datasource','factype','facgroup']].isna().sum().to_dict())
+print('g attributes',g[['nta2020','ntaname','boroname','ntatype']].tail(5).to_string(index=False))

@@ -1,0 +1,75 @@
+{
+  "objective": "Assess supplied hydrologic reference units for drainage to supplied Conestoga outlet point and whether they define its complete upstream area; create map distinguishing HUC units from outlet-specific basin.",
+  "definitions": {
+    "outlet": "Point feature conestoga_outlet.gpkg; site USGS 01576500; point coordinates in source EPSG:4326: -76.277181, 40.050097",
+    "mapped_units": "HUC8 and HUC12 polygons in H02_regional.gpkg; HUC12 tohuc link is downstream receiving unit",
+    "outlet_specific_watershed": "terrain/hydrography-derived land area draining to an exact outlet point, not synonymous with a HUC12 or aggregated set"
+  },
+  "method": "Spatially locate point in HUC12; recursively trace HUC12 tohuc links upstream; aggregate candidate polygons and WBD areas; compare against HUC8 context and DEM footprint in projected EPSG:26918; do not claim an outlet delineation.",
+  "inputs": [
+    {
+      "path": "data/conestoga_outlet.gpkg",
+      "feature": "1 point",
+      "CRS": "EPSG:4326",
+      "provenance": "attribute states USGS NWIS reported station coordinates/site 01576500"
+    },
+    {
+      "path": "data/H02_regional.gpkg",
+      "features": "51 polygons (4 HUC8, 47 HUC12)",
+      "CRS": "EPSG:4326",
+      "provenance": "attributes identify Watershed Boundary Dataset; NRCS and USGS",
+      "WBD_loaddate_attribute_UTC": {
+        "HUC12": "2024-08-15T06:55:45Z",
+        "HUC8": "2024-08-16T10:24:20Z"
+      },
+      "date_note": "These are the supplied layer loaddate attribute values decoded as epoch milliseconds; not independently verified product-vintage dates."
+    },
+    {
+      "path": "data/H01_lancaster_dem.tif",
+      "CRS": "EPSG:26918",
+      "cellsize_m": 10.0003,
+      "bounds_m": [
+        363083.1643,
+        4409351.6055,
+        416664.9502,
+        4457843.2217
+      ],
+      "vertical_datum": "not established from checked metadata",
+      "vertical_units": "not specified",
+      "NoData": "None declared",
+      "data_vintage": "not stated in raster tags"
+    }
+  ],
+  "verified_evidence": {
+    "outlet_contained_in_HUC12": "020503061107 Lower Conestoga River",
+    "distance_point_to_target_HUC12_boundary_m": 2445.1,
+    "target_HUC12_toHUC": "020503061706",
+    "upstream_HUC12_count_in_supplied_layer": 13,
+    "upstream_HUC12_WBD_area_attribute_sum_km2": 1230.41,
+    "upstream_candidate_area_inside_DEM_footprint_fraction": 0.8143,
+    "complete_outlet_specific_watershed": "not established",
+    "map": "workspace/conestoga_hydrologic_units_assessment.png",
+    "DEM_coverage_computation": "About 81.43% of projected candidate HUC12 polygon area lies within raster footprint; calculation is geometric footprint overlap, not valid-pixel coverage."
+  },
+  "operations_completed": [
+    "Read input layer schema, CRS, extents and relevant WBD attributes.",
+    "Computed outlet-containing HUC12 and distance to its polygon boundary in UTM 18N.",
+    "Traced upstream HUC12 topology through tohuc links and summed mapped area attributes.",
+    "Intersected topology-derived HUC12 union with DEM coverage extent.",
+    "Created and visually inspected regional and detailed map."
+  ],
+  "validation_gates": {
+    "CRS_alignment": "checked/reprojected to EPSG:26918 for distance/area overlay",
+    "topology": "recursion stops with all upstream tohuc IDs present in supplied HUC12 set; topology is dataset-level only",
+    "DEM_coverage": "failed for complete-basin delineation: about 18.6% candidate area outside raster",
+    "outlet_on_unit_boundary": "failed: point lies within target HUC12, about 2.45 km from its boundary",
+    "visual_map_inspection": "passed; relevant HUC12s, other units, HUC8 context, outlet and partial DEM footprint are visually distinguished"
+  },
+  "next_action": "For a true outlet-specific watershed, obtain complete, suitable DEM and hydrography; confirm/snap the exact station outlet to channel, condition terrain selectively, delineate and compare boundary to mapped hydrography/authoritative basin.",
+  "unresolved_assumptions": [
+    "HUC12 topology is used to identify candidate relevant reference units; it does not prove exact contributing area to point within target HUC12.",
+    "Candidate area sum is WBD area metadata, not a calculated or validated gaged watershed area.",
+    "DEM covers only about 81% of candidate units, so supplied terrain cannot support complete basin delineation.",
+    "No independent stream network, verified outlet snap, observed basin polygon, or field validation supplied."
+  ]
+}

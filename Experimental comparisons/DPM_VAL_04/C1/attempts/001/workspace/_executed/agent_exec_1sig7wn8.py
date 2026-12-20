@@ -1,0 +1,10 @@
+import geopandas as gpd,pandas as pd,os,numpy as np
+D=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(os.path.join(D,'tracts_az.gpkg')); c=pd.read_csv(os.path.join(D,'acs_az.csv'),dtype={'GEOID':str})
+p=g[(g.STATEFP=='04')&(g.COUNTYFP=='021')].copy(); a=c[c.GEOID.str[:5]=='04021'].copy()
+print('tracts',len(p),'acs',len(a),'dups',p.GEOID.duplicated().sum(),a.GEOID.duplicated().sum())
+print('geo geoid missing acs',len(set(p.GEOID)-set(a.GEOID)),'acs no geometry',len(set(a.GEOID)-set(p.GEOID)))
+print('income null',a.median_household_income_usd_est.isna().sum(),'population <=0', (a.total_population_est<=0).sum(),'both',((a.total_population_est<=0)&a.median_household_income_usd_est.isna()).sum())
+print('null income with pop >0',a[a.median_household_income_usd_est.isna()][['GEOID','NAME','total_population_est','poverty_universe_est']].to_string(index=False))
+print('income valid zero/negative?',a.median_household_income_usd_est.min(), (a.median_household_income_usd_est<=0).sum()); print(a[['total_population_est','poverty_universe_est','below_poverty_est']].describe().to_string())
+print('tracts areas count',p.ALAND.isna().sum(),p.ALAND.min(),p.ALAND.sum()); print('geom invalid',p.geometry.isna().sum(),p.geometry.is_empty.sum(),(~p.geometry.is_valid).sum())
+print(a[['GEOID','NAME','total_population_est','median_household_income_usd_est']].to_string(index=False))

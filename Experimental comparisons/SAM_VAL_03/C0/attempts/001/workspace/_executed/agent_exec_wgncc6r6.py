@@ -1,0 +1,2 @@
+import os,pandas as pd
+ws=os.environ['AGENT_WORKSPACE']; p=ws+'/results.csv'; d=pd.read_csv(p); print(os.listdir(ws)); print(d.shape,d.columns.tolist()); print(d[['GEOID','analysis_included','poverty_rate_pct','queen_neighbor_count','global_morans_I','p_one_sided_permutation']].head(3).to_string(index=False)); print('excluded',d.loc[~d.analysis_included,['GEOID','exclusion_reason']].to_dict('records')); print('note words',len(open(ws+'/decision_note.md').read().split())); print('script bytes',os.path.getsize(ws+'/analysis.py'))

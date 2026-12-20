@@ -1,0 +1,2 @@
+import os,subprocess,sys,re,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; p=subprocess.run([sys.executable,w+'/analysis.py'],capture_output=True,text=True,timeout=180); print(p.returncode,p.stdout,p.stderr[-500:]); print('note words',len(re.findall(r"\b[\w’'-]+\b",open(w+'/decision_note.md').read()))); print('outputs',[(f,os.path.getsize(w+'/'+f)) for f in ['original_map.png','revised_map.png','map_data.csv','decision_note.md','analysis.py']])

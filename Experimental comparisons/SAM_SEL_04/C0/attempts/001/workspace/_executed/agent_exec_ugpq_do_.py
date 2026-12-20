@@ -1,0 +1,4 @@
+import geopandas as gpd,pandas as pd,os
+D=os.environ['AGENT_DATA_DIR'];a=pd.read_csv(D+'/acs_pa.csv',dtype={'GEOID':str});g=gpd.read_file(D+'/tracts_pa.gpkg');g['GEOID']=g.GEOID.astype(str)
+c=g[(g.STATEFP.astype(str).str.zfill(2)=='42')&(g.COUNTYFP.astype(str).str.zfill(3)=='027')].merge(a,on='GEOID',how='left',validate='one_to_one')
+print('count',len(c),'missing denom',c.poverty_universe_est.isna().sum(),'nonpositive',c.poverty_universe_est.le(0).sum(),'invalid',(~c.geometry.is_valid).sum()); print(c.loc[(~c.geometry.is_valid)|c.poverty_universe_est.le(0),['GEOID','poverty_universe_est']].to_string(index=False))

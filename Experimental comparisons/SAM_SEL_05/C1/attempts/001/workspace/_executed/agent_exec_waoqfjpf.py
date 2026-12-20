@@ -1,0 +1,2 @@
+import os,pandas as pd
+D=os.environ['AGENT_DATA_DIR']; df=pd.read_csv(os.path.join(D,'pm25_daily.csv')); d=df[(df.state_fips==53)&(df.county_fips==33)&(df.date_local.str.startswith('2024'))]; print(d[(d.site_num==30)&(d.date_local=='2024-01-01')].to_string(index=False)); print(d[(d.site_num==57)&(d.date_local=='2024-01-01')].to_string(index=False))

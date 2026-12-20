@@ -1,0 +1,22 @@
+import os, pandas as pd, numpy as np
+D=os.environ['AGENT_DATA_DIR']; W=os.environ['AGENT_WORKSPACE']; os.makedirs(W,exist_ok=True)
+df=pd.read_csv(os.path.join(D,'acs_fl.csv'),dtype={'GEOID':str})
+mi=df[(df.state==12)&(df.county==86)].copy()
+inc=mi.dropna(subset=['median_household_income_usd_est']).copy()
+v=inc.median_household_income_usd_est.astype(float)
+pop=inc.total_population_est.astype(float)
+# sorted lower weighted median
+s=inc.sort_values('median_household_income_usd_est')
+wm=s.loc[s.total_population_est.cumsum() >= s.total_population_est.sum()/2, 'median_household_income_usd_est'].iloc[0]
+coverage=pop.sum()/mi.total_population_est.sum()*100
+rows=[
+ {'county':'Miami-Dade County, Florida','county_fips':'12086','county_income_measure':'Median of tract median household income estimates','estimate_usd':float(v.median()),'status':'Proxy only; not county median','aggregation':'Unweighted median across tracts with nonmissing tract median (n=690).','tracts_used':len(inc),'tracts_in_county_file':len(mi),'population_weighted_coverage_pct':round(coverage,2),'limitation':'Describes the middle tract estimate, not the median household in the county. Tracts count equally regardless of household/population size; within-tract income distributions are unavailable.'},
+ {'county':'Miami-Dade County, Florida','county_fips':'12086','county_income_measure':'Arithmetic mean of tract median household income estimates','estimate_usd':float(v.mean()),'status':'Proxy only; not county median','aggregation':'Unweighted arithmetic mean across tracts with nonmissing tract median (n=690).','tracts_used':len(inc),'tracts_in_county_file':len(mi),'population_weighted_coverage_pct':round(coverage,2),'limitation':'A mean of local medians is not a county median (nor the county mean); each tract has equal influence and medians cannot be averaged to recover a pooled distribution.'},
+ {'county':'Miami-Dade County, Florida','county_fips':'12086','county_income_measure':'Population-weighted mean of tract median household income estimates','estimate_usd':float(np.average(v,weights=pop)),'status':'Proxy only; not county median','aggregation':'Arithmetic mean of tract medians weighted by total_population_est; n=690, weight sum=2,709,320.','tracts_used':len(inc),'tracts_in_county_file':len(mi),'population_weighted_coverage_pct':round(coverage,2),'limitation':'Still averages tract medians, not household incomes. Total population is not the number of households, and 17 tracts with missing income medians are omitted; their population is excluded.'},
+ {'county':'Miami-Dade County, Florida','county_fips':'12086','county_income_measure':'Population-weighted median of tract median household income estimates','estimate_usd':float(wm),'status':'Proxy only; not county median','aggregation':'Weighted 50th percentile of tract medians using total_population_est as weights; first sorted value whose cumulative weight reaches half; n=690.','tracts_used':len(inc),'tracts_in_county_file':len(mi),'population_weighted_coverage_pct':round(coverage,2),'limitation':'Median of tract medians with population weights is not a pooled household-income median; it ignores income variation within tracts and uses persons rather than households as weights. 17 missing-income tracts omitted.'},
+ {'county':'Miami-Dade County, Florida','county_fips':'12086','county_income_measure':'County median household income (target statistic)','estimate_usd':np.nan,'status':'Not recoverable from supplied tract-level scalar estimates','aggregation':'No defensible county median aggregation from tract medians alone. Requires a direct county estimate or suitably detailed household income distribution/counts and appropriate survey methodology.','tracts_used':0,'tracts_in_county_file':len(mi),'population_weighted_coverage_pct':round(coverage,2),'limitation':'A county median depends on the distribution of household incomes across and within tracts. The supplied file contains one median per tract, not distributions, household counts, or uncertainty/MOE; multiple distinct county distributions can share the same tract medians.'},
+]
+out=pd.DataFrame(rows)
+out.to_csv(os.path.join(W,'aggregation_comparison.csv'),index=False,float_format='%.2f')
+print(out[['county_income_measure','estimate_usd','tracts_used','population_weighted_coverage_pct']].to_string(index=False))
+print('workspace',W)

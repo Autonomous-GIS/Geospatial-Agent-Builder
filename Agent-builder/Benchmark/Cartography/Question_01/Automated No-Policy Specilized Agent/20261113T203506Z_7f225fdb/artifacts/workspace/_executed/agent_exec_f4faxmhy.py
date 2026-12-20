@@ -1,0 +1,12 @@
+import geopandas as gpd, os, pandas as pd, numpy as np
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'nta_population_brooklyn.gpkg')
+g=gpd.read_file(p)
+print('rows',len(g),'unique NTA',g.nta2020.nunique(),'boro',g.boroname.value_counts().to_dict())
+print('null shares',g.age65_share_pct.isna().sum(),'null population',g.total_population_estimate.isna().sum())
+print('range',g.age65_share_pct.min(),g.age65_share_pct.max(),'mean',np.average(g.age65_share_pct,weights=g.total_population_estimate))
+print('agg',g.total_population_estimate.sum(),g.age65_count_estimate.sum(),100*g.age65_count_estimate.sum()/g.total_population_estimate.sum())
+print('low/high')
+print(g.sort_values('age65_share_pct')[['nta2020','ntaname','total_population_estimate','age65_count_estimate','age65_share_pct']].head(5).to_string(index=False))
+print(g.sort_values('age65_share_pct')[['nta2020','ntaname','total_population_estimate','age65_count_estimate','age65_share_pct']].tail(5).to_string(index=False))
+print('geom invalid',(~g.geometry.is_valid).sum(),'empty',g.geometry.is_empty.sum())
+print(g[['ntatype','geography_support']].value_counts().head(10).to_string())

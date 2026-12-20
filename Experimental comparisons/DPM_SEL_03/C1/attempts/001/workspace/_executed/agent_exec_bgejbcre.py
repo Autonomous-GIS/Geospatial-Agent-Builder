@@ -1,0 +1,4 @@
+import geopandas as gpd, os, numpy as np, pandas as pd
+r=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'roads_pa.gpkg')); c=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'counties.geojson')); poly=c.loc[c.GEOID.eq('42027')].geometry.iloc[0]; inds=np.array(list(r.sindex.query(poly,predicate='intersects'))); s=r.iloc[inds].copy(); pr=s.to_crs('EPSG:26918'); p=gpd.GeoSeries([poly],crs=r.crs).to_crs('EPSG:26918').iloc[0]; clipped=pr.geometry.intersection(p); key=s.geometry.to_wkb(); dup=key.duplicated(keep='first'); print('dup rows',int(dup.sum()),'groups',int(key[key.duplicated(keep=False)].nunique()),'dupe summed clipped km',clipped[dup].length.sum()/1000 if hasattr(clipped[dup],'length') else sum(x.length for x in clipped[dup])/1000)
+# actually clipped GeoSeries
+print('unique exact geom clipped length sum km',sum(g.length for g in clipped[~dup])/1000,'all',sum(g.length for g in clipped)/1000)

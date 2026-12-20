@@ -1,0 +1,3 @@
+import os,pathlib,json
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'
+s=json.loads(p.read_text()); s['next_action']='Completed: report proxy counts with unit caveats; a true distinct physical-site count remains unresolved from supplied evidence.'; s['status']='analysis_complete_with_physical_site_identity_unresolved'; p.write_text(json.dumps(s,indent=2)); print('updated status')

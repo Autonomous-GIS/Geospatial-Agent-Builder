@@ -1,0 +1,2 @@
+import os,subprocess,sys,pandas as pd
+W=os.environ['AGENT_WORKSPACE']; p=subprocess.run([sys.executable,os.path.join(W,'analysis.py')],capture_output=True,text=True,timeout=120);print(p.returncode,p.stdout,p.stderr[:1000]);note=open(os.path.join(W,'decision_note.md')).read();print('words',len(note.split()));print(note[-750:]);d=pd.read_csv(os.path.join(W,'results.csv'));print('rows',len(d),'links sum',d.open_hospital_count_within_10km.sum(),'blank-zero facility strings',d.loc[d.open_hospital_count_within_10km==0,'hospital_ids_within_10km'].isna().all())

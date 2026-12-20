@@ -1,0 +1,200 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_h27ghj5l/skills/python-gis-environmental-observation-deduplication_r001/SKILL.md",
+    "skill_sha256": "ba8b4ddfec35e17f09fd49a6352667030a071766b1c5909caa187104ade63fa8",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "f346ba49c2173d589c652c0af4f0d1adb3df7e5be78686836d8311802e73f62f"
+    },
+    "goal_sha256": "b6fe48b2ca61efa41ced0c124333a97a261e7ce12de96a5151bfbdd85e8c1d06",
+    "rule_sha256": "31f1f466b8228a334f73ba81000d218f3ecc06b4612ff350e895257f32671a8a",
+    "limitations": [
+      "Provisional conceptual guidance; it contains an adaptable illustrative implementation pattern, not a tested runnable helper or end-to-end package.",
+      "No executable checks were run, and no independently supplied reference suite or external semantic review was available.",
+      "No input schema, target environmental domain, CRS, sampling design, thresholds, package versions, or project-specific QA policy were supplied; future use must establish these and review candidate pairs before any lossy removal.",
+      "Source evidence supports selected pandas/GeoPandas API semantics and an EPA field-duplicate example, not universal duplicate definitions or thresholds."
+    ],
+    "export_hashes": {
+      "SKILL.md": "ba8b4ddfec35e17f09fd49a6352667030a071766b1c5909caa187104ade63fa8"
+    }
+  },
+  "goal": {
+    "title": "Python GIS environmental observation deduplication",
+    "purpose": "Create reusable guidance for a Python-based GIS agent to identify and manage duplicate or near-duplicate environmental observations while preserving defensible records and uncertainty.",
+    "intended_tasks": [
+      "Assess environmental observation tables and spatial layers for exact and approximate duplicates",
+      "Choose defensible matching features and thresholds for time, location, identifiers, and measured values",
+      "Implement candidate generation and matching with Python geospatial/data tools",
+      "Resolve or flag duplicate clusters without silently discarding valid observations",
+      "Validate and document deduplication outcomes"
+    ],
+    "context": "User requests a reusable capability, but gives no specific environmental domain, schema, CRS, observation cadence, or definition of duplicate. Assume heterogeneous point-like observations (e.g. field, sensor, or sample records), with tabular attributes and optional geometry/time. The skill must distinguish identical copies, repeat measurements, colocated independent observations, and probable record duplicates; preserve originals and support review.",
+    "limits": [
+      "Do not assume proximity alone means duplication or that exact attribute equality means independent records are interchangeable.",
+      "Do not prescribe universal distance/time/value thresholds; derive them from source semantics, positional accuracy, sampling design, and use case, recording assumptions.",
+      "Scope is Python-based GIS workflow guidance, not domain-specific regulatory decisions or automatic scientific adjudication.",
+      "Missing CRS/time/identity metadata can limit conclusions but need not prevent exact-row checks or transparent descriptive candidate reporting.",
+      "No particular input schema, sensor type, or software version is supplied; use adaptable patterns and verify installed package APIs."
+    ],
+    "decisions": [
+      {
+        "id": "D1",
+        "question": "What does duplicate mean for this dataset and intended use, and which observations must remain distinct?",
+        "why_it_matters": "Repeat sampling, colocated instruments, and genuine temporal replicates can look spatially similar but are not duplicate records; false merges destroy evidence.",
+        "verification": "Document duplicate classes and decision policy; inspect sampling design, source identifiers, provenance, and representative candidate pairs."
+      },
+      {
+        "id": "D2",
+        "question": "Which fields and normalization steps support exact duplicate detection without erasing meaningful distinctions?",
+        "why_it_matters": "Exact copies can be detected robustly, but inappropriate normalization of units, missing values, precision, or identifiers can create false matches.",
+        "verification": "Compare canonicalized keys to original records; test null handling, type/format differences, and known nonduplicate counterexamples."
+      },
+      {
+        "id": "D3",
+        "question": "How should spatial-temporal candidate pairs be generated and matched under CRS, accuracy, and sampling constraints?",
+        "why_it_matters": "Distance and time thresholds are context-dependent, projections matter, and naive all-pairs matching is inefficient and misleading.",
+        "verification": "Check CRS and units, inspect distance/time distributions and candidate pairs, evaluate known duplicates and valid nearby/time-separated observations, and test boundary cases."
+      },
+      {
+        "id": "D4",
+        "question": "How should candidate pairs/clusters be resolved, retained, or flagged so that deduplication is reproducible and non-destructive?",
+        "why_it_matters": "Transitive clustering and arbitrary survivor choice can merge records that do not all match; dropped data must be traceable.",
+        "verification": "Preserve immutable source rows and stable IDs, record match evidence/reasons and representative choice, reconcile counts, and review ambiguous clusters."
+      },
+      {
+        "id": "D5",
+        "question": "What quality checks establish that a deduplication result is correct and fit for use?",
+        "why_it_matters": "A successful script can still remove valid observations or miss duplicates due to schema, CRS, temporal, or algorithm errors.",
+        "verification": "Run edge-case tests, inspect match samples and false-match counterexamples, compare before/after counts and spatial-temporal distributions, and ensure every removed row maps to a retained record and evidence."
+      }
+    ]
+  },
+  "rules": {
+    "define-duplicate-classes": {
+      "id": "define-duplicate-classes",
+      "decision_id": "D1",
+      "trigger": "Before deduplicating any environmental observation dataset, especially if field/laboratory QC metadata or sampling events exist.",
+      "action": "Separate byte/row copies and duplicate data submissions from intentional field duplicates, lab replicates, collocated observations, repeated sensor readings, and genuinely repeated samples. Consult project metadata and preserve records identified as QC replicates; spatial/time proximity alone is only a candidate signal.",
+      "limits": "EPA example is river monitoring guidance and does not define all environmental domains. If record intent is unknown, flag candidates rather than declaring/removing duplicates.",
+      "evidence": [
+        {
+          "source_id": "src_587384a9f8019111",
+          "text_sha256": "5b35b12ace40a61d1aa8a4beca31273b35c98f12ce47626334521f78851edbf7",
+          "quote": "A field duplicate is a duplicate river sample collected by the same team or by another sampler or team at the same place, at the same time. It is used to estimate sampling and laboratory analysis precision.",
+          "url": "https://archive.epa.gov/water/archive/web/html/132.html",
+          "title": "Quality Assurance, Quality Control, and Quality Assessment Measures"
+        }
+      ],
+      "verification": "Inspect sampling/QC design and source identifiers; test that known field duplicate pairs remain represented and are not collapsed as accidental duplicate rows."
+    },
+    "exact-duplicate-key-policy": {
+      "id": "exact-duplicate-key-policy",
+      "decision_id": "D2",
+      "trigger": "When exact duplicates are being identified or records are being grouped by selected key columns.",
+      "action": "Use pandas duplicated on a deliberately selected subset to flag candidate identical keys; use keep=False when the goal is to mark every member of a repeated group. Preserve original values and specify normalization explicitly; keys should include all fields that distinguish real records.",
+      "limits": "API row-equality semantics do not decide which columns are scientifically appropriate. Avoid broad lossy rounding/case/unit normalization; missing key components should not be treated as strong identity evidence without an explicit policy.",
+      "evidence": [
+        {
+          "source_id": "src_f5d9fc2da5646cfa",
+          "text_sha256": "c1ea25cc166397aad6fa904dbab837d543dbb15351259227e61e3a5ee681036c",
+          "quote": "Rows are considered duplicated when the same values appear more than once across the requested columns.",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.duplicated.html",
+          "title": "pandas 3.0.6 documentation"
+        },
+        {
+          "source_id": "src_f5d9fc2da5646cfa",
+          "text_sha256": "c1ea25cc166397aad6fa904dbab837d543dbb15351259227e61e3a5ee681036c",
+          "quote": "keep\n{\u2018first\u2019, \u2018last\u2019, False}, default \u2018first\u2019",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.duplicated.html",
+          "title": "pandas 3.0.6 documentation"
+        }
+      ],
+      "verification": "Test duplicate masks on hand-built exact repeats, nonmatching records distinguished by one important field, nulls, and normalized variants; compare keys to source rows."
+    },
+    "crs-aware-spatiotemporal-matching": {
+      "id": "crs-aware-spatiotemporal-matching",
+      "decision_id": "D3",
+      "trigger": "When identifying approximate duplicates using geometry and timestamps.",
+      "action": "Validate geometry type and CRS, then use a suitable local projected CRS for planar distance matching or geodesic calculations; generate local spatial candidates using a spatial index/dwithin/nearest join and apply temporal, identity, method, and measurement compatibility filters. Set thresholds from positional uncertainty, timestamp resolution, and sampling design.",
+      "limits": "No universal distance/time/value threshold exists. Do not use degrees as metric distance or nearest-only matching when all qualifying pairs are needed. Address antimeridian/large-area/high-latitude cases and geometry missing/invalid status explicitly.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Distance is calculated in CRS units and can be returned using the distance_col parameter.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Since this join relies on distances, results will be inaccurate if your geometries are in a geographic CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert CRS and intended linear units before distance calculation; inspect match distances/time deltas, boundary comparisons, equidistant pairs, known duplicates and valid nearby observations."
+    },
+    "preserve-audit-trail": {
+      "id": "preserve-audit-trail",
+      "decision_id": "D4",
+      "trigger": "After forming exact-match groups or fuzzy candidate pairs and before producing a cleaned output.",
+      "action": "Retain immutable input and stable source row IDs; output pair/group membership, scores/features, reasons, decision status, and representative mapping. Auto-collapse only high-confidence true copies under an approved policy; keep ambiguous groups for review and use a deterministic documented survivor rule only when dropping has been authorized.",
+      "limits": "Connected components of pairwise matches can chain records farther apart than the threshold; do not assume fuzzy pair matching forms safe equivalence classes. Never choose a survivor by input order without recording the criterion, and preserve QC replicate identity.",
+      "evidence": [
+        {
+          "source_id": "src_f5d9fc2da5646cfa",
+          "text_sha256": "c1ea25cc166397aad6fa904dbab837d543dbb15351259227e61e3a5ee681036c",
+          "quote": "first\n: Mark duplicates as\nTrue\nexcept for the first occurrence.",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.duplicated.html",
+          "title": "pandas 3.0.6 documentation"
+        },
+        {
+          "source_id": "src_587384a9f8019111",
+          "text_sha256": "5b35b12ace40a61d1aa8a4beca31273b35c98f12ce47626334521f78851edbf7",
+          "quote": "It is used to estimate sampling and laboratory analysis precision.",
+          "url": "https://archive.epa.gov/water/archive/web/html/132.html",
+          "title": "Quality Assurance, Quality Control, and Quality Assessment Measures"
+        }
+      ],
+      "verification": "Check each removed source ID maps to exactly one retained record and has recorded evidence; reconcile counts; inspect clusters for chaining and known replicate rows."
+    },
+    "verify-dedup-results": {
+      "id": "verify-dedup-results",
+      "decision_id": "D5",
+      "trigger": "Before publishing any deduplicated dataset, candidate report, or analysis derived from it.",
+      "action": "Run deterministic checks for input/output counts, unique/stable IDs, groups and survivor mappings; validate CRS units and candidate-pair distances; inspect match and nonmatch examples including threshold edges, missingness, QC samples, and equidistant alternatives. Compare attribute/spatial/temporal summaries before and after and retain the full review log.",
+      "limits": "These checks establish procedural integrity, not scientific truth; absence of observed errors does not prove recall. Evaluate with labeled examples or independent domain review when the cost of missed/false matches is material.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Since this join relies on distances, results will be inaccurate if your geometries are in a geographic CRS.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_f5d9fc2da5646cfa",
+          "text_sha256": "c1ea25cc166397aad6fa904dbab837d543dbb15351259227e61e3a5ee681036c",
+          "quote": "Rows are considered duplicated when the same values appear more than once across the requested columns.",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.duplicated.html",
+          "title": "pandas 3.0.6 documentation"
+        }
+      ],
+      "verification": "Use hand-labeled true duplicates and hard nonduplicate counterexamples; test empty/no-geometry data, missing keys, time zone/precision cases, exact-threshold boundaries, ties and transitive chains; reproduce outputs from the same data and policy."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,2 @@
+import geopandas as gpd,pandas as pd,os
+D=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(os.path.join(D,'pm25_daily.csv')); s=d[(d.state_fips==53)&(d.county_fips==33)&d.date_local.str.startswith('2024')][['site_num','latitude','longitude']].drop_duplicates(); p=gpd.GeoDataFrame(s,geometry=gpd.points_from_xy(s.longitude,s.latitude),crs=4326).to_crs(5070); print(p[['site_num']].assign(x=p.geometry.x,y=p.geometry.y).to_string(index=False)); print(p.total_bounds, 'spans',p.total_bounds[2]-p.total_bounds[0],p.total_bounds[3]-p.total_bounds[1])

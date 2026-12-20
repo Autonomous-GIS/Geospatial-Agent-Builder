@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')); x=x[(x.state_fips==53)&(x.county_fips==33)&(pd.to_datetime(x.date_local).dt.year==2024)]; print(x.sample_duration.value_counts().to_string()); print(x[['site_num','sample_duration']].head())

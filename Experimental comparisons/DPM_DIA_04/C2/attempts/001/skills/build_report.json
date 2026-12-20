@@ -1,0 +1,311 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_nn4znj40/skills/python-gis-identifier-validation_r001/SKILL.md",
+    "skill_sha256": "1aa6a79a743533b7b6fa293695a5a7510b295f0f101583d2c90cc974b15005d5",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "876389f556981aedb2832e9ec21f3108e4274653db2f90ab84b1cc25c8ae419f",
+      "helpers/identifier_audit.py": "6f3eeccd23bc46729a4681cad93b297aaac8597f49345b3e07e2d078a5eb66f5",
+      "identifier_audit_cases.json": "dd311e9fec25fda7a913a796f0b26884aa07428c48133cb1dfea647dd496f78c"
+    },
+    "goal_sha256": "4d719e22459d555bb47951c9536cf6b03bd53f420c7d24d2ac23c9bf4e91ee15",
+    "rule_sha256": "4e03c4dcb71d09e26f9f1d9f5da02f6f13bd8a8dcbc2dc32d19156863d4e5743",
+    "limitations": [
+      "No dataset or identifier specification was supplied; the skill provides generic procedure, not a validation conclusion for any particular data.",
+      "Uniqueness, regex, domain, scope, and normalization rules must come from the applicable named system/version; no universal identifier format is prescribed.",
+      "The optional helper handles only None, empty strings, and Python float NaN as missing and expects scalar hashable values; adapt explicitly for pandas/NumPy missing sentinels and domain-specific rules.",
+      "Checks are self-authored unit cases plus manual edge smoke checks; no independently supplied reference suite or unseen-task evaluation was available.",
+      "Documentation supports named API behavior and a system-specific OGC example; it does not establish correctness for other identifier systems or authoritative geographies."
+    ],
+    "export_hashes": {
+      "SKILL.md": "1aa6a79a743533b7b6fa293695a5a7510b295f0f101583d2c90cc974b15005d5",
+      "helpers/identifier_audit.py": "6f3eeccd23bc46729a4681cad93b297aaac8597f49345b3e07e2d078a5eb66f5",
+      "identifier_audit_cases.json": "dd311e9fec25fda7a913a796f0b26884aa07428c48133cb1dfea647dd496f78c"
+    }
+  },
+  "goal": {
+    "title": "Python GIS geospatial identifier validation",
+    "purpose": "Build reusable guidance for a Python-based GIS agent that validates identifiers used to join, reference, or locate geospatial features, with decisions driven by identifier semantics and authoritative metadata rather than string appearance alone.",
+    "intended_tasks": [
+      "Assess whether a geospatial identifier field is structurally valid and fit for a specified operation such as joining records, referencing features, or geocoding.",
+      "Inspect and normalize identifiers safely without corrupting leading zeros, codes, or source values.",
+      "Validate uniqueness, nulls, domain membership, referential integrity, and geometry/CRS consistency when relevant.",
+      "Use Python GIS/data tools to produce auditable diagnostics and verify results."
+    ],
+    "context": "Assume tabular and vector GIS inputs accessible through Python (e.g. pandas/GeoPandas, database or file formats) and that the agent may have incomplete metadata. Treat identifier meaning as domain-specific and request/use authoritative schema, code lists, or source documentation when available. Do not infer that a field is a valid geographic identifier merely because values look plausible.",
+    "limits": [
+      "This is reusable validation guidance, not validation of a particular dataset; no input schema or target identifier was supplied.",
+      "Do not invent universally valid identifier formats, lengths, uniqueness rules, or code lists; these require a named identifier system and version.",
+      "Do not geocode, alter geometries, or claim positional correctness unless the task and evidence explicitly support it.",
+      "No data-specific results or independent empirical benchmark are available in this build."
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "What identifier system and validation purpose apply, and what authoritative specification governs it?",
+        "why_it_matters": "Format, scope, uniqueness, hierarchy, and temporal rules differ across identifiers; choosing the wrong schema can reject valid data or endorse false matches.",
+        "verification": "Record source/field, identifier system and version, operation (join/reference/geocode), expected scope and authoritative rules; mark unresolved requirements as assumptions rather than silently selecting a standard."
+      },
+      {
+        "id": "preservation",
+        "question": "How should values be ingested and normalized without changing identifier meaning?",
+        "why_it_matters": "Type inference, whitespace cleanup, Unicode, case conversion, and numeric casting can destroy leading zeros or collapse distinct identifiers.",
+        "verification": "Compare raw and normalized values, test known examples and edge cases from the governing specification, and preserve the original field alongside any normalized value."
+      },
+      {
+        "id": "constraints",
+        "question": "Which structural and relational checks are necessary for the intended operation?",
+        "why_it_matters": "Non-nullness, uniqueness, domain validity and reference integrity are different claims; a key need not be globally unique when scope is composite, and duplicates may be valid in a fact table.",
+        "verification": "Test each declared constraint separately, including the relevant composite key/scope and expected exception handling; report counts and sample offending records."
+      },
+      {
+        "id": "spatial_context",
+        "question": "Does the identifier's expected geography, temporal scope, or geometry relationship need validation?",
+        "why_it_matters": "A syntactically valid code can refer to the wrong place, vintage, or feature; geometry and CRS mistakes can make spatial cross-checks misleading.",
+        "verification": "Only perform geographic cross-checks against an authoritative, appropriately scoped reference; verify CRS, geometry validity, and match cardinality, and distinguish identifier checks from spatial checks."
+      },
+      {
+        "id": "reporting",
+        "question": "What evidence supports a pass, warning, or failure, and how can another analyst reproduce it?",
+        "why_it_matters": "A generic 'valid' result hides which constraints were tested and whether missing metadata or unmatched reference data limited the claim.",
+        "verification": "Emit per-rule status, tested/untested rules, source/reference vintage, counts and examples, normalization policy, reproducible code/configuration, and explicit limitations."
+      }
+    ]
+  },
+  "rules": {
+    "define_authoritative_contract": {
+      "id": "define_authoritative_contract",
+      "decision_id": "semantics",
+      "trigger": "Before declaring an identifier valid for a join, reference, geocoding, or API use, especially when format, scope, version, or cardinality is unspecified.",
+      "action": "Identify the named identifier system, purpose, scope (including parent/geography and temporal vintage), authoritative source/version, and each required rule. If unavailable, report only generic observed properties and mark standards-dependent checks indeterminate; do not infer a standard from example values.",
+      "limits": "This rule does not prescribe universal syntax, length, uniqueness scope, or authoritative source. OGC API Features is one API-specific example; do not generalize it to other identifier classes.",
+      "evidence": [
+        {
+          "source_id": "src_1e6ccecfdaee62aa",
+          "text_sha256": "60f23089b6236825955babeeab173b397e3acacad5ee991d58215818192adbbb",
+          "quote": "The Core requirements class only requires that the feature URI is unique.",
+          "url": "https://docs.ogc.org/is/17-069r3/17-069r3.html",
+          "title": "OGC API - Features - Part 1: Core"
+        }
+      ],
+      "verification": "Trace every format/domain/uniqueness assertion in the result to the named specification and version; label any ungrounded rule as an assumption or not tested."
+    },
+    "preserve_raw_identifier_values": {
+      "id": "preserve_raw_identifier_values",
+      "decision_id": "preservation",
+      "trigger": "When loading, comparing, or normalizing key fields\u2014especially codes that may contain leading zeros or literal strings resembling missing values.",
+      "action": "Load identifier columns as strings at source when possible; configure missing-token parsing deliberately. Keep immutable raw values and create a separate normalized key only for explicitly documented transformations. Do not cast to integer, zero-pad, change case, strip punctuation, or Unicode-normalize unless the identifier specification declares the transformation semantics.",
+      "limits": "String ingestion cannot recover characters already discarded upstream (e.g., spreadsheet numeric coercion). For non-CSV sources inspect schema and driver behavior; test a round-trip in the intended storage format.",
+      "evidence": [
+        {
+          "source_id": "src_b39ea90dfce45099",
+          "text_sha256": "9f1358e8637cb767064ed1cde4d3b7db86fe06f1697928b38d53d2b6b537277d",
+          "quote": "If converters are specified, they will be applied INSTEAD of dtype conversion.",
+          "url": "https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html",
+          "title": "pandas 3.0.6 documentation"
+        }
+      ],
+      "verification": "Compare raw/normalized outputs for leading-zero, blanks, whitespace, case, punctuation, Unicode, and missing-token examples; show changed-value counts and inspect collisions introduced by normalization."
+    },
+    "test_constraints_separately": {
+      "id": "test_constraints_separately",
+      "decision_id": "constraints",
+      "trigger": "When determining whether a field can support the stated join/reference operation or when duplicates/nulls/unmatched values are present.",
+      "action": "Separate tests for missing values, format/domain validity, uniqueness at declared scope, and referential integrity. Choose uniqueness at the correct key scope (possibly composite or parent/vintage-qualified). For pandas merges, specify validate= according to intended cardinality and inspect indicator output on a left/full join; exclude null keys from matching and report them separately.",
+      "limits": "Many-to-many can be legitimate for some operations and pandas validate='many_to_many' does not test cardinality. Duplicate identifiers in an observation table are not automatically an error. A left-table record absent from an incomplete/out-of-vintage reference is unmatched, not automatically malformed.",
+      "evidence": [
+        {
+          "source_id": "src_537149d9fcce006d",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "\u201cmany_to_one\u201d or \u201cm:1\u201d: check if merge keys are unique in right dataset.",
+          "url": "http://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "pandas 3.1.0 documentation"
+        },
+        {
+          "source_id": "src_537149d9fcce006d",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "If both key columns contain rows where the key is a null value, those rows will be matched against each other.",
+          "url": "http://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "pandas 3.1.0 documentation"
+        }
+      ],
+      "verification": "Report tested rows and per-check counts; use a synthetic duplicate, null, unmatched-key, and composite-key example to ensure each intended condition is detected without conflating the checks."
+    },
+    "separate_spatial_crosschecks": {
+      "id": "separate_spatial_crosschecks",
+      "decision_id": "spatial_context",
+      "trigger": "When identifier validity also requires consistency with an authoritative geography, feature geometry, or spatially scoped reference.",
+      "action": "Use a scoped, dated authoritative reference and distinguish attribute-key joins from geometric spatial joins. For GeoPandas sjoin, select and justify the predicate (not blindly default to intersects), check match cardinality and boundaries/overlaps, and verify CRS metadata before spatial comparisons. Use to_crs to transform known CRS; use set_crs only when assigning verified missing CRS metadata, never as a coordinate conversion.",
+      "limits": "Spatial intersection does not prove two IDs denote the same entity, and syntactically valid identifiers may describe historical boundaries. Spatial tests can be ambiguous at shared borders, overlapping polygons, multipart features, or uncertain positional accuracy. Geometry/CRS validity is a separate check from ID syntax.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "predicate string, default \u2018intersects\u2019",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "If set, observations are joined only if the predicate applies and values in specified columns match.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Record reference source/vintage, CRS of both inputs, predicate and expected cardinality; inspect unmatched and multiply matched IDs and spot-check geometries/locations against known cases."
+    },
+    "report_auditable_findings": {
+      "id": "report_auditable_findings",
+      "decision_id": "reporting",
+      "trigger": "Whenever returning a validation result, especially if no named identifier standard/reference or full coverage is available.",
+      "action": "Report validity per checked rule rather than a single unqualified pass: field and purpose; source/schema and software versions as relevant; raw and normalized policy; specification/reference vintage; tested and untested constraints; tested denominators; counts and examples of failures/unmatched/multiple matches; and limitations. Use pass/fail/warning/not tested status tied to explicit criteria.",
+      "limits": "A high match rate or zero observed violations does not prove semantic or positional correctness, especially with incomplete reference coverage. Do not hide dropped/null records or silently repair values.",
+      "evidence": [
+        {
+          "source_id": "src_537149d9fcce006d",
+          "text_sha256": "fca0bd5445fc0c198f572fd8dafba2a2dbbada2c88fd5abf1cd01cb7dbd9e3c3",
+          "quote": "If True, adds a column to the output DataFrame called \u201c_merge\u201d with information on the source of each row.",
+          "url": "http://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html",
+          "title": "pandas 3.1.0 documentation"
+        }
+      ],
+      "verification": "A reviewer should be able to reproduce each reported count from retained inputs/configuration and identify which claims are specification-based versus data-derived."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "preserve_leading_zero_strings",
+          "reference": "Self-authored boundary check: two distinct three-character code strings including leading zeroes should remain valid and unique.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": 2,
+            "missing_count": 0,
+            "missing_indices": [],
+            "format_error_count": 0,
+            "format_error_indices": [],
+            "duplicate_row_count": 0,
+            "duplicate_indices": [],
+            "duplicate_key_count": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": 2,
+            "missing_count": 0,
+            "missing_indices": [],
+            "format_error_count": 0,
+            "format_error_indices": [],
+            "duplicate_row_count": 0,
+            "duplicate_indices": [],
+            "duplicate_key_count": 0
+          }
+        },
+        {
+          "id": "scope_duplicates_and_missing",
+          "reference": "Self-authored test: same ID repeated within scope A is a duplicate; same text in scope B is distinct; null/blank excluded.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": 5,
+            "missing_count": 2,
+            "missing_indices": [
+              3,
+              4
+            ],
+            "format_error_count": 0,
+            "format_error_indices": [],
+            "duplicate_row_count": 1,
+            "duplicate_indices": [
+              1
+            ],
+            "duplicate_key_count": 1
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": 5,
+            "missing_count": 2,
+            "missing_indices": [
+              3,
+              4
+            ],
+            "format_error_count": 0,
+            "format_error_indices": [],
+            "duplicate_row_count": 1,
+            "duplicate_indices": [
+              1
+            ],
+            "duplicate_key_count": 1
+          }
+        },
+        {
+          "id": "pattern_and_nonstring",
+          "reference": "Self-authored test: full-string regex accepts only the two-digit string and rejects trailing non-digit and integer input.",
+          "origin": "builder_authored",
+          "expected": {
+            "rows": 3,
+            "missing_count": 0,
+            "missing_indices": [],
+            "format_error_count": 2,
+            "format_error_indices": [
+              1,
+              2
+            ],
+            "duplicate_row_count": 0,
+            "duplicate_indices": [],
+            "duplicate_key_count": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "rows": 3,
+            "missing_count": 0,
+            "missing_indices": [],
+            "format_error_count": 2,
+            "format_error_indices": [
+              1,
+              2
+            ],
+            "duplicate_row_count": 0,
+            "duplicate_indices": [],
+            "duplicate_key_count": 0
+          }
+        },
+        {
+          "id": "unmatched_excludes_missing",
+          "reference": "Self-authored test: only nonmissing absent identifier at index 1 is unmatched; leading-zero key is exact string match.",
+          "origin": "builder_authored",
+          "expected": [
+            1
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            1
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/helpers/identifier_audit.py": "6f3eeccd23bc46729a4681cad93b297aaac8597f49345b3e07e2d078a5eb66f5"
+      },
+      "suite_sha256": "c44082fe1ce534e1601186aff99e7751fd3c85d992cfad65e2245180f5dfc068",
+      "draft_sha256": "876389f556981aedb2832e9ec21f3108e4274653db2f90ab84b1cc25c8ae419f",
+      "asset_hashes": {
+        "SKILL.md": "876389f556981aedb2832e9ec21f3108e4274653db2f90ab84b1cc25c8ae419f",
+        "helpers/identifier_audit.py": "6f3eeccd23bc46729a4681cad93b297aaac8597f49345b3e07e2d078a5eb66f5",
+        "identifier_audit_cases.json": "dd311e9fec25fda7a913a796f0b26884aa07428c48133cb1dfea647dd496f78c"
+      },
+      "goal_sha256": "4d719e22459d555bb47951c9536cf6b03bd53f420c7d24d2ac23c9bf4e91ee15",
+      "rule_sha256": "4e03c4dcb71d09e26f9f1d9f5da02f6f13bd8a8dcbc2dc32d19156863d4e5743"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

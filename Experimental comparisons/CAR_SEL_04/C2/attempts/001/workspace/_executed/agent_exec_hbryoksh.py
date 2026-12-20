@@ -1,0 +1,8 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); p=w/'skill_task_state.json'; d=json.loads(p.read_text())
+d['artifacts']={'map':'map.png (2200x1980 PNG, visually inspected)','counts':'map_data.csv (336 major, 6709 local, 3 OPEN hospital records)','decision':'decision_note.md (290 words)','reproduction':'analysis.py'}
+d['completed_operations']=['Audited local layers, CRS, geometry validity and key fields.','Selected county/facilities and road MTFCC classes; clipped roads for display.','Reprojected to EPSG:26918 and generated map/CSV.','Reran analysis.py successfully; checked CSV counts against plotted legend and reopened PNG dimensions/format/file size.','Inspected exported map pixels: county boundary is framed, roads and hospital points are visually distinct, labels/count legend and scale bar are legible; no apparent clipping or label collisions.']
+d['validation_gates']={'spatial':'Passed internal checks: source CRS known and output CRSs agree; 8123 county road records; selected road geometries valid and clipped, 3 hospital points within boundary. Input accuracy was not ground-truth validated.','cartographic':'Export visually inspected at rendered size; hierarchy, category count legend, labels, county outline and 10 km scale bar are clear. Audience/scale requirements remain unspecified.','artifact':'Passed: analysis.py rerun exit 0; PNG reopened as 2200x1980; CSV rows/counts inspected; decision note 290 words.'}
+d['next_action']='Deliver four requested files. Source vintage and positional accuracy remain unresolved.'
+p.write_text(json.dumps(d,indent=2))
+print('state updated')

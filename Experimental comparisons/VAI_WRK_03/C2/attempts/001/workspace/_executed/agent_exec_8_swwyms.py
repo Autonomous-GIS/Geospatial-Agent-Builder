@@ -1,0 +1,2 @@
+import os,pandas as pd
+h=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); x=h[(h.state=='PA')&(h.county_fips==42027)]; print(x[['hospital_id','name','county','county_fips','beds','type','status','source']].to_string(index=False));print('unique sources PA',h[h.state=='PA'].source.value_counts().to_dict())

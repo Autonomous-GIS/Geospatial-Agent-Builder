@@ -1,0 +1,2 @@
+import os,runpy,pathlib,hashlib,pandas as pd
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']); runpy.run_path(str(ws/'analysis.py'),run_name='__main__'); h=hashlib.sha256((ws/'results.csv').read_bytes()).hexdigest();runpy.run_path(str(ws/'analysis.py'),run_name='__main__');print('deterministic',h==hashlib.sha256((ws/'results.csv').read_bytes()).hexdigest());print(pd.read_csv(ws/'results.csv').to_string(index=False))

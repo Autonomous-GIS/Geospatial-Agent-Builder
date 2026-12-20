@@ -1,0 +1,3 @@
+import os,pandas as pd
+r=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv'))
+print(r[r.zero_to_positive].to_string(index=False)); print('dist',r.open_hospitals_5km.value_counts().sort_index().to_dict(),r.open_hospitals_10km.value_counts().sort_index().to_dict()); print('no change count',int((r.change_5_to_10==0).sum()),'increases',int((r.change_5_to_10>0).sum())); print(r.head(3).to_string(index=False))

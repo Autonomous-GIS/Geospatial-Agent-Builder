@@ -1,0 +1,193 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_s_6im0_o/skills/python-gis-monitoring-site-identity_r001/SKILL.md",
+    "skill_sha256": "8b210bc6058e304f942277f41de7837741df00736b773dd8a0b38c49fe96ea34",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "082f88d78d153ee3a930e2dc84ae8cb90e39dcb0e673799a8a3c74a787af99a6"
+    },
+    "goal_sha256": "d3a3acaae95cc933272c9d65b62ad7f6fb6bdc4f644278b11e7ad0bfb936b296",
+    "rule_sha256": "eec2133c6b9bf3063a9bb0bb2138547a01b4e55157ff9112b1aaaf063986e8c6",
+    "limitations": [
+      "Conceptual guidance only; no executable helper is included and no passing executable checks were run.",
+      "No independently supplied reference suite was available or passed; semantic correctness and improvement over baseline are unverified.",
+      "Identity grain, source-ID scopes, CRS suitability, positional accuracy, match thresholds, and canonical-ID lifecycle must be set from the caller's jurisdiction and source-system policy.",
+      "Cited documentation supports specific API and data-model facts, not universal matching thresholds or site-identity conclusions. Validate against independent known links and local data before operational use."
+    ],
+    "export_hashes": {
+      "SKILL.md": "8b210bc6058e304f942277f41de7837741df00736b773dd8a0b38c49fe96ea34"
+    }
+  },
+  "goal": {
+    "title": "Python GIS monitoring-site identity management",
+    "purpose": "Help a Python-based GIS agent determine whether records from one or more monitoring datasets refer to the same real-world site, maintain stable site identities across updates, and produce auditable links or unresolved cases without collapsing distinct sites.",
+    "intended_tasks": [
+      "Inspect and normalize monitoring-site tables and spatial data",
+      "Match records across agencies, files, and time using identifiers, attributes, and spatial evidence",
+      "Assign or preserve canonical site IDs and record source-to-canonical crosswalks",
+      "Detect likely duplicates, relocations, splits, merges, and changes in site metadata",
+      "Validate and document identity decisions for repeatable updates"
+    ],
+    "context": "Assume tabular or geospatial records may contain coordinates, names, organization-specific identifiers, dates, and measurement context, with inconsistent completeness and coordinate reference systems. The target is identity of a monitoring location/site, not matching individual observations, sensors, wells, stations, or administrative units unless the caller defines those as the identity level. No jurisdiction, schema, or authoritative registry is specified; advise explicit policy choices rather than inventing a universal schema or distance threshold.",
+    "limits": [
+      "Do not infer identity from proximity alone or assume one record per physical site; nearby colocated stations can be distinct and one site can move.",
+      "Do not overwrite source identifiers or raw attributes; preserve provenance and decision history.",
+      "Do not claim legal/official identity without an authoritative source or jurisdiction-specific rules.",
+      "Do not prescribe a universal matching radius, canonical schema, or CRS; select based on positional accuracy, site type, scale, and governing policy.",
+      "Handle Python GIS libraries conditionally by installed versions; avoid unsupported claims about exact APIs unless checked."
+    ],
+    "decisions": [
+      {
+        "id": "identity_level",
+        "question": "What entity is being identified (site, instrument, sampling point, facility, or observation), and what evidence can distinguish these levels?",
+        "why_it_matters": "Colocated instruments, multiple sampling points at a facility, and a relocated station may be wrongly merged when identity grain is vague.",
+        "verification": "Confirm the requested entity definition and inspect available identifiers, network/site codes, measurement context, and temporal history; flag unresolved grain instead of silently merging."
+      },
+      {
+        "id": "record_hygiene",
+        "question": "Which fields and geometries can be normalized or compared safely, and what CRS, units, nulls, and source provenance apply?",
+        "why_it_matters": "Bad CRS assumptions, lossy normalization, and missingness can create false matches or misleading distances.",
+        "verification": "Retain raw values; validate coordinate ranges and CRS; inspect invalid/missing geometries, duplicate keys, units, and representative normalization outputs."
+      },
+      {
+        "id": "candidate_matching",
+        "question": "How should candidate pairs be generated and scored, and when is a deterministic match, review, or no-match appropriate?",
+        "why_it_matters": "Candidate generation and evidence weighting control false merges and missed cross-source links.",
+        "verification": "Use identifiers first when their namespace and semantics are established; combine name/address/operator, location and temporal/context clues; evaluate ambiguous candidates and known counterexamples."
+      },
+      {
+        "id": "canonical_identity",
+        "question": "How are canonical IDs created and maintained across updates, relocations, splits/merges, and corrections?",
+        "why_it_matters": "IDs that depend on row order or mutable attributes break downstream histories, while careless reuse conflates entities.",
+        "verification": "Test reruns and reordered inputs for stable assignments; preserve source-to-canonical mappings, effective dates, lineage, and explicit supersession/merge/split handling."
+      },
+      {
+        "id": "quality_assurance",
+        "question": "What evidence, review workflow, and diagnostics are needed before publishing identity links?",
+        "why_it_matters": "A match table without uncertainty, provenance, and measurable checks is difficult to audit and can propagate errors.",
+        "verification": "Report match status, evidence, confidence/decision rationale, unresolved records, duplicates and candidate ambiguity; inspect sample links on a map and validate against independently known cases where available."
+      }
+    ]
+  },
+  "rules": {
+    "define_identity_grain": {
+      "id": "define_identity_grain",
+      "decision_id": "identity_level",
+      "trigger": "Before linking, clustering, or assigning canonical IDs when the requested meaning of 'site' is not explicit or records include station, sensor, sampling-point, activity, or result concepts.",
+      "action": "State the entity grain and model related concepts separately (for example site/location versus monitoring activity/result and instrument). Check whether source IDs identify the location or a different entity; retain relationships rather than forcing all records into one site row.",
+      "limits": "EPA WQX/STORET terminology is a domain-specific example, not a universal ontology. Do not assume one coordinate = one site or that same facility means same sampling location.",
+      "evidence": [
+        {
+          "source_id": "src_93cd275b8c915f29",
+          "text_sha256": "890cc5f6fe9ed8e4dc8e51e078c036ef9f4b9ec4b8cb22ccde41b9a554908ce1",
+          "quote": "Monitoring Locations\nAlso referred to as stations, carry the identification and description of the physical location at which monitoring occurs\nMonitoring Activities\nWater quality sampling, observation and measurement activities that occur at monitoring locations",
+          "url": "https://epa.gov/waterdata/concepts-and-definitions-storage-and-retrieval-and-water-quality-exchange",
+          "title": "Concepts and Definitions for STOrage and RETrieval and Water Quality Exchange | US EPA"
+        }
+      ],
+      "verification": "Check the caller's definition and representative source records. Verify that measurements/activities do not become separate site identities and that distinct colocated stations or sampling points are not silently collapsed."
+    },
+    "preserve_crs_and_raw": {
+      "id": "preserve_crs_and_raw",
+      "decision_id": "record_hygiene",
+      "trigger": "When importing or comparing point locations, IDs, names, or source attributes from heterogeneous monitoring records.",
+      "action": "Keep raw fields and source provenance; make normalized comparison fields separately. Confirm actual CRS before assigning one; use set_crs only to label known coordinate meaning and to_crs to transform. Before planar distance/nearest operations, transform both datasets to an appropriate local projected CRS with suitable linear units or use a geodesic method.",
+      "limits": "Never infer CRS just from plausible coordinate ranges. Projected CRS units are not necessarily metres, and every projection has area-of-use/distortion limitations. Normalize names cautiously; do not discard meaningful qualifiers or leading zeros in IDs.",
+      "evidence": [
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "Re-projecting is the process of changing the representation of locations from one coordinate system to another.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Inspect CRS metadata and source specifications, check bounds and map sample points against known locations, verify transformed units/area of use, and compare original values to derived normalization fields."
+    },
+    "candidate_generation_and_review": {
+      "id": "candidate_generation_and_review",
+      "decision_id": "candidate_matching",
+      "trigger": "When linking records across sources or deduplicating within one source, especially when full Cartesian pair generation is impractical or fields disagree.",
+      "action": "Generate a broad candidate set using trusted scoped IDs and/or complementary attribute blocks and spatial proximity only after CRS validation. Compare candidates on identifiers, names, location distance, operator, dates and context, then classify confirmed, review or no-match. Keep ambiguity explicit; assess candidate-generation coverage and do not force a nearest-neighbor match.",
+      "limits": "Blocking can omit true pairs; a candidate omission is not evidence of no match. Similarity is evidence, not identity. No universal distance or score cutoff is justified. Supervised models require representative labeled examples, including hard negatives.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Distance is calculated in CRS units",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Measure candidate counts and recall on known pairs when possible; inspect false/missed matches, block disagreements, multiple nearby candidates, and unlinked records. Review high-impact uncertain pairs on a map and against source details."
+    },
+    "stable_canonical_ids_and_lineage": {
+      "id": "stable_canonical_ids_and_lineage",
+      "decision_id": "canonical_identity",
+      "trigger": "When creating cross-source identities or applying a refreshed source extract after a prior linkage release.",
+      "action": "Treat source-local IDs as namespaced keys (at minimum source/organization plus local ID) unless the issuing registry guarantees global uniqueness. Create a separate canonical ID independent of row order and mutable names/coordinates; maintain a versioned source-to-canonical crosswalk and decision history. Model relocation, retirement, split, merge, and correction as explicit dated lifecycle/lineage events; review before reusing an old canonical ID.",
+      "limits": "A source ID's uniqueness and permanence are source-specific. EPA WQX/STORET is an example of organization-owned IDs, not a general rule for all registries. Do not invent an official identifier or retroactively rewrite downstream identity without lineage.",
+      "evidence": [
+        {
+          "source_id": "src_93cd275b8c915f29",
+          "text_sha256": "890cc5f6fe9ed8e4dc8e51e078c036ef9f4b9ec4b8cb22ccde41b9a554908ce1",
+          "quote": "unique identifier, assigned at the discretion of the organization",
+          "url": "https://epa.gov/waterdata/concepts-and-definitions-storage-and-retrieval-and-water-quality-exchange",
+          "title": "Concepts and Definitions for STOrage and RETrieval and Water Quality Exchange | US EPA"
+        },
+        {
+          "source_id": "src_93cd275b8c915f29",
+          "text_sha256": "890cc5f6fe9ed8e4dc8e51e078c036ef9f4b9ec4b8cb22ccde41b9a554908ce1",
+          "quote": "a station can participate in multiple projects",
+          "url": "https://epa.gov/waterdata/concepts-and-definitions-storage-and-retrieval-and-water-quality-exchange",
+          "title": "Concepts and Definitions for STOrage and RETrieval and Water Quality Exchange | US EPA"
+        }
+      ],
+      "verification": "Rerun with input rows reordered and verify unchanged canonical mappings; test source-ID collisions across organizations; inspect crosswalk cardinality and effective dates; verify merge/split/relocation history remains traceable."
+    },
+    "publish_auditable_identity_results": {
+      "id": "publish_auditable_identity_results",
+      "decision_id": "quality_assurance",
+      "trigger": "Before publishing an identity crosswalk, canonical registry, or changed mapping after refresh.",
+      "action": "Emit decision status and rationale/evidence for each mapping; preserve provenance, source key, canonical ID, effective time, and reviewer/model version where applicable. Report unresolved and contested records, duplicate/collision anomalies, candidate ambiguity, and key-level counts. Use independent known links if available; map-review samples and inspect high-risk cases.",
+      "limits": "A confidence number alone is not validation; report how it was calibrated and what evidence it represents. Distinguish self-generated examples from independently verified truth. Missing metadata may prevent a match decision but need not invalidate descriptive summaries.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record where there are multiple equidistant nearest or intersected neighbors.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Distance is calculated in CRS units",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Reconcile input/output record counts, ensure each source record has one explicit disposition, confirm no unintended many-to-many canonical assignments, inspect candidate-distance/tie diagnostics, and sample decisions against authoritative site documentation or local field knowledge."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

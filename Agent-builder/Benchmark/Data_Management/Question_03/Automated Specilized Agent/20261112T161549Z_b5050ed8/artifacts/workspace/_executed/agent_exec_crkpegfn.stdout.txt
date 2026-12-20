@@ -1,0 +1,184 @@
+
+LINES 20 40
+20: GPKG = OUT / 'brooklyn_facilities.gpkg'
+21: CSV = OUT / 'brooklyn_facilities_analysis.csv'
+22: REVIEW = OUT / 'brooklyn_facilities_review.csv'
+23: 
+24: CODE_FIELDS = ['zipcode','borocode','bin','bbl','cd','council','ct2010','ct2020',
+25:                'nta2010','nta2020','schooldist','policeprct']
+26: TEXT_FIELDS = ['uid','facname','addressnum','streetname','address','city','boro','facgroup',
+27:                'facsubgrp','factype','captype','optype','opname','opabbrev',
+28:                'overlevel','overagency','overabbrev','datasource','facdomain','servarea']
+29: 
+30: 
+31: def sha256(path: Path) -> str:
+32:     h=hashlib.sha256()
+33:     with path.open('rb') as f:
+34:         for block in iter(lambda:f.read(1024*1024),b''):
+35:             h.update(block)
+36:     return h.hexdigest()
+37: 
+38: 
+39: def canonical_code(v):
+40:     """Normalize numeric-looking source identifiers to text, without losing 0."""
+
+LINES 90 140
+90:         geom=wkt.loads(val)
+91:         if geom.geom_type != 'Point' or geom.is_empty or not geom.is_valid:
+92:             raise ValueError('Unexpected/invalid source geometry.')
+93:         geoms.append(geom)
+94: fac=gpd.GeoDataFrame(df,geometry=gpd.GeoSeries(geoms,index=df.index,crs='EPSG:2263'),crs='EPSG:2263')
+95: if fac['uid'].duplicated().any() or fac.geometry.notna().sum()!=9882:
+96:     raise ValueError('Unexpected UID/geometry count.')
+97: # Independently verify the projected CRS against every supplied lon/lat pair.
+98: valid_geom_idx=fac.index[fac.geometry.notna()]
+99: xy=np.array([fac.geometry.loc[i].coords[0] for i in valid_geom_idx])
+100: tx,ty=Transformer.from_crs('EPSG:2263','EPSG:4326',always_xy=True).transform(xy[:,0],xy[:,1])
+101: ref_lon=fac.loc[valid_geom_idx,'longitude'].to_numpy()
+102: ref_lat=fac.loc[valid_geom_idx,'latitude'].to_numpy()
+103: max_lon_resid=float(np.max(np.abs(np.asarray(tx)-ref_lon)))
+104: max_lat_resid=float(np.max(np.abs(np.asarray(ty)-ref_lat)))
+105: xy_source=np.column_stack([fac.loc[valid_geom_idx,'xcoord'].to_numpy(),fac.loc[valid_geom_idx,'ycoord'].to_numpy()])
+106: max_xy_resid=float(np.max(np.abs(xy-xy_source)))
+107: if max(max_lon_resid,max_lat_resid)>2e-10 or max_xy_resid>3e-5:
+108:     raise ValueError('Coordinate CRS/field consistency check exceeded tolerance.')
+109: 
+110: # Load supplied NTA boundaries; retain this layer in its original CRS and attributes.
+111: nta_src=gpd.read_file(NTA_SRC,layer='nta_brooklyn')
+112: if len(nta_src)!=69 or nta_src.crs is None or str(nta_src.crs).upper() not in ('EPSG:4326','OGC:CRS84'):
+113:     raise ValueError('Unexpected NTA layer features or declared CRS.')
+114: if not nta_src.geometry.is_valid.all():
+115:     raise ValueError('Invalid source NTA polygon geometry.')
+116: nta_work=nta_src.to_crs('EPSG:2263')
+117: valid_idx=fac.index[fac.geometry.notna()]
+118: joined=gpd.sjoin(fac.loc[valid_idx,['uid','nta2020','geometry']],
+119:                  nta_work[['nta2020','ntaname','geometry']],
+120:                  how='left',predicate='within')
+121: if joined.index.duplicated().any():
+122:     raise ValueError('A point matched multiple NTA polygons; resolve ambiguity before output.')
+123: assigned_code=joined['nta2020_right']
+124: assigned_name=joined['ntaname']
+125: fac['nta2020_spatial']=None
+126: fac['ntaname_spatial']=None
+127: fac['nta_join_status']='no_source_geometry'
+128: for idx in joined.index:
+129:     code=assigned_code.loc[idx]
+130:     name=assigned_name.loc[idx]
+131:     if pd.notna(code):
+132:         fac.at[idx,'nta2020_spatial']=str(code)
+133:         fac.at[idx,'ntaname_spatial']=str(name) if pd.notna(name) else None
+134:         src=fac.at[idx,'nta2020']
+135:         if src is None or pd.isna(src):
+136:             fac.at[idx,'nta_join_status']='matched_source_code_missing'
+137:         elif str(src)==str(code):
+138:             fac.at[idx,'nta_join_status']='same_as_source'
+139:         else:
+140:             fac.at[idx,'nta_join_status']='different_from_source'
+
+LINES 160 200
+160: if not fac_rb.geometry.dropna().geom_type.eq('Point').all():
+161:     raise ValueError('Non-point geometry found in facility layer.')
+162: os.replace(stage,GPKG)
+163: 
+164: # Convenience flat table: same fields plus explicit WKT geometry in layer CRS.
+165: flat=pd.DataFrame(fac.drop(columns='geometry'))
+166: flat['geometry_wkt_2263']=[None if g is None else to_wkt(g,rounding_precision=-1,trim=True) for g in fac.geometry]
+167: flat.to_csv(CSV,index=False,encoding='utf-8',lineterminator='\n')
+168: review_cols=['uid','facname','address','boro','nta2020','nta2020_spatial','ntaname_spatial','nta_join_status','longitude','latitude','xcoord','ycoord']
+169: review=fac.loc[fac['nta_join_status'].ne('same_as_source'),review_cols].copy()
+170: review.to_csv(REVIEW,index=False,encoding='utf-8',lineterminator='\n')
+171: 
+172: # Source manifest and quantitative quality report.
+173: manifest={
+174:   'generated_utc_date':datetime.date.today().isoformat(),
+175:   'source_files':[
+176:     {'file':FAC_SRC.name,'bytes':FAC_SRC.stat().st_size,'sha256':sha256(FAC_SRC),
+177:      'records':int(len(raw)),'fields':int(raw.shape[1]),'dataset_level_date/version/license':'not present in supplied file/metadata'},
+178:     {'file':NTA_SRC.name,'bytes':NTA_SRC.stat().st_size,'sha256':sha256(NTA_SRC),
+179:      'layer':'nta_brooklyn','features':int(len(nta_src)),'crs':str(nta_src.crs),
+180:      'dataset_level_publication_date/license':'not present in supplied file/metadata; feature-level :version, :created_at and :updated_at fields retained'}],
+181:   'outputs':{'geopackage':GPKG.name,'flat_csv':CSV.name,'review_csv':REVIEW.name},
+182:   'processing_script':'build_brooklyn_facilities.py'
+183: }
+184: (OUT/'source_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
+185: 
+186: # Summaries for reproducible QC.
+187: join_stat=value_counts(fac['nta_join_status'])
+188: assigned=fac['nta2020_spatial'].notna()
+189: mis=assigned & fac['nta2020'].notna() & fac['nta2020_spatial'].ne(fac['nta2020'])
+190: within_count=int(assigned.sum())
+191: qc={
+192:   'built_date':datetime.date.today().isoformat(),
+193:   'facility_input_rows':int(len(raw)),
+194:   'facility_output_rows_gpkg':int(len(fac_rb)),
+195:   'facility_output_rows_csv':int(len(pd.read_csv(CSV,low_memory=False))),
+196:   'review_csv_rows':int(len(review)),
+197:   'uid_null_count':int(fac['uid'].isna().sum()),'uid_duplicate_count':int(fac['uid'].duplicated().sum()),
+198:   'source_borough_counts':value_counts(raw['boro']),
+199:   'source_borocode_counts':value_counts(raw['borocode']),
+200:   'geometry':{'declared_crs':'EPSG:2263','geometry_type':'POINT with nullable geometry',
+
+LINES 240 300
+240: 'nta2020_spatial':'Derived NTA2020 code from strict point-within supplied NTA polygon; null when no point or no polygon match.',
+241: 'ntaname_spatial':'Name from matched supplied NTA polygon; null when no match.',
+242: 'nta_join_status':'Comparison/status of derived overlay against source nta2020; categories documented in README.',
+243: 'geometry':'GeoPackage geometry column: source point WKT interpreted as EPSG:2263; null for 148 source records with absent WKT.'}
+244: dict_rows=[]
+245: for c in fac.columns:
+246:     if c=='geometry': typ='POINT (nullable)'; desc=source_descriptions['geometry']
+247:     elif c in CODE_FIELDS or c in TEXT_FIELDS or c in ['nta2020_spatial','ntaname_spatial','nta_join_status']: typ='TEXT'; desc=source_descriptions.get(c,'Source text attribute retained as supplied.')
+248:     elif c=='capacity': typ='INTEGER'; desc=source_descriptions[c]
+249:     else: typ='REAL'; desc=source_descriptions.get(c,'Source numeric attribute retained as supplied.')
+250:     dict_rows.append({'layer':'facilities_bk','field':c,'storage_type':typ,'description_or_handling':desc})
+251: for c in nta_src.columns:
+252:     if c=='geometry': typ='MULTIPOLYGON'; desc='Source NTA boundary geometry retained in source CRS EPSG:4326.'
+253:     else:
+254:         typ=str(nta_src[c].dtype).upper(); desc='Source polygon attribute retained as supplied; no source data dictionary accompanied the file.'
+255:     dict_rows.append({'layer':'nta2020_bk_source','field':c,'storage_type':typ,'description_or_handling':desc})
+256: dict_rows.append({'layer':'brooklyn_facilities_analysis.csv','field':'geometry_wkt_2263','storage_type':'TEXT (WKT)','description_or_handling':'Flat-file duplicate of the GeoPackage facility geometry, EPSG:2263; empty for null geometry.'})
+257: pd.DataFrame(dict_rows).to_csv(OUT/'field_dictionary.csv',index=False,encoding='utf-8',lineterminator='\n')
+258: 
+259: metadata={
+260:   'title':'Brooklyn facilities analysis dataset', 'created_date':datetime.date.today().isoformat(),
+261:   'data_model':{'facilities_bk':'one row per source facilities CSV record; uid is record key, not an asserted physical-site identity',
+262:                 'nta2020_bk_source':'the supplied NTA boundary features; source identifiers/attributes retained'},
+263:   'spatial_reference':{'facilities_bk':'EPSG:2263 (NAD83 / New York Long Island, US survey feet)','nta2020_bk_source':str(nta_src.crs)},
+264:   'temporal_extent':'Not provided in supplied source files; dataset vintage is unknown.',
+265:   'source_files':[FAC_SRC.name,NTA_SRC.name],
+266:   'transforms':['Parsed supplied facility WKT into nullable Point geometry; no geometry fabricated for zero-coordinate rows.',
+267:                 'Normalized identifier/code values to text (removed thousands separators and terminal .0 for integral numeric values); source zeros retained.',
+268:                 'Derived nta2020_spatial and ntaname_spatial via strict point-within-polygon against the supplied 2020 NTA polygons after reprojection to EPSG:2263; source nta2020 retained separately.'],
+269:   'lineage':'See source_manifest.json, build_brooklyn_facilities.py, and quality_report.json.'}
+270: (OUT/'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')
+271: 
+272: readme = """# Brooklyn facilities analysis dataset
+273: 
+274: ## Deliverables
+275: - `brooklyn_facilities.gpkg` — primary spatial package. Layers: `facilities_bk` (facility records, EPSG:2263) and `nta2020_bk_source` (supplied boundaries, retained in EPSG:4326).
+276: - `brooklyn_facilities_analysis.csv` — flat UTF-8 table with normalized attributes and `geometry_wkt_2263` for the point geometry. CSV has no enforced types; use `field_dictionary.csv` when importing (or use the GeoPackage for typed fields).
+277: - `brooklyn_facilities_review.csv` — records needing attention due to missing geometry, no supplied NTA match, or a source/overlay NTA-code disagreement.
+278: - `field_dictionary.csv` — field names, storage types, and handling notes.
+279: - `metadata.json` — concise model, spatial reference, temporal limitation, and lineage.
+280: - `source_manifest.json` — input file sizes and SHA-256 checksums.
+281: - `quality_report.json` — measured counts and QC results.
+282: - `build_brooklyn_facilities.py` — repeatable build script (reads inputs from `AGENT_DATA_DIR`, writes to `AGENT_WORKSPACE`).
+283: 
+284: ## Data model and support
+285: Each row in `facilities_bk` is one source CSV record (10,030 rows). `uid` is unique and non-null in this supplied snapshot, but its stability across versions is not established. Records are not deduplicated: multiple source records can describe the same place or share a coordinate. Geometry is a recorded point, not a site footprint. The NTA layer contains 69 supplied polygon features. No dataset-level publication date/vintage, license, or full field definitions were supplied. The NTA file's feature-level `:version`, `:created_at`, and `:updated_at` attributes are retained; they are not interpreted as the layer's publication date.
+286: 
+287: ## Coordinate reference systems
+288: Facility WKT points are stored in **EPSG:2263 — NAD83 / New York Long Island, US survey feet**. This assignment was tested: for all 9,882 non-null WKT points, an EPSG:2263-to-EPSG:4326 transformation agrees with the supplied longitude/latitude to within 1.1×10⁻¹⁰ degrees maximum. The source x/y text columns are rounded; their greatest difference from WKT coordinates is about 2×10⁻⁵ feet. NTA source polygons are retained in their declared **EPSG:4326** CRS. Each GeoPackage layer has its own CRS.
+289: 
+290: ## Processing and interpretation
+291: - All 10,030 source rows and all unique `uid` values are retained. Input files are unchanged.
+292: - Source WKT is parsed as Point geometry. **148 records have null source WKT** and have 0 in source x/y and latitude/longitude. Their geometry remains null; these zeros are preserved as source attribute values and are not made into points at (0,0).
+293: - `addressnum` remains text because the source includes address ranges and alphanumeric values. Coordinate fields are numeric; code/identifier fields (`zipcode`, `borocode`, `bin`, `bbl`, `cd`, `council`, `ct2010`, `ct2020`, `nta2010`, `nta2020`, `schooldist`, `policeprct`) are text. Thousands separators are removed, integral numeric codes are written without a trailing `.0`, and zeros remain zeros. Original source files and checksums are retained in the manifest for traceability.
+294: - `nta2020` remains the source-supplied attribute. `nta2020_spatial` and `ntaname_spatial` are separate derived fields from a **strict point-within-polygon** join against the supplied 2020 NTA polygons, after reprojection of polygons to EPSG:2263. Each point matched at most one polygon. The result is 9,835 matches and 47 valid points with no match in supplied polygon coverage. Of the matches, 3 differ from the source `nta2020` code (all source `BK0902`, overlay `BK5591` / Prospect Park). Do not treat the overlay as an unquestioned correction; reconcile against authoritative current source documentation for the intended use.
+295: - `nta_join_status` values: `same_as_source`, `different_from_source`, `matched_source_code_missing`, `no_polygon_match`, `no_source_geometry`.
+296: - Capacity is retained as supplied; a value of zero is not changed to null. The meaning/units of capacity and other domain fields are not documented in the inputs.
+297: 
+298: ## Quality checks performed
+299: - Source row count, unique/non-null `uid`, borough labels/codes, schema and source missingness inspected.
+300: - Facility geometry parsed and checked as valid Points; null geometries retained.
+
+LINES 350 385

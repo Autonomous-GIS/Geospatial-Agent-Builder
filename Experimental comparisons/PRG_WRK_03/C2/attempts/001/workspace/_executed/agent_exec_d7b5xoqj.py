@@ -1,0 +1,12 @@
+import os,pandas as pd,pathlib
+b=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+h=pd.read_csv(b/'hospitals.csv'); pop=pd.read_csv(b/'county_population.csv')
+print('hospital rows',len(h),'states',h.state.value_counts(dropna=False).to_dict(),'status',h.status.value_counts(dropna=False).to_dict())
+print('duplicate hospital_id rows',h.hospital_id.duplicated(keep=False).sum(),'dupe IDs',h.loc[h.hospital_id.duplicated(keep=False),'hospital_id'].nunique())
+print('county_fips distinct',h.county_fips.nunique(),'null',h.county_fips.isna().sum())
+print('AZ counties',sorted(h.loc[h.state.eq('AZ'),'county_fips'].unique().tolist()))
+print('pop rows',len(pop),'state names',pop.state_name.value_counts().to_dict(),'duplicate GEOID',pop.GEOID.duplicated().sum())
+print('population county fips', sorted(pop.loc[pop.state_fips.eq(4),'GEOID'].tolist()))
+print('open rows',sum(h.status.eq('OPEN')),'open bed missing',sum(h.status.eq('OPEN')&h.beds.isna()),'bed vals range',h.beds.min(),h.beds.max(),'negative',sum(h.beds<0),'zero',sum(h.beds.eq(0)),'fractional',sum(h.beds.notna()&(h.beds%1!=0)))
+print('open unknown county/pop',h.loc[h.state.eq('AZ')&h.status.eq('OPEN')].county_fips.isin(pop.GEOID).value_counts().to_dict())
+print(h.loc[h.state.eq('AZ')].groupby(['status','type'],dropna=False).size().to_string())

@@ -1,0 +1,2 @@
+import os,pathlib,subprocess,pandas as pd
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']); q=subprocess.run(['python',str(ws/'analysis.py')],capture_output=True,text=True,env=os.environ); print(q.returncode,q.stdout,q.stderr); r=pd.read_csv(ws/'results.csv'); print(r[['county_name','extreme_max_daily_ug_m3_lc','p95_pooled_site_day_ug_m3_lc','county_max_to_p95_site_day_ratio']].head(3).to_string(index=False))

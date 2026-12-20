@@ -1,0 +1,346 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_d4hdpuda/skills/python-gis-hospital-capacity-indicators_r001/SKILL.md",
+    "skill_sha256": "a1621d962502aef9c1617e2ad4ec688049bb94d5cb99b14e80a3cdceb46fb62b",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "79d9e0a3de4580b0d6b88be6d7af806801d31ac43a5de0b1aec55064eaf88282",
+      "capacity_cases.json": "e440c7340c5eb8219bf5f73836201d90bba47c07d26627e1b9017297d4f6f857",
+      "helpers/capacity_indicators.py": "07104ec182ce353a80d51103b912241ffc3354f315a6a2b61e92091f2c354879"
+    },
+    "goal_sha256": "083304100ec0b9ddd47caafeb93a4d76357269740d77efbb24181d5dc4b31685",
+    "rule_sha256": "d41b1dc0feaeb3cdcf0f214eade1ba8b101efaf90a115704da12d86e9d5c58e2",
+    "limitations": [
+      "General method guidance; no jurisdiction-specific definitions, thresholds, or local policy sources have been researched.",
+      "No independent supplied test suite or benchmark data was available; eight self-authored arithmetic cases for the included helper passed but do not establish correctness for real GIS datasets.",
+      "The helper tests bed-rate arithmetic and an abstract 2SFCA matrix only; it does not perform GIS joins, routing, source-data QA, or empirical validation.",
+      "Source evidence includes one World Bank indicator metadata page, a peer-reviewed 2SFCA methods assessment, and GeoPandas API documentation; verify current library APIs and source applicability for the deployment environment.",
+      "Potential accessibility scores are not observed patient flows, actual availability, quality, or adequacy; empirical travel behavior and policy requirements remain context-specific."
+    ],
+    "export_hashes": {
+      "SKILL.md": "a1621d962502aef9c1617e2ad4ec688049bb94d5cb99b14e80a3cdceb46fb62b",
+      "capacity_cases.json": "e440c7340c5eb8219bf5f73836201d90bba47c07d26627e1b9017297d4f6f857",
+      "helpers/capacity_indicators.py": "07104ec182ce353a80d51103b912241ffc3354f315a6a2b61e92091f2c354879"
+    }
+  },
+  "goal": {
+    "title": "Python GIS hospital capacity indicators",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to define, calculate, interpret, and verify hospital capacity indicators using spatial and tabular data, without assuming one particular jurisdiction, dataset, or policy definition.",
+    "intended_tasks": [
+      "Clarify indicator definitions and denominators for hospital beds, staffing, utilization, and geographic access/capacity",
+      "Audit and integrate hospital, population, boundary, and road/network datasets",
+      "Implement descriptive capacity and per-capita indicators in Python GIS workflows",
+      "Assess spatial distribution and accessibility while distinguishing supply from demand and realized service use",
+      "Validate calculations, spatial joins, aggregation, and maps, and document uncertainty"
+    ],
+    "context": "Assume common Python geospatial tools may include pandas, geopandas, shapely, rasterio, and network analysis libraries, but versions and data availability vary. The user asks for a general reusable capability; no jurisdiction, target indicator, data model, or policy threshold is specified. Scope should center on sound indicator definition, implementation decisions, and verification, not prescribe normative adequacy thresholds.",
+    "limits": [
+      "Do not treat bed counts, licensed capacity, staffed/available beds, utilization, staffing, and geographic accessibility as interchangeable measures.",
+      "Do not infer quality of care, actual availability, or unmet need from facility locations or nominal bed counts alone.",
+      "Do not invent policy thresholds or assume a universal hospital type, population denominator, time period, or catchment definition.",
+      "Avoid causal claims from descriptive spatial patterns; make data vintage, definitions, coverage, and spatial unit explicit.",
+      "Do not assume routing, population grids, or sensitive patient-level data are available; provide useful descriptive alternatives with clearly stated limits."
+    ],
+    "decisions": [
+      {
+        "id": "define_construct",
+        "question": "What exactly does the requested capacity indicator measure, and which unit, facility scope, status, and time reference define its numerator?",
+        "why_it_matters": "Nominal, licensed, staffed, available, and occupied beds answer different questions, as do acute versus specialty facilities and point-in-time versus annual measures.",
+        "verification": "Confirm numerator fields and metadata against the data dictionary or source documentation; inspect unique categories, missingness, duplicates, and time coverage; verify summed values against source totals where available."
+      },
+      {
+        "id": "denominator_and_rate",
+        "question": "Which population or demand denominator and reporting unit are appropriate for the indicator, and should the output be a count, rate, density, or ratio?",
+        "why_it_matters": "A rate can change materially with denominator vintage, geography, population coverage, and scale; it is not automatically a measure of need or adequacy.",
+        "verification": "Check numerator and denominator dates, definitions, geography, zero/missing population handling, formula and scaling factor; independently recompute selected rows and totals."
+      },
+      {
+        "id": "spatial_method",
+        "question": "Should capacity be summarized by administrative area, population-weighted area, distance catchment, or network-based accessibility, given the question and available data?",
+        "why_it_matters": "Spatial assignment and travel impedance can change who is considered served; centroid buffers and administrative totals can misrepresent access, particularly near boundaries and for irregular populations.",
+        "verification": "Check CRS and units, boundary and point validity, join cardinality, edge effects, coverage and method assumptions; test known locations and compare aggregates with input totals."
+      },
+      {
+        "id": "allocation_and_access",
+        "question": "When measuring geographic access, how should facility supply and population demand be allocated across overlapping catchments, and is a simple nearest-facility metric enough?",
+        "why_it_matters": "Nearest distance ignores competition and capacity; duplicating all supply into every overlapping area inflates accessible capacity. More advanced allocation methods have additional parameters and assumptions.",
+        "verification": "Validate travel-time/distance matrices and thresholds, ensure demand and supply conservation or explicitly state non-conservation, test limiting cases, and report sensitivity to catchment and impedance choices."
+      },
+      {
+        "id": "implementation_and_qa",
+        "question": "What processing and reporting choices prevent common Python GIS errors and make results reproducible and interpretable?",
+        "why_it_matters": "CRS mismatch, invalid geometries, duplicate facility rows, silent many-to-many joins, unit errors, and unreported missing data can produce plausible but incorrect maps and statistics.",
+        "verification": "Run explicit schema, geometry, CRS, uniqueness, join-cardinality, range, aggregation, and formula checks; preserve source vintages and parameters; compare map/summary outputs with independent calculations."
+      }
+    ]
+  },
+  "rules": {
+    "separate_nominal_beds_from_actual_capacity": {
+      "id": "separate_nominal_beds_from_actual_capacity",
+      "decision_id": "define_construct",
+      "trigger": "A request or dataset says only 'hospital capacity' or 'beds' without specifying the bed concept, facility scope, status, or reference time.",
+      "action": "Define and label a numerator before calculation. Inspect source metadata for included facility types and whether counts are inpatient, available, licensed, staffed, occupied, or another category; filter and aggregate only the intended facility types/status/time. If metadata are absent, report the metric as an observed source count with the ambiguity explicit, not as staffed or available capacity.",
+      "limits": "The common World Bank/WHO bed indicator includes inpatient beds in public, private, general and specialised hospitals and rehabilitation centres and often acute and chronic care, but this scope cannot be assumed for every local dataset. Bed counts alone do not measure service quality, occupancy, specialties, or operational availability.",
+      "evidence": [
+        {
+          "source_id": "src_7dbf8e6ea28d43f7",
+          "text_sha256": "e4beee230bc72c1395c3bcccdf2a3c3dfcbdfdefad4759d97f95dfe09e22acf1",
+          "quote": "Hospital beds include inpatient beds available in public, private, general, and specialized hospitals and rehabilitation centers. In most cases beds for both acute and chronic care are included.",
+          "url": "https://databank.worldbank.org/metadataglossary/world-development-indicators/series/SH.MED.BEDS.ZS",
+          "title": "Glossary | DataBank"
+        }
+      ],
+      "verification": "Compare fields and filters to source metadata; inspect facility category/status counts, duplicate facility IDs and missing values; reconcile facility-level sum with published total if available."
+    },
+    "denominator_must_match_rate": {
+      "id": "denominator_must_match_rate",
+      "decision_id": "denominator_and_rate",
+      "trigger": "Calculating a beds-per-population rate or comparing areas/time periods.",
+      "action": "Use a matching population geography and time reference, state scale explicitly (e.g. beds per 1,000 residents), and calculate numerator / denominator * scale only where denominator is positive and known. Preserve unknown denominators as missing; do not turn them into zero. Report beds and population alongside the rate.",
+      "limits": "The WHO/World Bank-style density is a crude supply-and-demand context indicator, not a direct estimate of need, adequacy, affordability, or access. Comparability depends on source definitions and monitoring; a source's aggregation convention such as weighted-average must not be blindly reapplied to local data.",
+      "evidence": [
+        {
+          "source_id": "src_7dbf8e6ea28d43f7",
+          "text_sha256": "e4beee230bc72c1395c3bcccdf2a3c3dfcbdfdefad4759d97f95dfe09e22acf1",
+          "quote": "Availability and use of health services, such as hospital beds per 1,000 people, reflect both demand- and supply-side factors. In the absence of a consistent definition this is a crude indicator of the extent of physical, financial, and other barriers to health care.",
+          "url": "https://databank.worldbank.org/metadataglossary/world-development-indicators/series/SH.MED.BEDS.ZS",
+          "title": "Glossary | DataBank"
+        },
+        {
+          "source_id": "src_7dbf8e6ea28d43f7",
+          "text_sha256": "e4beee230bc72c1395c3bcccdf2a3c3dfcbdfdefad4759d97f95dfe09e22acf1",
+          "quote": "Depending on the source and means of monitoring, data may not be exactly comparable across countries.",
+          "url": "https://databank.worldbank.org/metadataglossary/world-development-indicators/series/SH.MED.BEDS.ZS",
+          "title": "Glossary | DataBank"
+        }
+      ],
+      "verification": "Recompute rates independently for selected rows; assert denominator positive for every finite rate, match numerator/denominator reference periods and geographies, and check weighted totals by summing bed numerator/population denominator rather than averaging area rates."
+    },
+    "choose_access_method_fit_for_question": {
+      "id": "choose_access_method_fit_for_question",
+      "decision_id": "spatial_method",
+      "trigger": "The question asks about where capacity is located or who can reach it, rather than only administrative-area totals.",
+      "action": "Choose method by question and available data: use boundary aggregation for area inventory; population-weighted grids/centroids for within-area variation; straight-line nearest distance only for screening; network travel time/distance when travel access matters and road/network plus mode assumptions are credible. For catchment capacity or competing demand, use a transparent allocation/access model (e.g. 2SFCA), not a plain nearest-facility count.",
+      "limits": "Administrative supply assigned to residents assumes residents use facilities in their area; centroids and Euclidean distances omit network barriers and within-zone heterogeneity. 2SFCA scores are potential access measures, dependent on catchment, distance-decay, facility scope and demand assumptions; method review notes empirical behavior validation is often lacking.",
+      "evidence": [
+        {
+          "source_id": "src_be7e2e3b1cfe7bc9",
+          "text_sha256": "24287be922ce8d39f695909e7fd2b7e853e5046e6b2e9d3c8eba3187e2fd28c7",
+          "quote": "The two step floating catchment area (2SFCA) method has emerged in the last decade as a key measure of spatial accessibility, particularly in its application to primary health care access. Many recent \u2018improvements\u2019 to the original 2SFCA method have been developed, which generally either account for distance-decay within a catchment or enable the usage of variable catchment sizes.",
+          "url": "https://link.springer.com/article/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        },
+        {
+          "source_id": "src_be7e2e3b1cfe7bc9",
+          "text_sha256": "24287be922ce8d39f695909e7fd2b7e853e5046e6b2e9d3c8eba3187e2fd28c7",
+          "quote": "The 2SFCA method requires assumptions of catchment size, distance-decay and the variable application of these across metropolitan and rural populations; however, to date most applications of the 2SFCA method have not been verified against empirical access behaviour data.",
+          "url": "https://link.springer.com/article/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        }
+      ],
+      "verification": "Document catchment, impedance and facility assumptions; inspect travel-time matrix against known routes and edge cases; compare nearest distance/area summaries to spot implausible results and perform sensitivity analysis on key assumptions."
+    },
+    "crs_joins_and_geometry_checks": {
+      "id": "crs_joins_and_geometry_checks",
+      "decision_id": "implementation_and_qa",
+      "trigger": "Using GeoPandas for point-in-area attribution, buffers, distances, or spatial overlays.",
+      "action": "Check CRS is present and correct; use to_crs to transform coordinates (not set_crs to relabel them), and use a suitable projected CRS with known linear units for planar distances/areas/buffers. For area assignment, choose and document a boundary predicate; check facilities on shared borders and aggregate join matches explicitly. Validate geometry, facility IDs, duplicate records, unmatched points, join cardinality, and conservation of bed totals.",
+      "limits": "GeoPandas spatial operations are planar; a geometric join does not model travel networks, elevation, capacity competition, or facility catchments by itself. Boundary intersections may produce more than one match; do not silently double count.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Use CRS equality/assertions and confirm units; test known coordinate transform and boundary cases; count match multiplicity and unmatched features; compare pre/post aggregate supply and inspect geometries before/after any repair."
+    },
+    "avoid_double_counting_supply_in_catchments": {
+      "id": "avoid_double_counting_supply_in_catchments",
+      "decision_id": "allocation_and_access",
+      "trigger": "A spatial access metric allows the same hospital to be within reach of multiple population locations or catchments.",
+      "action": "If reporting an area inventory, assign and aggregate facility capacity once by an explicit spatial rule. If modeling potential access, use an explicit demand-aware allocation such as 2SFCA: calculate each facility's supply-to-demand ratio over its catchment, then sum contributing ratios for each population location using the declared impedance weights. Do not copy whole hospital supply into every overlapping catchment and call the result population access.",
+      "limits": "Simple 2SFCA assumes catchment behavior and demand competition structures; weighted accessibility scores are not conservation of beds assigned to actual patients and cannot establish actual utilization. State whether weights are binary or decaying and how travel impedance is measured.",
+      "evidence": [
+        {
+          "source_id": "src_be7e2e3b1cfe7bc9",
+          "text_sha256": "24287be922ce8d39f695909e7fd2b7e853e5046e6b2e9d3c8eba3187e2fd28c7",
+          "quote": "Many recent \u2018improvements\u2019 to the original 2SFCA method have been developed, which generally either account for distance-decay within a catchment or enable the usage of variable catchment sizes.",
+          "url": "https://link.springer.com/article/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        },
+        {
+          "source_id": "src_be7e2e3b1cfe7bc9",
+          "text_sha256": "24287be922ce8d39f695909e7fd2b7e853e5046e6b2e9d3c8eba3187e2fd28c7",
+          "quote": "The key limitation to this study is the lack of available empirical data on \u2018real\u2019 health service access behaviour and its relationship to geography.",
+          "url": "https://link.springer.com/article/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        }
+      ],
+      "verification": "For a tiny synthetic supply-demand matrix, hand-calculate facility ratios and population scores; check that facilities outside all catchments contribute zero, increasing competing demand cannot increase supply/demand ratio, and run sensitivity to catchment and impedance weights."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "rate_scaled",
+          "reference": "Direct arithmetic: 12/4000*1000=3 beds per 1,000 residents.",
+          "origin": "builder_authored",
+          "expected": 3.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 3.0
+        },
+        {
+          "id": "rate_alternate_scale",
+          "reference": "Direct arithmetic: 8/2000*10000=40 beds per 10,000 residents.",
+          "origin": "builder_authored",
+          "expected": 40.0,
+          "passed": true,
+          "execution_ok": true,
+          "actual": 40.0
+        },
+        {
+          "id": "zero_population_undefined",
+          "reference": "A zero denominator is undefined; helper deliberately returns None, never infinity or zero.",
+          "origin": "builder_authored",
+          "expected": null,
+          "passed": true,
+          "execution_ok": true,
+          "actual": null
+        },
+        {
+          "id": "missing_denominator",
+          "reference": "Missing population remains missing rather than being interpreted as zero.",
+          "origin": "builder_authored",
+          "expected": null,
+          "passed": true,
+          "execution_ok": true,
+          "actual": null
+        },
+        {
+          "id": "simple_2sfca_shared_demand",
+          "reference": "Both origins are in the only facility catchment, total demand=400, facility ratio=10/400=.025; each has one contributing facility.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              0.025
+            ],
+            [
+              0.025,
+              0.025
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              0.025
+            ],
+            [
+              0.025,
+              0.025
+            ]
+          ]
+        },
+        {
+          "id": "catchment_excludes_and_unreachable",
+          "reference": "Only first origin is reachable/in catchment, so facility ratio=10/100=.1; second origin score is zero.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              0.1
+            ],
+            [
+              0.1,
+              0.0
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              0.1
+            ],
+            [
+              0.1,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "weighted_2sfca",
+          "reference": "Weighted demand=100*1+100*.5=150; ratio=12/150=.08; origin scores multiply that ratio by their weights.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              0.08
+            ],
+            [
+              0.08,
+              0.04
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              0.08
+            ],
+            [
+              0.08,
+              0.04
+            ]
+          ]
+        },
+        {
+          "id": "zero_supply_and_no_demand",
+          "reference": "First facility supply is zero and second is outside the threshold; both ratios and origin score are zero.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0
+            ]
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/helpers/capacity_indicators.py": "07104ec182ce353a80d51103b912241ffc3354f315a6a2b61e92091f2c354879"
+      },
+      "suite_sha256": "31eb37a667ea7bc0842419d537406bda2a43b1ed9cd57454006d2db5ef795d22",
+      "draft_sha256": "79d9e0a3de4580b0d6b88be6d7af806801d31ac43a5de0b1aec55064eaf88282",
+      "asset_hashes": {
+        "SKILL.md": "79d9e0a3de4580b0d6b88be6d7af806801d31ac43a5de0b1aec55064eaf88282",
+        "capacity_cases.json": "e440c7340c5eb8219bf5f73836201d90bba47c07d26627e1b9017297d4f6f857",
+        "helpers/capacity_indicators.py": "07104ec182ce353a80d51103b912241ffc3354f315a6a2b61e92091f2c354879"
+      },
+      "goal_sha256": "083304100ec0b9ddd47caafeb93a4d76357269740d77efbb24181d5dc4b31685",
+      "rule_sha256": "d41b1dc0feaeb3cdcf0f214eade1ba8b101efaf90a115704da12d86e9d5c58e2"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

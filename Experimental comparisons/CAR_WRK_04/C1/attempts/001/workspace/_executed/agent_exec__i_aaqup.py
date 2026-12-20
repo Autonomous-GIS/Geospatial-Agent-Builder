@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'acs_pa.csv'),dtype={'GEOID':str}); x=x[x.county==27]; print(x[['poverty_universe_est','below_poverty_est']].isna().sum()); print(x[['poverty_universe_est','below_poverty_est']].describe()); print(x[x.poverty_universe_est<=0][['NAME','poverty_universe_est','below_poverty_est']].to_string(index=False))

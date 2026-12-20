@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE'];d=pd.read_csv(os.path.join(w,'map_data.csv'));print(d.shape,d.comparison.value_counts(dropna=False).to_dict());print(d.loc[d.poverty_universe_est.eq(0),['GEOID','poverty_universe_est','below_poverty_est','poverty_rate_pct']].to_string(index=False)); print(d.poverty_rate_pct.median(),d.poverty_rate_pct.mean());

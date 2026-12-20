@@ -1,0 +1,262 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_sinq73an/skills/python-gis-administrative-boundary-reconciliation_r001/SKILL.md",
+    "skill_sha256": "80323da8e7370081c970da1c4da9ef39cfc99cbfb468f3cbec110c44a6b5ac03",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "707944a52a1398451d59086ea95f20c5746877e1fb4bd15c172812ae786b0a60",
+      "check_cases.json": "3ab049117319804890e192aaeb810cf78d3e2996053cc1c3b772007a42318a37",
+      "overlap_metrics.py": "58b432e7cc371e0cc0b3aa2c526a1fac698f85213807e626ae6bb6f490de9987"
+    },
+    "goal_sha256": "f71182df048d630075fcaca360cc8d61575a2fdb398c7dd447ca97f2e01fcb33",
+    "rule_sha256": "95ecafee85d0500b2b5d8a532cceeec82660d9ea1fbfee623de802ab1bf29f52",
+    "limitations": [
+      "General guidance is jurisdiction-neutral and does not identify a particular authoritative boundary source, legal definition, administrative hierarchy, or effective-date system.",
+      "The helper computes planar pairwise overlap metrics only; callers must supply valid polygon geometries in the same suitable projected CRS. It does not perform candidate generation, repair, CRS verification, or identity adjudication.",
+      "Self-authored metric tests passed, but no independently supplied gold-standard reconciliation cases or external evaluation of end-to-end correctness were available.",
+      "Dataset-specific projection choices, fuzzy-name policies, match thresholds, repair tolerances, and domain review remain to be set and verified by the implementing agent."
+    ],
+    "export_hashes": {
+      "SKILL.md": "80323da8e7370081c970da1c4da9ef39cfc99cbfb468f3cbec110c44a6b5ac03",
+      "check_cases.json": "3ab049117319804890e192aaeb810cf78d3e2996053cc1c3b772007a42318a37",
+      "overlap_metrics.py": "58b432e7cc371e0cc0b3aa2c526a1fac698f85213807e626ae6bb6f490de9987"
+    }
+  },
+  "goal": {
+    "title": "Python GIS administrative boundary reconciliation",
+    "purpose": "Build a reusable capability for reconciling administrative boundary datasets in Python, choosing defensible matching and geometry workflows and verifying outputs rather than assuming a single universal process.",
+    "intended_tasks": [
+      "Compare and reconcile two or more administrative boundary layers with differing identifiers, names, vintages, coordinate systems, or geometries.",
+      "Identify likely corresponding administrative units, diagnose splits, merges, renames, and boundary changes, and produce auditable matched/unmatched results.",
+      "Validate spatial data transformations and report uncertainty and limitations."
+    ],
+    "context": "Assume the future agent can use Python GIS libraries such as GeoPandas, Shapely, pyproj, and pandas, but versions and available datasets are unknown. No specific country, administrative level, reference authority, input schema, temporal direction, or meaning of 'reconciliation' is specified. Skill should guide adaptive workflows and not presume that geometries or names are directly comparable.",
+    "limits": [
+      "Do not assume a universal administrative hierarchy, stable identifiers, or exact geometric equivalence.",
+      "Do not silently equate a high spatial overlap with legal/official identity; authoritative sources and temporal metadata govern where available.",
+      "Do not fabricate entity correspondences when evidence is ambiguous; preserve many-to-many, split/merge, and unresolved cases.",
+      "Avoid country-specific legal rules and fixed numerical match thresholds absent context.",
+      "Treat this as general Python GIS guidance, not legal boundary determination, cadastral surveying, or a substitute for authoritative administrative records."
+    ],
+    "decisions": [
+      {
+        "id": "identify_reconciliation_target",
+        "question": "What is the intended unit of reconciliation and which source is authoritative for identity, administrative level, and time period?",
+        "why_it_matters": "Names, codes, polygons and hierarchies can change independently. A correct workflow depends on whether the goal is record linkage, geometry comparison, historical crosswalk, or boundary repair.",
+        "verification": "Check dataset documentation, authority, administrative level, vintage/effective dates, identifier semantics and stated objective; document gaps and distinguish identity from geometric similarity."
+      },
+      {
+        "id": "choose_candidate_matching_evidence",
+        "question": "When should identifiers, normalized names, hierarchy, geometry overlap, or combinations be used to propose correspondences?",
+        "why_it_matters": "Each signal can fail: codes may be reused or versioned, names vary, and geometry overlap can misidentify neighboring or split/merged units.",
+        "verification": "Inspect candidate distributions and ambiguous cases; compare independent evidence signals and retain confidence/rationale, one-to-many or unresolved outcomes where appropriate."
+      },
+      {
+        "id": "choose_geometry_comparison_method",
+        "question": "How should CRS, topology, precision, and polygon overlap be handled for boundary comparison?",
+        "why_it_matters": "Invalid geometry, mismatched CRS, unsuitable measurement units, slivers, and differing vintages can distort areas and overlap decisions.",
+        "verification": "Check CRS and validity, use an appropriate projected/equal-area CRS for area-based metrics, test overlap and coverage invariants, and inspect anomalies."
+      },
+      {
+        "id": "handle_cardinality_and_change",
+        "question": "How should splits, merges, boundary changes, unmatched units, and non-bijective links be represented?",
+        "why_it_matters": "Forcing one-to-one matches hides real administrative change and can corrupt downstream aggregation.",
+        "verification": "Review crosswalk cardinality, area/coverage conservation where applicable, unmatched lists, and source authority/date context."
+      },
+      {
+        "id": "validate_and_deliver_reconciliation",
+        "question": "What checks, outputs, and uncertainty reporting establish that a reconciliation is usable and reproducible?",
+        "why_it_matters": "A plausible map or high match score alone does not prove correct attribution or valid geometry.",
+        "verification": "Run schema/count/uniqueness checks, geometry and CRS validation, metric diagnostics, manual review of uncertain cases, and preserve provenance and reproducible code."
+      }
+    ]
+  },
+  "rules": {
+    "target-before-matching": {
+      "id": "target-before-matching",
+      "decision_id": "identify_reconciliation_target",
+      "trigger": "When inputs describe different jurisdictions, administrative levels, sources, or reference dates\u2014or metadata are incomplete\u2014before creating links.",
+      "action": "Establish and record the reconciliation objective, authority, level, geographic scope, and effective/vintage dates from documentation; treat missing identity/date facts as unknown. Keep identity correspondence distinct from geometric similarity, and do not call a cartographic overlap an official/legal match.",
+      "limits": "The evidence cited here establishes that spatial joins are geometric predicates, not legal identity. It does not prescribe a universal administrative schema or authority.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "Binary predicate. Valid values are determined by the spatial index used.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Create a small source inventory with citation/URL, license if relevant, dataset release, CRS, admin level, identifier meaning, time semantics, and known limitations. Resolve conflicts from authoritative metadata or report them as unresolved."
+    },
+    "triangulate-candidates": {
+      "id": "triangulate-candidates",
+      "decision_id": "choose_candidate_matching_evidence",
+      "trigger": "When stable identifiers are absent, inconsistent, reused, or encode a different vintage\u2014or as a sanity check even when codes exist.",
+      "action": "Generate candidates using normalized name and parent/admin hierarchy, then spatial predicates or overlap metrics; combine signals only where their meanings are understood. Treat codes as high-confidence only after confirming namespace, level and temporal meaning. Preserve raw values and candidate evidence; send collisions and contradictory signals to review.",
+      "limits": "Names can collide and normalization can erase meaningful distinctions; spatial predicates indicate geometric relationship only. Do not impose universal score thresholds or force a single link.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "If set, observations are joined only if the predicate applies and values in specified columns match.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Sample exact-code matches and conflicts; inspect candidate counts per left and right unit. Check that spatial candidates are computed after CRS alignment; review ties, many-to-many cases, and units with no candidate."
+    },
+    "area-comparisons-require-projection": {
+      "id": "area-comparisons-require-projection",
+      "decision_id": "choose_geometry_comparison_method",
+      "trigger": "Whenever area, intersection, containment fraction, or IoU is calculated to compare polygon boundaries.",
+      "action": "Check that both layers have known CRSs; transform geometries using to_crs into a suitable projected CRS with appropriate area properties for the extent, then calculate planar areas and intersections in consistent units. Check geometry validity; repair only deliberately and inspect output type and area changes.",
+      "limits": "Do not assign a CRS to coordinates to disguise a mismatch; set_crs labels existing coordinates, whereas to_crs transforms them. No single projected CRS is appropriate everywhere; very large/antimeridian-spanning extents may require geodesic methods or partitioned projections. Use the same comparison CRS for both layers.",
+      "evidence": [
+        {
+          "source_id": "src_a5d95cdc7febe3d7",
+          "text_sha256": "cf37809be7e7c9e3d4d819ca1925486667309c72d4b50f978109f0bdae20d354",
+          "quote": "Area may be invalid for a geographic CRS using degrees as units; use GeoSeries.to_crs() to project geometries to a planar",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert source CRSs are present and transformation succeeds; inspect bounds before/after. Confirm output area units and sanity-check a known feature or geodesic/authoritative value; compare computed symmetric difference and overlap metrics for known identical polygons."
+    },
+    "preserve-nonbijective-links": {
+      "id": "preserve-nonbijective-links",
+      "decision_id": "handle_cardinality_and_change",
+      "trigger": "When a source unit overlaps multiple target units, multiple source units map to a target, codes/names suggest reorganization, or dates differ.",
+      "action": "Represent each plausible link as a separate crosswalk row with source_id, target_id, evidence and status; explicitly label one-to-one, one-to-many, many-to-one, unmatched and unresolved cases. Use directional coverage fractions (intersection/source area and intersection/target area) alongside overlap/IoU; do not force a bijection. Investigate unexplained uncovered area as boundary change, missing data, CRS/geometry defect or different extent.",
+      "limits": "Area-weighted links are not automatically population or legal crosswalk weights. Ratios near 1 are evidence of geometric coverage, not proof of identity. Handle overlaps/gaps in the source geometry before claiming coverage conservation.",
+      "evidence": [
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Group links by each source and target to count cardinality; inspect unmatched entities. Check summed intersection-area coverage against each polygon, and only claim area conservation when layers are non-overlapping/complete and the CRS and extents are consistent."
+    },
+    "validate-repairs-and-provenance": {
+      "id": "validate-repairs-and-provenance",
+      "decision_id": "validate_and_deliver_reconciliation",
+      "trigger": "After reading, reprojection, geometry repair, matching, export, or any operation that can change feature count/shape or attribute cardinality.",
+      "action": "Keep original records/geometries and IDs; record operations and versions. Before and after any make_valid/precision operation, measure validity, empties, geometry type, component count, area and unmatched/duplicate IDs. Save a reproducible crosswalk with candidate score ingredients, match status and review outcome rather than only a merged map.",
+      "limits": "Geometry repair changes shape and may produce non-polygonal or empty parts; a valid result is not necessarily the intended boundary. Validation metrics cannot establish legal correctness without authoritative reference and review.",
+      "evidence": [
+        {
+          "source_id": "src_9ebdb865481dd77b",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "the \u2018linework\u2019 algorithm tries to preserve every edge and vertex in the input.",
+          "url": "https://shapely.readthedocs.io/en/latest/reference/shapely.make_valid.html",
+          "title": "Shapely 2.1.1 documentation"
+        }
+      ],
+      "verification": "Run automated invariants: source and target row counts reconcile to matched plus unmatched; ID uniqueness only where intended; no null match IDs in accepted rows; geometries non-empty/valid and expected type; CRS retained; inspect repair deltas, outliers and map overlays. Have a domain reviewer adjudicate uncertain/legal boundary cases."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "identical",
+          "reference": "Self-authored exact arithmetic: both squares have area 4 and identical intersection/union.",
+          "origin": "builder_authored",
+          "expected": {
+            "intersection_area": 4.0,
+            "source_coverage": 1.0,
+            "target_coverage": 1.0,
+            "iou": 1.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "intersection_area": 4.0,
+            "source_coverage": 1.0,
+            "target_coverage": 1.0,
+            "iou": 1.0
+          }
+        },
+        {
+          "id": "contained_split_piece",
+          "reference": "Self-authored exact arithmetic: area-4 source contains area-1 target; directional coverage distinguishes asymmetric containment.",
+          "origin": "builder_authored",
+          "expected": {
+            "intersection_area": 1.0,
+            "source_coverage": 0.25,
+            "target_coverage": 1.0,
+            "iou": 0.25
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "intersection_area": 1.0,
+            "source_coverage": 0.25,
+            "target_coverage": 1.0,
+            "iou": 0.25
+          }
+        },
+        {
+          "id": "partial_overlap",
+          "reference": "Self-authored exact arithmetic: equal area 4 rectangles overlap in area 2; union area is 6.",
+          "origin": "builder_authored",
+          "expected": {
+            "intersection_area": 2.0,
+            "source_coverage": 0.5,
+            "target_coverage": 0.5,
+            "iou": 0.3333333333333333
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "intersection_area": 2.0,
+            "source_coverage": 0.5,
+            "target_coverage": 0.5,
+            "iou": 0.3333333333333333
+          }
+        },
+        {
+          "id": "disjoint",
+          "reference": "Self-authored disjoint unit squares have zero intersection and zero coverage/IoU.",
+          "origin": "builder_authored",
+          "expected": {
+            "intersection_area": 0.0,
+            "source_coverage": 0.0,
+            "target_coverage": 0.0,
+            "iou": 0.0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "intersection_area": 0.0,
+            "source_coverage": 0.0,
+            "target_coverage": 0.0,
+            "iou": 0.0
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/overlap_metrics.py": "58b432e7cc371e0cc0b3aa2c526a1fac698f85213807e626ae6bb6f490de9987"
+      },
+      "suite_sha256": "e79299701fffa841d5db1bacc811af830e0a0b9957be674cceb096bf16d68112",
+      "draft_sha256": "707944a52a1398451d59086ea95f20c5746877e1fb4bd15c172812ae786b0a60",
+      "asset_hashes": {
+        "SKILL.md": "707944a52a1398451d59086ea95f20c5746877e1fb4bd15c172812ae786b0a60",
+        "check_cases.json": "3ab049117319804890e192aaeb810cf78d3e2996053cc1c3b772007a42318a37",
+        "overlap_metrics.py": "58b432e7cc371e0cc0b3aa2c526a1fac698f85213807e626ae6bb6f490de9987"
+      },
+      "goal_sha256": "f71182df048d630075fcaca360cc8d61575a2fdb398c7dd447ca97f2e01fcb33",
+      "rule_sha256": "95ecafee85d0500b2b5d8a532cceeec82660d9ea1fbfee623de802ab1bf29f52"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

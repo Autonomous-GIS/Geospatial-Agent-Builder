@@ -1,0 +1,198 @@
+diff --git a/Specialized Agents/GIS Application Agents/disaster_management_agent.py b/Specialized Agents/GIS Application Agents/disaster_management_agent.py
+index 0c741910..6142e185 100644
+--- a/Specialized Agents/GIS Application Agents/disaster_management_agent.py	
++++ b/Specialized Agents/GIS Application Agents/disaster_management_agent.py	
+@@ -64,7 +64,7 @@ from jsonschema import validate as jsonschema_validate
+ LOG = logging.getLogger("disaster_management_agent")
+ SUPPORTED = {".gpkg", ".geojson", ".json", ".shp", ".parquet", ".csv", ".tif", ".tiff"}
+ LIMIT_FILES, LIMIT_BYTES, LIMIT_ROWS = 160, 300_000_000, 100_000
+-MAX_TURNS, MAX_CALLS, MAX_RESULT_CHARS = 14, 32, 15000
++MAX_TURNS, MAX_CALLS, MAX_RESULT_CHARS = 100, 32, 15000
+ STATUS = {"observed", "reported_unverified", "modeled", "forecast", "historical"}
+ CLASS = {"public", "internal", "restricted"}
+ RESTRICTED_FIELDS = ("ssn", "dob", "patient", "person_name", "person_id", "phone", "email", "home_address", "birthdate")
+@@ -899,4 +899,4 @@ def main() -> None:
+ 
+ 
+ if __name__ == "__main__":
+-    main()
+\ No newline at end of file
++    main()
+diff --git a/Specialized Agents/GIS Application Agents/environmental_science_agent.py b/Specialized Agents/GIS Application Agents/environmental_science_agent.py
+index 659a20dd..3279d982 100644
+--- a/Specialized Agents/GIS Application Agents/environmental_science_agent.py	
++++ b/Specialized Agents/GIS Application Agents/environmental_science_agent.py	
+@@ -65,7 +65,7 @@ import matplotlib.pyplot as plt
+ LOG = logging.getLogger('environmental_science_agent')
+ EXTS = {'.tif', '.tiff', '.gpkg', '.geojson', '.shp', '.parquet', '.csv'}
+ MAX_FILES, MAX_BYTES, MAX_CELLS, MAX_FEATURES = 180, 300_000_000, 1_500_000, 80_000
+-MAX_TURNS, MAX_TOOL_CALLS, MAX_STAC_BYTES = 14, 32, 2_000_000
++MAX_TURNS, MAX_TOOL_CALLS, MAX_STAC_BYTES = 100, 32, 2_000_000
+ NODATA = -9999.0
+ PRIVATE_FIELDS = ('password', 'email', 'phone', 'ssn', 'birth', 'patient', 'household', 'home_address', 'person_name')
+ SENSOR_BANDS = {'landsat_c2_l2': {'blue', 'green', 'red', 'nir', 'swir1', 'swir2'},
+diff --git a/Specialized Agents/GIS Application Agents/hydrology_agent.py b/Specialized Agents/GIS Application Agents/hydrology_agent.py
+index 34492d15..acfc0332 100644
+--- a/Specialized Agents/GIS Application Agents/hydrology_agent.py	
++++ b/Specialized Agents/GIS Application Agents/hydrology_agent.py	
+@@ -67,7 +67,7 @@ import matplotlib.pyplot as plt
+ LOG = logging.getLogger('hydrology_agent')
+ FILE_TYPES = {'.tif', '.tiff', '.gpkg', '.geojson', '.shp', '.parquet', '.csv'}
+ MAX_FILES, MAX_BYTES, MAX_CELLS, MAX_FEATURES = 160, 300_000_000, 800_000, 80_000
+-MAX_TURNS, MAX_CALLS = 14, 30
++MAX_TURNS, MAX_CALLS = 100, 30
+ D8 = [(-1,0),(-1,1),(0,1),(1,1),(1,0),(1,-1),(0,-1),(-1,-1)]
+ D8_POW2 = [1,2,4,8,16,32,64,128]
+ # Relative distances (orthogonal and diagonal) in cell-size units are computed
+@@ -807,10 +807,10 @@ def prop(type_name: str, description: str = '', nullable: bool = False):
+     return {'type': [type_name, 'null'] if nullable else type_name, 'description': description}
+ 
+ 
+-def tool_schema(name: str, description: str, fields: dict) -> dict:
++def tool_schema(name: str, description: str, fields: dict, strict: bool = True) -> dict:
+     return {'type':'function', 'name':name, 'description':description,
+             'parameters':{'type':'object', 'properties':fields,
+-                          'required':list(fields), 'additionalProperties':False},'strict':True}
++                          'required':list(fields), 'additionalProperties':False},'strict':strict}
+ 
+ 
+ TOOL_SCHEMAS = [
+@@ -840,13 +840,16 @@ TOOL_SCHEMAS = [
+                  'time_field':prop('string'),'observed_field':prop('string'),
+                  'simulated_field':prop('string'),'unit':prop('string'),
+                  'evaluation_type':prop('string')}),
++    # These two dictionaries intentionally allow solver-specific nested JSON.
++    # Strict API schemas cannot express free-form objects; Python dispatch still
++    # validates the schema and the method retains all scientific/authority checks.
+     tool_schema('prepare_engineering_model','Draft manifest for externally executed HEC-RAS/EPA-SWMM, not a runnable solver input or simulation.',
+                 {'engine':prop('string'),'terrain_id':prop('string'),
+                  'network_id':prop('string'),'boundary_conditions':{'type':'object',
+-                    'additionalProperties':{'type':['string','number','boolean','array','object','null']}},
+-                 'roughness':{'type':'object','additionalProperties':{'type':['string','number','boolean','array','object','null']}},
++                    'additionalProperties':True},
++                 'roughness':{'type':'object','additionalProperties':True},
+                  'model_version':prop('string'),'vertical_datum':prop('string'),
+-                 'reviewer':prop('string')}),
++                 'reviewer':prop('string')}, strict=False),
+     tool_schema('postprocess_inundation','Depth from REAL converged hydraulic WSE raster and datum-matched terrain; not a new hydraulic simulation.',
+                 {'terrain_id':prop('string'),'water_surface_id':prop('string'),
+                  'min_depth_m':prop('number'),'exposure_id':prop('string','Blank if no exposure layer')}),
+diff --git a/Specialized Agents/GIS Application Agents/public_health_agent.py b/Specialized Agents/GIS Application Agents/public_health_agent.py
+index 1bd558da..f107697c 100644
+--- a/Specialized Agents/GIS Application Agents/public_health_agent.py	
++++ b/Specialized Agents/GIS Application Agents/public_health_agent.py	
+@@ -77,7 +77,7 @@ from jsonschema import validate as jsonschema_validate, ValidationError as JSONS
+ LOG = logging.getLogger('public_health_agent')
+ ALLOWED = {'.gpkg', '.geojson', '.shp', '.parquet', '.csv'}
+ MAX_FILES, MAX_FILE_BYTES, MAX_ROWS = 150, 250_000_000, 150_000
+-MAX_TOOL_CALLS, MAX_TURNS, MAX_MSG = 32, 14, 14000
++MAX_TOOL_CALLS, MAX_TURNS, MAX_MSG = 32, 100, 14000
+ BANNED_IDENTIFIERS = {
+     'patient_id', 'person_id', 'individual_id', 'record_id', 'medical_record_number',
+     'first_name', 'last_name', 'full_name', 'date_of_birth', 'dob', 'ssn', 'email',
+diff --git a/Specialized Agents/GIS Application Agents/urban_planning_agent.py b/Specialized Agents/GIS Application Agents/urban_planning_agent.py
+index 28c494d4..1916ca80 100644
+--- a/Specialized Agents/GIS Application Agents/urban_planning_agent.py	
++++ b/Specialized Agents/GIS Application Agents/urban_planning_agent.py	
+@@ -69,7 +69,7 @@ from jsonschema import validate as validate_schema
+ LOG = logging.getLogger("urban_planning_agent")
+ FILE_TYPES = {".gpkg", ".geojson", ".shp", ".parquet", ".csv", ".tif", ".tiff"}
+ MAX_FILES, MAX_ROWS, MAX_BYTES = 180, 70000, 400_000_000
+-MAX_MODEL_TURNS, MAX_TOOL_CALLS = 16, 36
++MAX_MODEL_TURNS, MAX_TOOL_CALLS = 100, 36
+ PRIVATE_TERMS = ("name", "address", "email", "phone", "ssn", "patient", "birth", "household_id", "person_id", "passport")
+ 
+ 
+@@ -896,4 +896,4 @@ def main() -> None:
+         parser.exit(2, "Urban Planning Agent blocked: " + str(exc) + "\n")
+ 
+ if __name__ == "__main__":
+-    main()
+\ No newline at end of file
++    main()
+diff --git a/Specialized Agents/GIS Core Agents/cartography_agent.py b/Specialized Agents/GIS Core Agents/cartography_agent.py
+index 718d6d7f..13e4a227 100644
+--- a/Specialized Agents/GIS Core Agents/cartography_agent.py	
++++ b/Specialized Agents/GIS Core Agents/cartography_agent.py	
+@@ -68,7 +68,7 @@ MAX_RENDER_FEATURES = 30_000
+ MAX_RASTER_CELLS = 12_000_000
+ MAX_IMAGE_PIXELS = 24_000_000
+ MAX_CALLS = 36
+-MAX_TURNS = 16
++MAX_TURNS = 100
+ MAX_OUTPUT_TOKENS = 5000
+ 
+ COLOR_RAMPS = {
+@@ -1371,4 +1371,4 @@ def main() -> None:
+ 
+ 
+ if __name__ == "__main__":
+-    main()
+\ No newline at end of file
++    main()
+diff --git a/Specialized Agents/GIS Core Agents/data_management_agent.py b/Specialized Agents/GIS Core Agents/data_management_agent.py
+index 57818f0c..4d552818 100644
+--- a/Specialized Agents/GIS Core Agents/data_management_agent.py	
++++ b/Specialized Agents/GIS Core Agents/data_management_agent.py	
+@@ -61,7 +61,7 @@ MAX_BYTES = 400 * 1024 * 1024
+ MAX_FEATURES = 150_000
+ MAX_TOPOLOGY_PAIRS = 2500
+ MAX_CALLS = 36
+-MAX_TURNS = 16
++MAX_TURNS = 100
+ RESTRICTED_TERMS = ("email", "phone", "mobile", "address", "contact", "password", "token", "secret",
+                     "ssn", "passport", "account", "patient", "person", "owner", "dob", "birth", "medical")
+ SENSITIVE_CLASSES = {"restricted", "confidential", "secret", "sensitive", "private", "pii"}
+@@ -1104,4 +1104,4 @@ def main() -> int:
+ 
+ 
+ if __name__ == "__main__":
+-    raise SystemExit(main())
+\ No newline at end of file
++    raise SystemExit(main())
+diff --git a/Specialized Agents/GIS Core Agents/spatial_analysis_agent.py b/Specialized Agents/GIS Core Agents/spatial_analysis_agent.py
+index 5b516509..f04ec6a4 100644
+--- a/Specialized Agents/GIS Core Agents/spatial_analysis_agent.py	
++++ b/Specialized Agents/GIS Core Agents/spatial_analysis_agent.py	
+@@ -53,7 +53,7 @@ MAX_SOURCE_BYTES = 300 * 1024 * 1024
+ MAX_VECTOR_ROWS = 100_000
+ MAX_RASTER_CELLS = 12_000_000
+ MAX_TOOL_CALLS = 24
+-MAX_MODEL_TURNS = 12
++MAX_MODEL_TURNS = 100
+ 
+ 
+ class GISFailure(Exception):
+@@ -865,4 +865,4 @@ def main() -> None:
+ 
+ 
+ if __name__ == "__main__":
+-    main()
+\ No newline at end of file
++    main()
+diff --git a/Specialized Agents/GIS Core Agents/spatial_modeling_agent.py b/Specialized Agents/GIS Core Agents/spatial_modeling_agent.py
+index 2437f31b..d2dcfaa0 100644
+--- a/Specialized Agents/GIS Core Agents/spatial_modeling_agent.py	
++++ b/Specialized Agents/GIS Core Agents/spatial_modeling_agent.py	
+@@ -69,7 +69,7 @@ MAX_FILES = 200
+ MAX_FEATURES = 125_000
+ MAX_RASTER_CELLS = 4_000_000
+ MAX_FILE_BYTES = 600_000_000
+-MAX_TURNS = 16
++MAX_TURNS = 100
+ MAX_CALLS = 36
+ MAX_GROUPS = 40
+ SENSITIVE_COLUMNS = ("ssn", "patient", "name", "email", "phone", "birth", "address", "passport", "account")
+diff --git a/Specialized Agents/GIS Core Agents/web_gis_agent.py b/Specialized Agents/GIS Core Agents/web_gis_agent.py
+index cbfdf7ce..8515b546 100644
+--- a/Specialized Agents/GIS Core Agents/web_gis_agent.py	
++++ b/Specialized Agents/GIS Core Agents/web_gis_agent.py	
+@@ -59,7 +59,7 @@ MAX_INPUT_BYTES = 350 * 1024 * 1024
+ MAX_INPUT_FILES = 150
+ MAX_ROWS = 100_000
+ MAX_FEATURES_SERVED = 30_000
+-MAX_TOOL_TURNS = 14
++MAX_TOOL_TURNS = 100
+ MAX_TOOL_CALLS = 32
+ MAX_RESP_TOKENS = 5500
+ MAX_PAGE_SIZE = 500

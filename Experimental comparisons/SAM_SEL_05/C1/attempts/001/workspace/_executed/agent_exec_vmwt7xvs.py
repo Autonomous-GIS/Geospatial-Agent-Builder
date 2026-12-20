@@ -1,0 +1,4 @@
+import os,pandas as pd
+D=os.environ['AGENT_DATA_DIR']; df=pd.read_csv(os.path.join(D,'pm25_daily.csv')); df['date']=pd.to_datetime(df.date_local); d=df[(df.state_fips==53)&(df.county_fips==33)&(df.date.dt.year==2024)]
+print('King 2024 records',len(d),'sites',d[['site_num','poc']].drop_duplicates().shape[0], 'ranges',d.date.min(),d.date.max()); print(d.groupby(['site_num','poc']).agg(lat=('latitude','median'),lon=('longitude','median'),ndays=('date','nunique'),n=('pm25_daily_mean','count'),mean=('pm25_daily_mean','mean'),min=('date','min'),max=('date','max')).to_string())
+print('Units',d.units.value_counts().to_dict(),'duration',d.sample_duration.value_counts().to_dict()); print('daily duplicates/site/date',d.duplicated(['site_num','poc','date']).sum())

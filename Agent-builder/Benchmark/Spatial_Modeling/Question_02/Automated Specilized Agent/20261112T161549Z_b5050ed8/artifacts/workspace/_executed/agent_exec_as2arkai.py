@@ -1,0 +1,11 @@
+import pandas as pd,numpy as np,os
+W=os.environ['AGENT_WORKSPACE']; d=pd.read_csv(os.path.join(W,'pm25_idw_predictions_by_setting.csv')); cv=pd.read_csv(os.path.join(W,'pm25_idw_validation.csv')); gp=__import__('geopandas').read_file(os.path.join(W,'pm25_idw_sensitivity.gpkg'))
+piv=d.pivot(index='location_id',columns='setting',values='pm25_pred_ug_m3')
+print('means by config')
+print(piv.mean().round(3).to_string())
+print('CV spatial sorted')
+print(cv[cv.validation=='5 geographic clusters'].sort_values('RMSE')[['p','k','RMSE','MAE','mean_error_pred_minus_obs']].round(3).to_string(index=False))
+print('corr grid instability and nearest dist',np.corrcoef(gp.setting_range,gp.nearest_monitor_km)[0,1])
+print('fractions distance > 50/75/100',[(d,float((gp.nearest_monitor_km>d).mean())) for d in [50,75,100]])
+print('settings change base mean',piv.sub(piv['idw_p2_k8'],axis=0).abs().median().round(3).to_dict())
+print('base estimate quantiles',gp.idw_p2_k8.quantile([0,.1,.25,.5,.75,.9,1]).round(3).to_dict())

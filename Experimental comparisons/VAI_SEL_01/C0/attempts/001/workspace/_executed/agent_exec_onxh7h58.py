@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; p=w+'/maricopa_indicator_comparison.csv'; d=pd.read_csv(p,dtype={'GEOID':str}); print(os.path.exists(w+'/recommendation.md'),len(d),d.GEOID.str.len().value_counts().to_dict(),d.isna().sum().sum()); print(d.columns.tolist()); print('rank bounds',[(c,d[c].min(),d[c].max()) for c in d.columns if c.startswith('priority_rank')])

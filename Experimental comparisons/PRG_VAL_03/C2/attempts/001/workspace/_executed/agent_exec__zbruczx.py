@@ -1,0 +1,10 @@
+import pandas as pd, geopandas as gpd, json, os, pathlib, importlib.metadata as md
+D=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+h=pd.read_csv(D/'hospitals.csv')
+c=gpd.read_file(D/'counties.geojson')
+print('h shape',h.shape,'cols',h.columns.tolist())
+print(h.head(4).to_string(index=False))
+print('geo shape',c.shape,'cols',c.columns.tolist(),'crs',c.crs,'types',c.geom_type.value_counts().to_dict())
+print(c.head(3).drop(columns='geometry').to_string(index=False))
+print('libs', {x:md.version(x) for x in ['geopandas','shapely','pyproj','pandas']})
+print('hospital dtypes',h.dtypes.astype(str).to_dict())

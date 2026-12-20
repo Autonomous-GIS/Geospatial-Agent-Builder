@@ -1,0 +1,280 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_tpwzrmn7/skills/python-gis-thematic-mapping-counts_r001/SKILL.md",
+    "skill_sha256": "9c5d2ad4ea5939c9f235c84545a174ab277a6ce2d92285b507d83905e7a2de3b",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "e0abb8206ab1ee8c3538cbcc4624597d176610f1ad0823a86f2de6cd9c9f47fc",
+      "count_map_utils.py": "9a89e5e01328b8e5db5ae564b29c2613dfd5372eeb9487e61180d192de1277b6",
+      "rate_cases.json": "92f60ab97fdc5c80fb9aeb54b96707e8089c63de3cac62c9b9b2f55fb6aeecee"
+    },
+    "goal_sha256": "53c267d03efbb467bc88a66d211bb0570eb40a2f7d34dd7269339ae9fdb86468",
+    "rule_sha256": "0fddf7974d27e1475cf6dbe428e5cd52a3de143fca9fecb642ac75eaae5f15c6",
+    "limitations": [
+      "The executable checks are self-authored and cover only the dependency-free rate calculation helper, not geospatial joins, projections, classifier choices, rendered cartographic quality, or substantive interpretation.",
+      "No independently supplied reference suite or external expert review was available; publication does not establish universal semantic correctness or improvement over a baseline.",
+      "GeoPandas plotting signatures and optional mapclassify behavior vary by package version; verify in the target environment.",
+      "No privacy/disclosure thresholds or one-size-fits-all denominator, map projection, map form, class count, or smoothing model are prescribed."
+    ],
+    "export_hashes": {
+      "SKILL.md": "9c5d2ad4ea5939c9f235c84545a174ab277a6ce2d92285b507d83905e7a2de3b",
+      "count_map_utils.py": "9a89e5e01328b8e5db5ae564b29c2613dfd5372eeb9487e61180d192de1277b6",
+      "rate_cases.json": "92f60ab97fdc5c80fb9aeb54b96707e8089c63de3cac62c9b9b2f55fb6aeecee"
+    }
+  },
+  "goal": {
+    "title": "Python GIS thematic mapping of counts",
+    "purpose": "Build reusable guidance for choosing, implementing, and validating thematic maps when the mapped attribute represents counts or event totals, without assuming one particular dataset, software stack, or intended audience.",
+    "intended_tasks": [
+      "Assess whether counts should be mapped as raw totals, rates, or statistically stabilized estimates",
+      "Select and justify a suitable choropleth or alternative thematic representation",
+      "Prepare spatial/count data and implement a map using Python GIS tools",
+      "Validate data joins, classification, map design, and interpretation"
+    ],
+    "context": "Assume a Python-capable GIS agent working from spatial units and count data, with access to common geospatial/data visualization libraries when installed. The skill should support diverse count datasets, geographic scales, and audiences rather than prescribe one fixed workflow.",
+    "limits": [
+      "Do not infer exposure, population at risk, or comparability merely from a count field; require substantive justification for denominators and rates.",
+      "Do not prescribe one universal classification scheme, number of classes, spatial unit, or map projection.",
+      "Distinguish descriptive mapping from statistical inference and causal claims.",
+      "Do not assume a particular Python package/version or input schema; label implementation dependencies and verify APIs in the actual environment.",
+      "Handle privacy, sparse counts, and geographic aggregation as context-sensitive risks; avoid unsupported disclosure thresholds."
+    ],
+    "decisions": [
+      {
+        "id": "measure",
+        "question": "Are raw counts meaningful for the mapping question, or should rates, standardized counts, or another representation be used?",
+        "why_it_matters": "Raw totals depend on population/exposure and area; maps can confound event intensity with opportunity or unit size.",
+        "verification": "Check count definition, time window, geographic unit, denominator availability/meaning, and compare candidate measures against the stated question; label units and denominators."
+      },
+      {
+        "id": "representation",
+        "question": "Is a choropleth appropriate, and what alternative (symbols, dot density, grids, cartograms, small multiples) is warranted if not?",
+        "why_it_matters": "Choropleths can imply uniform within-area distribution and visual prominence by polygon area; point or extensive-count patterns may be misrepresented.",
+        "verification": "Inspect spatial support, polygon size variation, event localization, and map purpose; compare a plausible alternative or state limitations."
+      },
+      {
+        "id": "classification",
+        "question": "How should count values be transformed and classified for legible, honest comparison?",
+        "why_it_matters": "Skew, zeros, outliers, sparse counts, and class breaks materially change the apparent pattern.",
+        "verification": "Inspect distribution and class membership, test breaks against meaningful values, report method and units, and check sensitivity to plausible alternatives."
+      },
+      {
+        "id": "implementation",
+        "question": "How should data be joined, geometries handled, and the thematic map constructed in Python?",
+        "why_it_matters": "Join mismatches, CRS errors, invalid geometries, and silent missing values can produce plausible but incorrect maps.",
+        "verification": "Assert key uniqueness and row counts, quantify unmatched/null records, validate CRS and geometry, inspect rendered output and legend."
+      },
+      {
+        "id": "interpretation",
+        "question": "What conclusions are and are not supported by the map, including uncertainty, spatial dependence, and privacy constraints?",
+        "why_it_matters": "A descriptive map does not establish statistical significance or causation; small-area counts can be unstable or disclosive.",
+        "verification": "Check claims against measure and method, disclose limitations and suppression/aggregation decisions, and use inferential methods separately if needed."
+      }
+    ]
+  },
+  "rules": {
+    "choose-count-measure": {
+      "id": "choose-count-measure",
+      "decision_id": "measure",
+      "trigger": "Before mapping a count, decide whether the question is about total workload/burden or about comparative intensity/risk across units.",
+      "action": "Use raw counts when total volume is the target and totals are comparable; for intensity/risk questions, use a substantively valid denominator and report the rate/proportion/density and its scale. Show count and rate together when both burden and intensity matter. Do not compute a rate from a convenient but irrelevant denominator; account for zero or unknown denominator separately.",
+      "limits": "Rates can be unstable with small denominators and conceal the absolute numerator. Standardization/smoothing require suitable data and assumptions; keep unsmoothed counts/rates available and state the target interpretation.",
+      "evidence": [
+        {
+          "source_id": "src_6157c32cf89541db",
+          "text_sha256": "705509bbe8c4d3c04ca25bf2996ddce92ff74b520b2d6f250fd2a8f564fa1fe5",
+          "quote": "Mapping absolute counts can be misleading because spatial units vary in area and number of observations. One solution is to standardize by calculating a density, rate, ratio, or proportion.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2760860",
+          "title": "Choropleth map legend design for visualizing community health disparities"
+        },
+        {
+          "source_id": "src_6157c32cf89541db",
+          "text_sha256": "705509bbe8c4d3c04ca25bf2996ddce92ff74b520b2d6f250fd2a8f564fa1fe5",
+          "quote": "Standardization presents the risk of an outcome but obscures the absolute number of outcomes present.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2760860",
+          "title": "Choropleth map legend design for visualizing community health disparities"
+        },
+        {
+          "source_id": "src_d2c57649739b6cfc",
+          "text_sha256": "5d8a665dacde2d79b2c4b278451107e3b8d85c6c5668e97aa675a823f72ae8c0",
+          "quote": "everything else being the same, we would expect to have more lung cancer cases in counties with larger populations.",
+          "url": "https://geodacenter.github.io/workbook/3b_rates/lab3b.html",
+          "title": "Maps for Rates or Proportions"
+        }
+      ],
+      "verification": "Check numerator definition, denominator suitability and matching time/geography, zero denominators, units and scale factor. Recompute selected values by hand and ensure the title/legend describe the mapped measure, not merely the source field."
+    },
+    "representation-and-area": {
+      "id": "representation-and-area",
+      "decision_id": "representation",
+      "trigger": "When selecting a map form, especially with raw totals, highly unequal polygons, point events, or localized distributions.",
+      "action": "Use a choropleth primarily to compare standardized values or as a carefully labeled display of totals when totals are themselves the intended attribute. For raw totals, consider proportional symbols, dot density, or another extensive-data view; for very unequal polygon sizes, assess visual area bias and consider an inset, cartogram, or alternate spatial support. State that areal values summarize units and do not imply uniform within-unit distribution.",
+      "limits": "No representation removes all tradeoffs: symbols can overlap, dot density may be mistaken for locations, grids/aggregation alter boundaries and scale, and cartograms distort geography. Choose against audience and question, not convenience alone.",
+      "evidence": [
+        {
+          "source_id": "src_6157c32cf89541db",
+          "text_sha256": "705509bbe8c4d3c04ca25bf2996ddce92ff74b520b2d6f250fd2a8f564fa1fe5",
+          "quote": "Larger areas dominate the visual display, and a sparsely populated, large area unit will distort the communication of the overall health risk.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2760860",
+          "title": "Choropleth map legend design for visualizing community health disparities"
+        },
+        {
+          "source_id": "src_6157c32cf89541db",
+          "text_sha256": "705509bbe8c4d3c04ca25bf2996ddce92ff74b520b2d6f250fd2a8f564fa1fe5",
+          "quote": "One solution is to use a cartogram to transform the size of the spatial unit so that it is proportional to the denominator and not to the geographic area",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2760860",
+          "title": "Choropleth map legend design for visualizing community health disparities"
+        }
+      ],
+      "verification": "Inspect polygon-area variation and compare a choropleth with a plausible alternative for total counts. Check that legend/title clarify unit, scale, and that spatial aggregation does not suggest precise within-polygon locations."
+    },
+    "classify-count-data": {
+      "id": "classify-count-data",
+      "decision_id": "classification",
+      "trigger": "When creating a classed thematic map or transforming skewed, zero-heavy, or sparse count values.",
+      "action": "Inspect distribution and class frequencies first. Select breaks to serve the purpose: fixed meaningful thresholds for policy/operational comparison; quantiles for rank comparison; equal intervals when numeric scale matters and distribution supports them; natural-breaks/Fisher-Jenks as a data-driven exploratory grouping. Consider a continuous sequential scale where suitable. Keep zero distinct where substantively meaningful; don't log-transform zero counts without explicit handling and interpretation. Document break method and cut points.",
+      "limits": "No classifier is neutral or universally best; quantile bins may separate near-ties and natural breaks aren't comparable between independently classified maps. Changing classification can change the visual story; sparse classes and outliers require careful treatment, not automatic trimming.",
+      "evidence": [
+        {
+          "source_id": "src_6157c32cf89541db",
+          "text_sha256": "705509bbe8c4d3c04ca25bf2996ddce92ff74b520b2d6f250fd2a8f564fa1fe5",
+          "quote": "Because numerous partitions of the data distribution exist even for maps using a few geographic units and a small number of classes",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2760860",
+          "title": "Choropleth map legend design for visualizing community health disparities"
+        }
+      ],
+      "verification": "Report class boundaries and counts per class; verify every non-missing value is assigned once and only once. Reclassify with one plausible alternative and identify whether substantive visual conclusions depend on the chosen breaks."
+    },
+    "safe-join-and-render": {
+      "id": "safe-join-and-render",
+      "decision_id": "implementation",
+      "trigger": "When connecting tabular counts to polygons and plotting a GeoDataFrame in Python.",
+      "action": "Normalize but do not lossy-coerce geographic identifiers; check expected key uniqueness on each side, aggregate duplicate count rows only when justified, merge explicitly with an indicator, and quantify unmatched polygons and source rows. Preserve missing as missing, not zero. Validate CRS/geometry; use GeoPandas plotting for quick static maps or a suitable plotting stack, style missing values separately, and give a clear legend/title.",
+      "limits": "GeoPandas APIs, classification add-ons, and projection behavior are version-dependent; verify local versions and method signatures. Do not silently repair invalid geometries or choose an area-measurement CRS without documenting the choice.",
+      "evidence": [
+        {
+          "source_id": "src_a084e3360e364750",
+          "text_sha256": "d58ea872d6301cb00d6ef135ea2eae5b168abfd7ec0e94f0b3a5b5e4c6f5bf52",
+          "quote": "GeoPandas makes it easy to create Choropleth maps (maps where the color of each shape is based on the value of an associated variable).",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/mapping.html?highlight=missing_kwds",
+          "title": "Mapping and plotting tools \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_a084e3360e364750",
+          "text_sha256": "d58ea872d6301cb00d6ef135ea2eae5b168abfd7ec0e94f0b3a5b5e4c6f5bf52",
+          "quote": "one can specify the style and label of features containing None or NaN.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/mapping.html?highlight=missing_kwds",
+          "title": "Mapping and plotting tools \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Assert join cardinalities, unmatched counts and non-null counts; test a sample of IDs and totals independently. Check geometries/CRS, inspect the map and legend, and confirm missing areas are visibly distinct from true zero."
+    },
+    "interpret-uncertainty": {
+      "id": "interpret-uncertainty",
+      "decision_id": "interpretation",
+      "trigger": "When counts are sparse, rates have small denominators, mapping health/sensitive data, or writing claims from the resulting map.",
+      "action": "Treat raw rates from small denominators as uncertain; when justified, use a fit-for-purpose uncertainty display or validated smoothing method and label estimates as smoothed. Preserve counts alongside rates when decision-relevant. Aggregate or suppress sensitive information only under applicable disclosure rules. Describe spatial patterns as descriptive; use appropriate statistical analysis for significance, clustering, or causal claims.",
+      "limits": "Smoothing changes estimates and can borrow information across regions; its model, prior/neighbor structure, and assumptions must be stated and checked. The cited small-area example is health-focused; count instability applies broadly but disclosure policy is jurisdiction-specific.",
+      "evidence": [
+        {
+          "source_id": "src_6157c32cf89541db",
+          "text_sha256": "705509bbe8c4d3c04ca25bf2996ddce92ff74b520b2d6f250fd2a8f564fa1fe5",
+          "quote": "The small numbers problem arises whenever a small population at risk is involved as the rate denominator.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2760860",
+          "title": "Choropleth map legend design for visualizing community health disparities"
+        },
+        {
+          "source_id": "src_d2c57649739b6cfc",
+          "text_sha256": "5d8a665dacde2d79b2c4b278451107e3b8d85c6c5668e97aa675a823f72ae8c0",
+          "quote": "Since many of the original outlier counties have small populations at risk (check in the data table), their EB smoothed rates are quite different (lower) from the original.",
+          "url": "https://geodacenter.github.io/workbook/3b_rates/lab3b.html",
+          "title": "Maps for Rates or Proportions"
+        }
+      ],
+      "verification": "Compare crude and any smoothed estimates, inspect denominators and uncertainty, document smoothing method/assumptions and disclosure treatment. Ensure narrative does not claim significance or cause absent a separate inferential design."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "per-100k-and-zero-count",
+          "reference": "Self-authored arithmetic: 5/10000*100000=50; a true zero numerator with positive exposure has rate zero.",
+          "origin": "builder_authored",
+          "expected": [
+            50.0,
+            0.0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            50.0,
+            0.0
+          ]
+        },
+        {
+          "id": "unknowns-and-zero-denominator",
+          "reference": "Self-authored edge cases: zero denominator and unknown inputs have undefined/unavailable rates; zero count over known positive denominator is valid zero.",
+          "origin": "builder_authored",
+          "expected": [
+            null,
+            null,
+            null,
+            0.0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            null,
+            null,
+            null,
+            0.0
+          ]
+        },
+        {
+          "id": "fractional-weighted-counts",
+          "reference": "Self-authored arithmetic: weighted counts may be fractional; 0.5/2*10 and 1.25/5*10 both equal 2.5.",
+          "origin": "builder_authored",
+          "expected": [
+            2.5,
+            2.5
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            2.5,
+            2.5
+          ]
+        },
+        {
+          "id": "empty-input",
+          "reference": "Self-authored boundary case: aligned empty input returns aligned empty output.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        }
+      ],
+      "module_hashes": {
+        "draft/count_map_utils.py": "9a89e5e01328b8e5db5ae564b29c2613dfd5372eeb9487e61180d192de1277b6"
+      },
+      "suite_sha256": "9512aad5ff2f05fbda32c2209133e18f08fc4653f4fd7871c740e50370e09c5b",
+      "draft_sha256": "e0abb8206ab1ee8c3538cbcc4624597d176610f1ad0823a86f2de6cd9c9f47fc",
+      "asset_hashes": {
+        "SKILL.md": "e0abb8206ab1ee8c3538cbcc4624597d176610f1ad0823a86f2de6cd9c9f47fc",
+        "count_map_utils.py": "9a89e5e01328b8e5db5ae564b29c2613dfd5372eeb9487e61180d192de1277b6",
+        "rate_cases.json": "92f60ab97fdc5c80fb9aeb54b96707e8089c63de3cac62c9b9b2f55fb6aeecee"
+      },
+      "goal_sha256": "53c267d03efbb467bc88a66d211bb0570eb40a2f7d34dd7269339ae9fdb86468",
+      "rule_sha256": "0fddf7974d27e1475cf6dbe428e5cd52a3de143fca9fecb642ac75eaae5f15c6"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,2 @@
+import os,pandas as pd
+x=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/acs_pa.csv'); z=x[(x.state==42)&(x.county==27)];print(z[z.poverty_universe_est.isna()|z.poverty_universe_est.le(0)][['GEOID','NAME','poverty_universe_est','below_poverty_est','total_population_est']].to_string(index=False));print(z[z.poverty_universe_est.isna()|z.below_poverty_est.isna()].to_string(index=False))

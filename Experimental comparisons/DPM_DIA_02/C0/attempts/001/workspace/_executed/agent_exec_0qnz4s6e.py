@@ -1,0 +1,16 @@
+import os,pandas as pd
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv'); d=pd.read_csv(p)
+pa=d[d.state_fips==42].copy()
+print('PA rows',len(pa),'sites id',pa.groupby(['state_fips','county_fips','site_num']).ngroups)
+print('duration',pa.sample_duration.value_counts().to_dict())
+print('date range',pa.date_local.min(),pa.date_local.max())
+key=['state_fips','county_fips','site_num','poc','date_local']
+g=pa.groupby(key,dropna=False)
+print('source key groups',len(g),'repeated groups',int((g.size()>1).sum()),'rows in repeated',int(g.size()[g.size()>1].sum()),'excess',len(pa)-len(g),'max',g.size().max())
+print('duration combination patterns',pa.groupby(key).sample_duration.agg(lambda x:'|'.join(sorted(set(x)))).value_counts().to_dict())
+print('loc day',pa.groupby(['state_fips','county_fips','site_num','date_local']).ngroups)
+print('loc-day rows multi',int((pa.groupby(['state_fips','county_fips','site_num','date_local']).size()>1).sum()))
+print('site point coords inconsistency',pa.groupby(['state_fips','county_fips','site_num'])[['latitude','longitude']].nunique().max().to_dict())
+print('counties',pa.county_fips.nunique())
+print('exemplars')
+print(pa[pa.duplicated(key,keep=False)].sort_values(key).head(12).to_string(index=False))

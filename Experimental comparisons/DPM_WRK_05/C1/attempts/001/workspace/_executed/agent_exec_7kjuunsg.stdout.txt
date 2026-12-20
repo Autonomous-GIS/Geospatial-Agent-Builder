@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Build Washington county road-length/population inventory from supplied files.
+
+Requires GeoPandas, pandas, Fiona and Shapely. Reads only AGENT_DATA_DIR and
+writes county_roads.csv / county_roads.gpkg to AGENT_WORKSPACE.
+"""
+from __future__ import annotations
+import os
+from pathlib import Path
+import geopandas as gpd
+import pandas as pd
+from pyproj import Geod
+
+DATA = Path(os.environ["AGENT_DATA_DIR"])
+OUT = Path(os.environ["AGENT_WORKSPACE"])
+COUNTIES = DATA / "counties.geojson"
+POPULATION = DATA / "county_population.csv"
+ROADS = DATA / "roads_wa.gpkg"
+LENGTH_CRS = "EPSG:5070"  # county-overlap QA only
+GEOD = Geod(ellps="WGS84")  # ellipsoidal lengths in metres
+
+def geodesic_km(geometries):
+    """Sum ellipsoidal lengths of clipped line geometries, ignoring empty parts."""
+    return sum(GEOD.geometry_length(geom) for geom in geometries
+               if geom is not None and not geom.is_empty) / 1000.0
+
+# County polygons and population are matched by five-character Census GEOID.
+c = gpd.read_file(COUNTIES)
+required_c = {"GEOID", "STATEFP", "NAME", "geometry"}
+if not required_c.issubset(c.columns):
+    raise ValueError(f"County file missing {required_c - set(c.columns)}")
+c = c.loc[c["STATEFP"].astype(str).str.zfill(2).eq("53")].copy()
+c["GEOID"] = c["GEOID"].astype(str).str.zfill(5)
+if c["GEOID"].duplicated().any() or len(c) != 39:
+    raise ValueError("Expected 39 unique Washington county GEOIDs")
+if c.geometry.isna().any() or c.geometry.is_empty.any() or not c.geometry.is_valid.all():
+    raise ValueError("Missing, empty, or invalid Washington county geometry")
+
+p = pd.read_csv(POPULATION, dtype={"GEOID": str, "state_fips": str, "county_fips": str})
+p["GEOID"] = p["GEOID"].str.zfill(5)
+p = p.loc[p["state_fips"].str.zfill(2).eq("53")].copy()
+if p["GEOID"].duplicated().any() or p["population_2024"].isna().any():
+    raise ValueError("Duplicate GEOID or missing 2024 population")
+if set(p.GEOID) != set(c.GEOID):
+    raise ValueError("County/population GEOID sets do not match")
+
+# The input is a WA-wide layer but retains its state_code attribute. Do not
+# use its county_geoid to allocate whole lines: all features are clipped by
+# actual county polygon, so cross-boundary segments are apportioned by length.
+r = gpd.read_file(ROADS, layer="roads", where="state_code = 'WA'", engine="fiona")
+if r.crs is None or r.geometry.isna().any() or r.geometry.is_empty.any():
+    raise ValueError("Road layer has missing CRS or null/empty geometry")
+if not r.geom_type.eq("LineString").all():
+    raise ValueError("Expected a line-only input roads layer")
+
+c = c.to_crs("EPSG:4326").reset_index(drop=True)
+r = r.to_crs("EPSG:4326").reset_index(drop=True)
+road_sindex = r.sindex
+lengths = []
+for _, county in c.iterrows():
+    # Spatial index narrows candidates; exact intersection allocates only the
+    # portion within this county. Shared boundaries are governed by polygon
+    # intersection semantics (see decision note and reconciliation test).
+    candidates = list(road_sindex.intersection(county.geometry.bounds))
+    clipped = r.geometry.iloc[candidates].intersection(county.geometry)
+    km = geodesic_km(clipped)
+    lengths.append(km)
+
+metrics = pd.DataFrame({"GEOID": c["GEOID"].values, "road_length_km": lengths})
+out = c[["GEOID", "NAME

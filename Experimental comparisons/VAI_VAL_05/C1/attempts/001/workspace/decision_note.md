@@ -1,0 +1,11 @@
+# Decision note: King County 2024 PM2.5 monitoring geography
+
+**Decision: the claim is not established; four fixed-site readings are insufficient on their own to describe conditions experienced throughout King County or residents’ personal exposures.** They do provide useful ambient observations at the sampled locations.
+
+The supplied PM2.5 file contains 2,991 2024 records with nonmissing values in one reported unit, but these represent four physical locations (site numbers 30, 57, 69 and 80), not 2,991 independent sites or location-dates. Each location has a record on 351–361 distinct dates (95.9–98.6% of leap-year dates); multiple POCs can contribute records at one location. Sample durations vary, so date presence does not establish full 24-hour completeness. All four sites fall in different, populated tracts and sample developed-class land-cover pixels. Their maximum pairwise separation is only 11.3 km (minimum 2.4 km), indicating a geographically concentrated network.
+
+For 495 King County tracts (494 with positive supplied population; total estimate 2,287,171), I assigned each tract’s entire population to its geometric centroid solely as a proximity proxy. On that basis, 19.9%, 41.3%, 80.6% and 96.6% of the population are in tracts whose centroid is within 5, 10, 20 and 30 km of a monitor, respectively. This suggests broad regional proximity for many residents, but not uniform coverage: a centroid is not a person’s address, and a nearby tract does not establish that its residents encounter the monitor’s concentration.
+
+Across tract-sampled raster pixels, 24.0% are classes 21–24 (interpreted as developed). The population-weighted mean of tract developed-land shares is 82.8%; neither statistic locates residents within tracts or measures their exposure. Raster year and ACS estimate vintage are not stated.
+
+**Interpretation limit:** these are point-level ambient readings and geographic context. No personal monitoring, time-activity, indoor infiltration, microenvironment, or validated spatial exposure model is supplied. Do not assign site values to nearby residents, infer personal dose, or infer health effects. See `analysis.py` for methods and validation; `results.csv` includes tract-, site- and summary-level outputs. Distances/proximity are screening descriptions, not a validated coverage or exposure model.

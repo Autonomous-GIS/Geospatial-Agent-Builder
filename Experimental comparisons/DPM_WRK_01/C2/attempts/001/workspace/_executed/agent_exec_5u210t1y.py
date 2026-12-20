@@ -1,0 +1,4 @@
+import pandas as pd,os
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'tx_county_services.csv'); d=pd.read_csv(p,dtype={'GEOID':str});
+print(d[d.beds_reported_all_hospitals.isna()][['GEOID','county_name','hospital_count','open_hospital_count','closed_hospital_count','beds_reporting_hospital_count','open_beds_reporting_hospital_count']].to_string(index=False));
+print('beds source missing Texas rows',pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'hospitals.csv')).query("state=='TX'").beds.isna().sum()); print('types total',[(c,int(d[c].sum())) for c in d.columns if c.startswith('hospital_type_') and c.endswith('_count') and not c.startswith('open_')]); print('open types',[(c,int(d[c].sum())) for c in d.columns if c.startswith('open_hospital_type_')])

@@ -1,0 +1,1 @@
+import shapely, pandas; print('shapely',shapely.__version__,'pandas',pandas.__version__)

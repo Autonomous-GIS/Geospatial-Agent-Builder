@@ -1,0 +1,10 @@
+import os,pathlib
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'analysis.py'; s=p.read_text()
+s=s.replace('inset.set_xticks([]); inset.set_yticks([])','inset.set_xticks([]); inset.set_yticks([]); inset.set_xlabel(""); inset.set_ylabel("")')
+s=s.replace('legend_vals = [50, 250, 500]\nlegend_vals = [v for v in legend_vals if max_beds and v <= max_beds]\nif max_beds and max_beds not in legend_vals:\n    # retain useful representative levels but ensure largest example is <= observed maximum\n    legend_vals.append(int(max_beds))\nlegend_vals = sorted(set(legend_vals))','legend_vals = sorted(set([v for v in [50, 250, int(max_beds)] if max_beds and v <= max_beds]))')
+s=s.replace('y0 = 0.76','y0 = 0.76').replace('y = y0 - i*0.17','y = y0 - i*0.20')
+s=s.replace('leg.scatter([0.10], [0.19], transform=leg.transAxes, marker="X", s=60, color="#c4512a", clip_on=False)\nleg.text(0.23, 0.19, f"Unknown capacity ({len(unknown)})", transform=leg.transAxes, va="center", fontsize=9)','leg.scatter([0.10], [0.14], transform=leg.transAxes, marker="X", s=60, color="#c4512a", clip_on=False)\nleg.text(0.23, 0.14, f"Unknown capacity ({len(unknown)})", transform=leg.transAxes, va="center", fontsize=9)')
+s=s.replace('leg.scatter([0.10], [0.07], transform=leg.transAxes','leg.scatter([0.10], [0.035], transform=leg.transAxes').replace('leg.text(0.23, 0.07, zero_text','leg.text(0.23, 0.035, zero_text')
+s=s.replace('"Symbols locate hospital records, not the distribution of patients. Positive-bed circles are display-area proportional; unknown and zero use distinct symbols.",','"Symbols locate records, not patients. Positive-bed circles are area proportional; unknown and zero use distinct symbols. One Pima-attributed point plots 0.61 km beyond the county outline and is retained.",')
+p.write_text(s)
+print('patched')

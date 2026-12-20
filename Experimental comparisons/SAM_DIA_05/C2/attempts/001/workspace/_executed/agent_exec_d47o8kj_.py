@@ -1,0 +1,12 @@
+import os,json,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; p=w+'/skill_task_state.json'; st=json.load(open(p))
+st['verified_evidence_paths']=['../input/tracts_az.gpkg','../input/roads_az.gpkg','results.csv','diagnostic_summary.json']
+st['completed'] += ['Projected all Arizona linework and the 1,009 Maricopa tract polygons to EPSG:26912; computed clipped and whole-intersecting-feature densities, area/ALAND comparison, boundary overlap, exact-geometry sensitivity, and county-attribution sensitivity.','Validated tract-summed clipped road length (56,360.916 km) against line length in dissolved tract footprint (51,897.765 km); excess is 4,463.151 km (7.92%), consistent with boundary-aligned double allocation.','Saved reproducible analysis.py, complete tract results.csv, and decision_note.md (389 words); reran script successfully.']
+st['unresolved']=['Road-centerline source completeness, date/version and topology were not independently verified; density describes supplied mapped linework, not connectivity or capacity.','Exact coincident geometries and boundary-aligned roads cannot be attributed to a uniquely correct tract owner from these inputs; sensitivity outputs retained without automatic deletion.']
+st['validation_gates']=['Passed: projected measurements in EPSG:26912; 1,009 valid tract polygons with no missing geometry.','Passed: tract areas compared with Census ALAND; top-ranked discrepancies below 0.1% (countywide median absolute difference 0.06%).','Passed: within-tract length computed by geometry intersection, with whole-feature intersection reported separately; not used as the primary density.','Passed: tract-summed clipped length checked against dissolved-tract road length; 7.92% excess identified as boundary-allocation issue.','Passed: exact duplicate geometry retained in primary measure, with deduplicated sensitivity reported.','Interpretation remains conditional on supplied road inventory; high values are not classified as errors solely by statistical rarity.']
+st['next_action']='Deliver results.csv, decision_note.md (<=400 words), and analysis.py in AGENT_WORKSPACE.'
+json.dump(st,open(p,'w'),indent=2)
+# final consistency inspection
+D=pd.read_csv(w+'/results.csv',dtype={'GEOID':str})
+print('rows',len(D),'unique GEOID',D.GEOID.nunique(),'density range',D.clipped_density_km_per_km2.min(),D.clipped_density_km_per_km2.max(),'rank1',D.iloc[0].GEOID,'note words',len(open(w+'/decision_note.md').read().split()))
+print('required files',[(x,os.path.exists(w+'/'+x)) for x in ['results.csv','decision_note.md','analysis.py']])

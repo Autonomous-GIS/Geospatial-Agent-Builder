@@ -1,0 +1,10 @@
+import os,pathlib,geopandas as gpd,pandas as pd
+p=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+g=gpd.read_file(p/'tracts_az.gpkg',layer='tracts')
+print('tract rows',len(g),'crs',g.crs,'columns',g.columns.tolist())
+print(g.head(3).drop(columns='geometry').to_string(index=False))
+print('bounds',g.total_bounds,'types',g.geom_type.value_counts().to_dict(),'valid',g.geometry.is_valid.value_counts().to_dict())
+h=pd.read_csv(p/'hospitals.csv')
+print('h rows',len(h),'status',h.status.value_counts(dropna=False).to_dict())
+print('type counts',h.type.value_counts(dropna=False).to_dict())
+print('counties',h.county.value_counts().head(12).to_dict())

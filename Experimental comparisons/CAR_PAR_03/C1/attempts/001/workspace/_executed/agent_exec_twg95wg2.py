@@ -1,0 +1,4 @@
+import geopandas as gpd,pandas as pd,os
+root=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(os.path.join(root,'tracts_az.gpkg')); d=pd.read_csv(os.path.join(root,'acs_az.csv'),dtype={'GEOID':str,'county':str}); sub=g[g.COUNTYFP=='021']; dd=d[d.county=='021']; print('tracts',len(sub),'table county',len(dd),'dups',dd.GEOID.duplicated().sum()); print(dd[['poverty_universe_est','below_poverty_est']].isna().sum());
+for c in ['poverty_universe_est','below_poverty_est'] : dd[c]=pd.to_numeric(dd[c],errors='coerce')
+print('universe <=0', (dd.poverty_universe_est<=0).sum()); dd['rate']=dd.below_poverty_est/dd.poverty_universe_est*100; print(dd.rate.describe(percentiles=[.1,.25,.5,.75,.9]));print('match',len(set(sub.GEOID)&set(dd.GEOID)),'unmatched polygons',set(sub.GEOID)-set(dd.GEOID)); print('positive denom missing numerator',dd.loc[dd.below_poverty_est.isna(),'GEOID'].tolist()[:5])

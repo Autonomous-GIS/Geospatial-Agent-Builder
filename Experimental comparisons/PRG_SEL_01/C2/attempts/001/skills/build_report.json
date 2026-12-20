@@ -1,0 +1,415 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_ge16sehc/skills/scalable-vector-processing-python-gis_r001/SKILL.md",
+    "skill_sha256": "8c2f2352cd9e0afc056a43bde3998293106b989c8dd5ae16e3de0d63d5b454ea",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "c0a977d159b851ed5ff9b43ac3ffdbf89e5274387af4931b4db61724be99b3c0",
+      "vector_audit.py": "2193a47242939701a2c43efb9892eb97e0124eedeeba08cfd0a046566374cebb",
+      "vector_audit_cases.json": "6580c867371fcc9f870acc69ea8025ad4a938199a5c38b2ad7bb6062eba9d44f"
+    },
+    "goal_sha256": "a5f0fa5620e841dd409250e6d402bbb1e567ebc38692d55c6446b645970d32d8",
+    "rule_sha256": "5cd73dca77003da032e721b3b5857ecf7f8cbad3c7d2300dd155f2256e80801c",
+    "limitations": [
+      "Guidance synthesizes official GeoPandas, Dask-GeoPandas, and PostGIS documentation but has not been independently reviewed or evaluated against an external GIS task suite.",
+      "Only the adjacent vector audit helper was exercised on four self-authored fixture cases; no performance benchmark, large-data run, database workflow, Dask workflow, format round-trip matrix, or real-source task was tested.",
+      "The example file-writing pattern is illustrative and version/driver dependent; confirm installed package signatures and dataset semantics before production use.",
+      "A provisional release indicates limited validation, not correctness guarantees or superiority over a base agent."
+    ],
+    "export_hashes": {
+      "SKILL.md": "8c2f2352cd9e0afc056a43bde3998293106b989c8dd5ae16e3de0d63d5b454ea",
+      "vector_audit.py": "2193a47242939701a2c43efb9892eb97e0124eedeeba08cfd0a046566374cebb",
+      "vector_audit_cases.json": "6580c867371fcc9f870acc69ea8025ad4a938199a5c38b2ad7bb6062eba9d44f"
+    }
+  },
+  "goal": {
+    "title": "Scalable vector processing with Python GIS",
+    "purpose": "Equip a Python GIS agent to choose, implement, and validate scalable vector-data workflows without sacrificing spatial correctness or silently changing data semantics.",
+    "intended_tasks": [
+      "Inspect and profile vector datasets and choose a suitable execution/storage strategy",
+      "Read, transform, filter, join, aggregate, validate, and write large vector datasets",
+      "Scale workflows through efficient I/O, chunking, spatial indexing, distributed partitioning, or database-backed processing where justified",
+      "Diagnose performance and correctness failures in common GeoPandas/Shapely/GDAL workflows"
+    ],
+    "context": "Assume a general-purpose Python GIS environment, commonly GeoPandas, Shapely, pyogrio/GDAL, and optionally Dask-GeoPandas or a spatial database. Inputs may be local files or database tables; size, geometry type, CRS, topology quality, and output requirements vary. The capability is a decision guide, not a mandate to use one stack or a full GIS curriculum.",
+    "limits": [
+      "Do not assume a particular dataset, CRS, geometry type, software version, hardware, or required output schema; inspect first.",
+      "Do not promise that chunking alone solves global spatial operations, or that distributed execution is automatically faster.",
+      "Do not silently repair, reproject, simplify, dissolve, drop attributes, or change geometry types; preserve intent and document changes.",
+      "Do not treat missing CRS, invalid geometry, or absent metadata as permission to fabricate semantics; describe what can be safely done and what remains uncertain.",
+      "Focus on vector processing and data correctness; raster, cartography, remote sensing, and advanced geodesy are out of scope except where needed to prevent a vector-workflow error."
+    ],
+    "decisions": [
+      {
+        "id": "profile",
+        "question": "What dataset facts and operation characteristics must be established before choosing a scalable workflow?",
+        "why_it_matters": "File size/count alone does not predict cost; geometry complexity, CRS, attribute width, I/O, global dependencies, and memory constraints govern viable approaches.",
+        "verification": "Inspect driver/layer/schema/feature count/CRS/geometry types and sample rows where supported; measure representative read, operation, and write costs; record assumptions and output requirements."
+      },
+      {
+        "id": "engine",
+        "question": "When should processing use in-memory GeoPandas, streaming/chunked GDAL/pyogrio, Dask-GeoPandas, or a spatial database?",
+        "why_it_matters": "Wrong execution model causes memory exhaustion or needless distributed overhead, and some operations cannot be made correct by independently processing arbitrary chunks.",
+        "verification": "Benchmark a representative subset and compare results against a single-process reference; assess partition balance, memory, shuffle/index costs, and operation-wide dependencies."
+      },
+      {
+        "id": "spatial_semantics",
+        "question": "How should CRS, distance/area, spatial predicates, joins, and geometry validity affect algorithm selection and interpretation?",
+        "why_it_matters": "CRS mismatch, planar-versus-geodesic assumptions, predicate direction, boundary semantics, and invalid geometries can produce plausible but wrong results.",
+        "verification": "Check CRS compatibility/units, explicit predicate and boundary policy, valid geometry behavior, and hand-check selected cases including edge/boundary examples."
+      },
+      {
+        "id": "io_format",
+        "question": "How should input/output format and I/O choices preserve schema, geometry, CRS, and scalability?",
+        "why_it_matters": "Driver behavior and format limitations affect performance, type fidelity, append/partition support, and downstream interoperability.",
+        "verification": "Round-trip a representative output; compare counts, fields/types, CRS, geometry types, nulls, and spatial-query behavior using the intended reader."
+      },
+      {
+        "id": "robustness",
+        "question": "How should a workflow handle resource limits, failures, retries, and intermediate results without corrupting or duplicating output?",
+        "why_it_matters": "Large jobs can fail late or partially write data; unsafe retries and unbounded intermediates waste resources or produce incomplete results.",
+        "verification": "Use bounded batches, explicit progress/metrics, atomic or staged writes where possible, deterministic keys, and post-write completeness/invariant checks."
+      }
+    ]
+  },
+  "rules": {
+    "inspect_and_prune_before_loading": {
+      "id": "inspect_and_prune_before_loading",
+      "decision_id": "profile",
+      "trigger": "Starting a file-backed workflow where the required layer, fields, or spatial extent is not yet known or a full read is costly.",
+      "action": "Inspect available layers/metadata first; select a layer and read only needed columns and a defensible spatial/row subset where semantics allow. Benchmark representative read and operation stages rather than extrapolating from file size alone.",
+      "limits": "Spatial bbox is an envelope prefilter, not a precise geometry predicate; filtering must not discard records needed by downstream global operations. Arrow acceleration is optional and requires compatible pyarrow/pyogrio; claimed speedups are environment- and driver-dependent.",
+      "evidence": [
+        {
+          "source_id": "src_ce18e8de733f45ee",
+          "text_sha256": "fa4b89f8ee68c57f76b7416b272843cff055f97d71b588f9af8ff62f171a915d",
+          "quote": "Since geopandas is powered by GDAL, you can take advantage of pre-filtering when loading in larger datasets. This can be done geospatially with a geometry or bounding box.",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        },
+        {
+          "source_id": "src_ce18e8de733f45ee",
+          "text_sha256": "fa4b89f8ee68c57f76b7416b272843cff055f97d71b588f9af8ff62f171a915d",
+          "quote": "Load in a subset of fields from the file using the columns keyword",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        }
+      ],
+      "verification": "Compare loaded feature count and selected identifiers against source/layer metadata and filter semantics; inspect CRS/schema and test boundary examples for spatial filters; benchmark the same representative subset with and without optional Arrow."
+    },
+    "choose_execution_model_by_operation": {
+      "id": "choose_execution_model_by_operation",
+      "decision_id": "engine",
+      "trigger": "A full in-memory GeoDataFrame approaches available memory, or operation runtime is dominated by repeated spatial comparisons, I/O, or global shuffles.",
+      "action": "Prefer one-process GeoPandas for data that fits comfortably in memory; use GDAL/pyogrio filtering for simple subset extraction; use Dask-GeoPandas for demonstrated parallel, partition-compatible workloads when memory requires it; use a spatial database when centralized storage, repeated queries, or concurrent access benefit from source-side execution and spatial indexes.",
+      "limits": "Arbitrary Dask partitions are not spatial partitions; spatial shuffle can add movement and skew. Global dissolve/aggregation and joins spanning partition boundaries require correct partition-aware plans. No fixed size threshold is portable; benchmark the workload and do not claim speedup in advance.",
+      "evidence": [
+        {
+          "source_id": "src_55f9634822368025",
+          "text_sha256": "a6e9630daf63860be273ba908be20b2df82860ad15e2de62fd7695b92459dceb",
+          "quote": "Indexes make using a spatial database for large data sets possible.",
+          "url": "https://postgis.net/workshops/en/postgis-intro/indexing.html",
+          "title": "15. Spatial Indexing \u2014 Introduction to PostGIS"
+        },
+        {
+          "source_id": "src_67513a00355990ce",
+          "text_sha256": "dd9c0781c81a4bee6e6fc67a66834fc11a4fbc616fcc15758e4a352cbc9caa54",
+          "quote": "A spatial index is a more efficient method for pre-filtering comparisons of geometries before using more computationally expensive spatial predicates.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/spatial_indexing.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/spatial_indexing.html"
+        }
+      ],
+      "verification": "Benchmark the candidate and simplest correct baseline on representative data. Compare stable-ID match pairs, aggregate results, and geometries; measure peak memory, shuffle/read/write time, partition skew, and a database EXPLAIN plan where relevant."
+    },
+    "protect_crs_and_predicate_semantics": {
+      "id": "protect_crs_and_predicate_semantics",
+      "decision_id": "spatial_semantics",
+      "trigger": "Before spatial joins, distance/buffer/area calculations, or coordinate transformations involving vector layers.",
+      "action": "Require known CRS semantics, transform coordinates with to_crs when needed (not merely relabel with set_crs), choose an appropriate projected CRS for planar distance/area, and state explicit join predicate and edge/boundary policy.",
+      "limits": "A projected CRS may still distort for the region/purpose; large-area or precision-critical measurement may require geodesic or specialized methods. Intersects includes boundaries and can produce multiple matches; within/contains direction matters. A missing or suspect CRS cannot be safely guessed from coordinate ranges alone.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "'GeoSeries.to_crs(crs)' to reproject geometries.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/projections.html"
+        },
+        {
+          "source_id": "src_accb5ee98e91e00f",
+          "text_sha256": "65b45c283b292533cb50dce1ecba19a19414a6bb94cac00ef389ea8b74688d05",
+          "quote": "geometries intersect (boundaries and interiors)",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html",
+          "title": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin.html"
+        }
+      ],
+      "verification": "Check both input CRS objects and units; confirm transformed bounds make geographic sense; assert output CRS; hand-test an interior, edge, outside, and multiple-match case; compare sample measurements with an independent or trusted result."
+    },
+    "select_format_and_roundtrip": {
+      "id": "select_format_and_roundtrip",
+      "decision_id": "io_format",
+      "trigger": "Writing a processed vector result or selecting a persistent intermediate format.",
+      "action": "Select a format based on downstream consumers, size, query/partition needs, schema fidelity and driver support; record layer/geometry/CRS choices. Validate a representative write by reopening it through the intended consumer and comparing schema, CRS, geometry, nulls and stable identifiers.",
+      "limits": "No format is universally best. Driver capabilities and versions differ; file creation success is not evidence of lossless writing. Explicitly account for format constraints, multiple layers, field names/types, dimensionality, encoding and append behavior.",
+      "evidence": [
+        {
+          "source_id": "src_ce18e8de733f45ee",
+          "text_sha256": "fa4b89f8ee68c57f76b7416b272843cff055f97d71b588f9af8ff62f171a915d",
+          "quote": "Load in a subset of fields from the file using the columns keyword",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        }
+      ],
+      "verification": "Round-trip through the target driver/consumer; compare feature count, field names/types, CRS, geometry type/dimensions, null values, IDs and sample geometries; run a target spatial query if required."
+    },
+    "bound_and_audit_long_jobs": {
+      "id": "bound_and_audit_long_jobs",
+      "decision_id": "robustness",
+      "trigger": "A job may exceed memory/time limits, write incrementally, or need to be retried after partial completion.",
+      "action": "Use bounded and deterministic batches for batch-safe work, stage output in an isolated destination, make retries idempotent, track per-batch completion, and validate completeness before publication. Save resource and stage metrics to diagnose bottlenecks.",
+      "limits": "Batching cannot partition a global spatial operation without a correctness-preserving boundary/global strategy. Atomic rename/transaction semantics depend on storage; do not promise them for every driver. Retry behavior must match the write mode and key uniqueness.",
+      "evidence": [
+        {
+          "source_id": "src_ce18e8de733f45ee",
+          "text_sha256": "fa4b89f8ee68c57f76b7416b272843cff055f97d71b588f9af8ff62f171a915d",
+          "quote": "GeoDataFrame.to_file()",
+          "url": "https://geopandas.org/en/latest/docs/user_guide/io.html",
+          "title": "Reading and writing files \u2014 GeoPandas 1.1.2.dev147+g9e58ea141.d20260919 documentation"
+        },
+        {
+          "source_id": "src_ecaceac7eee84e67",
+          "text_sha256": "5acd47cc38cfae5ee4229dcd21a5dbeae89f6933fe0fb0b97a3432eaec02654f",
+          "quote": "Dask-GeoPandas can partition GeoDataFrames by taking advantage of their spatial structure.",
+          "url": "https://dask-geopandas.readthedocs.io/en/latest/guide/spatial-partitioning.html?highlight=spatial%20partinion",
+          "title": "Spatial partitioning in Dask-GeoPandas \u2014 dask-geopandas"
+        }
+      ],
+      "verification": "Interrupt a test run or simulate a failed batch, retry it, and verify no missing/duplicate IDs; reconcile completed batches/counts, reopen the staged result, and compare required invariants before publishing."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "mixed_missing_empty_and_duplicate_ids",
+          "reference": "Self-authored from GeoPandas/Shapely on explicit WKT fixtures; confirms missing and empty are distinct, duplicate nonnull ID count, CRS report and nonempty bounds.",
+          "origin": "builder_authored",
+          "expected": {
+            "feature_count": 3,
+            "crs": "EPSG:4326",
+            "geometry_column": "geometry",
+            "geometry_types": {
+              "Point": 1
+            },
+            "missing_geometries": 1,
+            "empty_geometries": 1,
+            "invalid_geometries": 0,
+            "bounds": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "columns": [
+              "id",
+              "geometry"
+            ],
+            "id_column": "id",
+            "missing_ids": 1,
+            "duplicate_nonnull_ids": 1
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "feature_count": 3,
+            "crs": "EPSG:4326",
+            "geometry_column": "geometry",
+            "geometry_types": {
+              "Point": 1
+            },
+            "missing_geometries": 1,
+            "empty_geometries": 1,
+            "invalid_geometries": 0,
+            "bounds": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "columns": [
+              "id",
+              "geometry"
+            ],
+            "id_column": "id",
+            "missing_ids": 1,
+            "duplicate_nonnull_ids": 1
+          }
+        },
+        {
+          "id": "invalid_polygon_and_missing_crs",
+          "reference": "Self-authored fixture checked against Shapely validity and GeoPandas total_bounds; missing CRS is reported as null, not inferred.",
+          "origin": "builder_authored",
+          "expected": {
+            "feature_count": 2,
+            "crs": null,
+            "geometry_column": "geometry",
+            "geometry_types": {
+              "Point": 1,
+              "Polygon": 1
+            },
+            "missing_geometries": 0,
+            "empty_geometries": 0,
+            "invalid_geometries": 1,
+            "bounds": [
+              0.0,
+              0.0,
+              2.0,
+              3.0
+            ],
+            "columns": [
+              "key",
+              "geometry"
+            ],
+            "id_column": "key",
+            "missing_ids": 0,
+            "duplicate_nonnull_ids": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "feature_count": 2,
+            "crs": null,
+            "geometry_column": "geometry",
+            "geometry_types": {
+              "Point": 1,
+              "Polygon": 1
+            },
+            "missing_geometries": 0,
+            "empty_geometries": 0,
+            "invalid_geometries": 1,
+            "bounds": [
+              0.0,
+              0.0,
+              2.0,
+              3.0
+            ],
+            "columns": [
+              "key",
+              "geometry"
+            ],
+            "id_column": "key",
+            "missing_ids": 0,
+            "duplicate_nonnull_ids": 0
+          }
+        },
+        {
+          "id": "empty_dataset",
+          "reference": "Self-authored empty-input edge case; empty extent is normalized to JSON null rather than NaN.",
+          "origin": "builder_authored",
+          "expected": {
+            "feature_count": 0,
+            "crs": null,
+            "geometry_column": "geometry",
+            "geometry_types": {},
+            "missing_geometries": 0,
+            "empty_geometries": 0,
+            "invalid_geometries": 0,
+            "bounds": null,
+            "columns": [
+              "geometry"
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "feature_count": 0,
+            "crs": null,
+            "geometry_column": "geometry",
+            "geometry_types": {},
+            "missing_geometries": 0,
+            "empty_geometries": 0,
+            "invalid_geometries": 0,
+            "bounds": null,
+            "columns": [
+              "geometry"
+            ]
+          }
+        },
+        {
+          "id": "homogeneous_lines_projected",
+          "reference": "Self-authored fixture checked against Shapely WKT parsing, CRS metadata, geometry type count, bounds and unique IDs.",
+          "origin": "builder_authored",
+          "expected": {
+            "feature_count": 2,
+            "crs": "EPSG:3857",
+            "geometry_column": "geometry",
+            "geometry_types": {
+              "LineString": 2
+            },
+            "missing_geometries": 0,
+            "empty_geometries": 0,
+            "invalid_geometries": 0,
+            "bounds": [
+              0.0,
+              0.0,
+              3.0,
+              3.0
+            ],
+            "columns": [
+              "k",
+              "geometry"
+            ],
+            "id_column": "k",
+            "missing_ids": 0,
+            "duplicate_nonnull_ids": 0
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "feature_count": 2,
+            "crs": "EPSG:3857",
+            "geometry_column": "geometry",
+            "geometry_types": {
+              "LineString": 2
+            },
+            "missing_geometries": 0,
+            "empty_geometries": 0,
+            "invalid_geometries": 0,
+            "bounds": [
+              0.0,
+              0.0,
+              3.0,
+              3.0
+            ],
+            "columns": [
+              "k",
+              "geometry"
+            ],
+            "id_column": "k",
+            "missing_ids": 0,
+            "duplicate_nonnull_ids": 0
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/vector_audit.py": "2193a47242939701a2c43efb9892eb97e0124eedeeba08cfd0a046566374cebb"
+      },
+      "suite_sha256": "fe36729401ab31f4497401fc02665a99ccc32029416d99c4e21209f62a29e160",
+      "draft_sha256": "c0a977d159b851ed5ff9b43ac3ffdbf89e5274387af4931b4db61724be99b3c0",
+      "asset_hashes": {
+        "SKILL.md": "c0a977d159b851ed5ff9b43ac3ffdbf89e5274387af4931b4db61724be99b3c0",
+        "vector_audit.py": "2193a47242939701a2c43efb9892eb97e0124eedeeba08cfd0a046566374cebb",
+        "vector_audit_cases.json": "6580c867371fcc9f870acc69ea8025ad4a938199a5c38b2ad7bb6062eba9d44f"
+      },
+      "goal_sha256": "a5f0fa5620e841dd409250e6d402bbb1e567ebc38692d55c6446b645970d32d8",
+      "rule_sha256": "5cd73dca77003da032e721b3b5857ecf7f8cbad3c7d2300dd155f2256e80801c"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

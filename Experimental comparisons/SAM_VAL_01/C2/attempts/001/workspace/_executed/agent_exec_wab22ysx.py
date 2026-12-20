@@ -1,0 +1,12 @@
+import os, pathlib, pandas as pd, geopandas as gpd, numpy as np
+p=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+d=pd.read_csv(p/'acs_wa.csv',dtype={'GEOID':str})
+g=gpd.read_file(p/'tracts_wa.gpkg')
+print('acs rows cols',d.shape,'geo',g.shape)
+print('dtypes',d.dtypes.to_dict())
+print('GEOID lengths',d.GEOID.str.len().value_counts().to_dict(),'geo IDs unique',g.GEOID.is_unique,'data IDs unique',d.GEOID.is_unique)
+print('counties unique',d[['state','county']].drop_duplicates().to_dict('records'))
+print('geo counties',g[['STATEFP','COUNTYFP']].drop_duplicates().head(8).to_dict('records'))
+print('King rows',len(d[(d.state==53)&(d.county==33)]),len(g[(g.STATEFP=='53')&(g.COUNTYFP=='033')]))
+print('ID examples',d.GEOID.head().tolist(),g.GEOID.head().tolist())
+print('all attrs',d.columns.tolist())

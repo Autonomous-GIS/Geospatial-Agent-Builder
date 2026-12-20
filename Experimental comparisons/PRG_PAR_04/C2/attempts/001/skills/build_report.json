@@ -1,0 +1,200 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_jf4wdst_/skills/python-gis-raster-resampling_r001/SKILL.md",
+    "skill_sha256": "89d9496061b433a85eba97052ad5108ece60d6a8ace4eeae731d2d0f4eec6d4f",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "e42c5ac33c4ca0d483cacfa506bcf3a31d84cfbd93ea6dd395572d81c67c6cda"
+    },
+    "goal_sha256": "d43317485224c475ae208f6b43d74dcb78e442198f9ebafcaaf5d4691d4fe4fb",
+    "rule_sha256": "67b69dcd8f1b9933d56760d72632b001ce80a982f54bb190767787300573acaa",
+    "limitations": [
+      "Provisional conceptual skill: the illustrative Rasterio warp snippet was not executed in this build, and there are no passing executable checks or independently supplied reference tests.",
+      "Rasterio/GDAL API support and nodata/mask behavior vary by installed version and file; verify the target environment and actual source metadata.",
+      "Method selection remains dependent on domain semantics, units, grid geometry, and whether a statistical/area-conserving operation is required; no universal accuracy guarantee is provided.",
+      "No unseen-task evaluation or independent semantic review was performed."
+    ],
+    "export_hashes": {
+      "SKILL.md": "89d9496061b433a85eba97052ad5108ece60d6a8ace4eeae731d2d0f4eec6d4f"
+    }
+  },
+  "goal": {
+    "title": "Python GIS raster resampling",
+    "purpose": "Equip a Python-based GIS agent to choose, implement, and validate raster resampling workflows for geospatial rasters without confusing interpolation with reprojection or changing data semantics.",
+    "intended_tasks": [
+      "Resample raster grids to a specified resolution, shape, or reference grid",
+      "Reproject and resample raster data using Rasterio/GDAL or suitable Python tools",
+      "Select resampling methods by data type and analytical purpose",
+      "Preserve CRS, transform, nodata/masks, and relevant metadata",
+      "Validate output geometry and pixel values and diagnose artifacts"
+    ],
+    "context": "Assume common georeferenced raster inputs (GeoTIFF or Rasterio-readable datasets) and Python tooling, especially Rasterio/GDAL. Future task schema, desired target grid, software versions, and data semantics may vary; the agent must ask or infer only what is justified, and distinguish grid alignment from nominal resolution.",
+    "limits": [
+      "Does not replace domain-specific decisions about categorical class meaning, physical units, conservation, or scientifically appropriate aggregation.",
+      "Do not assume all bands share data type, nodata behavior, or resampling suitability.",
+      "Avoid prescribing one universal resampling method or a fixed pixel-size rule.",
+      "Do not claim resampling improves source information or accuracy.",
+      "Where target grid, CRS, resolution, alignment, or nodata policy is unspecified, expose assumptions and avoid fabricating a target."
+    ],
+    "decisions": [
+      {
+        "id": "target-grid",
+        "question": "What exact destination grid is required, and does the task involve only changing sampling or also coordinate reprojection?",
+        "why_it_matters": "Correct CRS, affine transform, dimensions, extent, and pixel alignment determine where each output pixel lies; matching resolution alone does not ensure grids coincide.",
+        "verification": "Check output CRS, transform, width/height, bounds, and pixel alignment against the explicit target/reference grid; use warp when CRS changes."
+      },
+      {
+        "id": "resampling-method",
+        "question": "Which resampling method matches the raster's semantics and the intended operation (upsampling, downsampling, or reprojection)?",
+        "why_it_matters": "Interpolation can invent invalid class codes, alter extrema, smooth continuous fields, or misrepresent aggregation; method choice changes analytical meaning.",
+        "verification": "Compare representative output values and distributions to method expectations; test known categorical codes or continuous synthetic/known patterns."
+      },
+      {
+        "id": "nodata-masks",
+        "question": "How should nodata, masks, alpha, and partially covered pixels be handled?",
+        "why_it_matters": "Invalid values may bleed into valid neighborhoods or be treated as measurements, changing borders and statistics.",
+        "verification": "Inspect mask/nodata metadata and output valid footprint; use a nodata edge test and compare valid-data counts/coverage."
+      },
+      {
+        "id": "implementation-metadata",
+        "question": "How should Python/GDAL/Rasterio perform the operation while preserving data type, band behavior, and metadata?",
+        "why_it_matters": "Different APIs and defaults may use different transforms, nodata handling, output sizing, dtype conversion, and metadata propagation.",
+        "verification": "Reopen output independently; assert grid, band count, dtype, nodata/mask, and expected metadata; capture software/version and explicit method."
+      },
+      {
+        "id": "quality-validation",
+        "question": "What outcome checks are needed to detect geometry errors, value artifacts, or unexpected information changes?",
+        "why_it_matters": "A successful write does not establish spatial correctness or scientifically valid values.",
+        "verification": "Use geometry invariants, valid pixel checks, range/class checks, known-point or synthetic tests, and visual inspection where useful."
+      }
+    ]
+  },
+  "rules": {
+    "define-grid-before-warp": {
+      "id": "define-grid-before-warp",
+      "decision_id": "target-grid",
+      "trigger": "Before resampling, whenever the request specifies a CRS, reference raster, resolution, extent, or output dimensions\u2014or leaves any of these materially ambiguous.",
+      "action": "Separate the desired destination grid from the interpolation method. For exact matching, use a reference raster's CRS, transform, width, and height. If only CRS conversion and no exact grid is specified, calculate a proposed default transform/dimensions and state that this is a choice, not a user requirement. Reproject when CRS differs; change transform/dimensions consistently even when CRS is unchanged.",
+      "limits": "Nominal pixel size alone does not ensure alignment or exact footprint. Do not treat calculate_default_transform as a guarantee of matching another raster. For rotated/sheared grids or unusual georeferencing (GCP/RPC), follow appropriate georeferencing workflows and inspect support/version.",
+      "evidence": [
+        {
+          "source_id": "src_cca5275137b896f1",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "Rasterio can map the pixels of a destination raster with an associated coordinate reference system and transform to the pixels of a source image with a different coordinate reference system and transform. This process is known as reprojection.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=reproject",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        },
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "Resampling refers to changing the cell values due to changes in the raster cell grid. This can occur during reprojection. Even if the projection is not changing, we may want to change the effective cell size of an existing dataset.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Reopen output and compare CRS, affine transform, dimensions, bounds, and pixel-grid alignment to requested values/reference raster; include tolerance appropriate to coordinate units."
+    },
+    "match-resampling-to-data": {
+      "id": "match-resampling-to-data",
+      "decision_id": "resampling-method",
+      "trigger": "Whenever cell values are recalculated because output dimensions, resolution, or CRS/grid changes.",
+      "action": "Choose explicitly from data meaning and purpose: nearest for classes, IDs, masks, or preserving original samples; bilinear for smooth continuous fields when local interpolation is appropriate; cubic only when smoother interpolation and potential overshoot are acceptable; average when downsampling to represent a local mean; mode for categorical majority only where supported and the majority definition serves the task. Consider sum/min/max/median only when their statistic answers the analytical question and implementation supports it.",
+      "limits": "No method is universally correct. Never interpolate class labels as continuous numbers. Average is not automatically area-conservative, especially with unequal-area projections, irregular grids, or partial/nodata coverage. Upsampling creates no source information; cubic can exceed source range. Confirm API support and dtype behavior for method/version.",
+      "evidence": [
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "There is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "the default nearest method may not be suitable for continuous data. In those cases, bilinear and cubic are better suited.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Check categorical outputs contain only allowed codes and compare class proportions/confusion implications; for continuous data inspect range, extrema, smoothness and representative known locations. Compare downsampled stats to intended statistic, not just visual appearance."
+    },
+    "honor-validity-masks": {
+      "id": "honor-validity-masks",
+      "decision_id": "nodata-masks",
+      "trigger": "Source has nodata metadata, masked or alpha bands, a .msk/internal mask, partial coverage, or undocumented suspicious sentinel values.",
+      "action": "Inspect per-band masks, dataset mask, nodata and alpha semantics before warping. Pass source/destination nodata deliberately for the operation, preserve or recreate a validity mask where required, and ensure invalid cells do not contribute to interpolation. Pick an output nodata representable in output dtype and not colliding with valid data; document any mask policy change.",
+      "limits": "Dataset-wide mask may not represent every band's validity; an explicit mask can take precedence over nodata metadata. Do not infer nodata from a common value without evidence, and do not convert masked pixels to zero unless zero is truly valid/intended. Exact edge behavior depends on GDAL method/options and library version.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "If a .msk file, dataset-wide alpha or internal mask exists, it will be used as the dataset mask.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Inspect source and output mask arrays/mask flags and nodata values; construct a small nodata-border case or compare valid coverage to ensure sentinel values were not treated as measurements and no-data footprint is plausible."
+    },
+    "explicit-warp-and-output-profile": {
+      "id": "explicit-warp-and-output-profile",
+      "decision_id": "implementation-metadata",
+      "trigger": "Implementing a raster warp/resampling with Rasterio, especially writing a new GeoTIFF.",
+      "action": "Use rasterio.warp.reproject with explicit src/dst CRS, transforms, dimensions, resampling, and nodata policy. For reference-grid matching, initialize destination from reference profile/geometry rather than deriving only resolution. For changed CRS without target grid, calculate_default_transform is an available proposal. Update profile width/height/transform/CRS/dtype/nodata/count consistently; write bandwise as needed, and reopen output to verify.",
+      "limits": "Rasterio's convenience defaults may not match domain requirements. Do not blindly copy source block/compression/profile options that are invalid for changed dtype or output driver. Check installed Rasterio/GDAL API and method support. Multiband bands may require distinct validity rules; handle color interpretation, scales/offsets, units, tags, and descriptions deliberately.",
+      "evidence": [
+        {
+          "source_id": "src_cca5275137b896f1",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "calculate_default_transform() transforms bounds to target coordinate system, calculates resolution if not provided, and returns destination transform and dimensions.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=reproject",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        },
+        {
+          "source_id": "src_cca5275137b896f1",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "rasterio.warp.reproject()",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=reproject",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        }
+      ],
+      "verification": "Reopen the file and assert expected dimensions, CRS, transform, band count, dtype, nodata, and valid mask; sample pixels and retain provenance for grid, method, and software versions."
+    },
+    "validate-geometry-values-and-artifacts": {
+      "id": "validate-geometry-values-and-artifacts",
+      "decision_id": "quality-validation",
+      "trigger": "After producing any resampled raster, and before treating a successful write as a successful analytical result.",
+      "action": "Validate spatial invariants and value semantics independently: reopen the file; compare target grid geometry; verify valid coverage, nodata/mask behavior, allowed category codes or continuous range/distribution; inspect known locations or small synthetic inputs; visualize as a diagnostic when useful. Report method, target grid, expected limits, anomalies, and what was not checked.",
+      "limits": "A visually plausible image does not prove alignment or value correctness. Pixel-by-pixel equality is not expected after interpolation. Do not claim accuracy improvement or conservation without an appropriate reference and metric; use domain-specific validation for analytical products.",
+      "evidence": [
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "There is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_cca5275137b896f1",
+          "text_sha256": "a97ea7414876997761cde6dc4a5894da7a7e254dc907cc058193ccd6b8ff5a55",
+          "quote": "Rasterio provides a rasterio.warp.calculate_default_transform() function to determine the optimal resolution and transform for the destination raster.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/reproject.html?highlight=reproject",
+          "title": "Reprojection \u2014 rasterio 1.5.1.dev0 documentation"
+        }
+      ],
+      "verification": "Use assertions for exact target CRS/transform/dimensions and values/masks on controlled fixtures; check output range/classes and compare output samples/coverage to expected outcomes; document any remaining unknowns."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

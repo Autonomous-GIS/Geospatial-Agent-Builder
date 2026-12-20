@@ -1,0 +1,2 @@
+import os, geopandas as gpd
+D=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(os.path.join(D,'bronx_housing_population_allocated.gpkg')); n=gpd.read_file(os.path.join(D,'nta_bronx.gpkg'))[['nta2020','ntaname']]; x=g.merge(n,on='nta2020'); z=x[x.hypothetical_new_units==x.hypothetical_new_units.min()]; print(z[['nta2020','ntaname','estimated_residents','hypothetical_new_units']].to_string(index=False)); print('max resident-share',x.loc[x.hypothetical_new_units.idxmax(),'estimated_residents']/x.estimated_residents.sum()); print('zero count',len(z))

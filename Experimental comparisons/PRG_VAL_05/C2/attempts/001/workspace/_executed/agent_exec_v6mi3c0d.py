@@ -1,0 +1,19 @@
+import os,json
+from pathlib import Path
+import geopandas as gpd, pandas as pd
+from shapely.geometry import shape
+from pyproj import Geod
+inp=Path(os.environ['AGENT_DATA_DIR']); out=Path(os.environ['AGENT_WORKSPACE'])
+c=gpd.read_file(inp/'counties.geojson')
+w=c[c.STATEFP=='53'].copy()
+r=gpd.read_file(inp/'roads_wa.gpkg',layer='roads',columns=['LINEARID','FULLNAME','RTTYP','MTFCC','state_code','county_geoid'])
+print('wa counties',len(w),w[['GEOID','NAME']].sort_values('GEOID').to_string(index=False))
+print('roads',len(r),'crs',r.crs,'null geom',r.geometry.isna().sum(),'empty',r.geometry.is_empty.sum(),'valid',r.geometry.is_valid.sum(),'geomtype',r.geom_type.value_counts().to_dict())
+print('road state codes',r.state_code.value_counts(dropna=False).head(10).to_dict())
+print('county geoid counts unique',r.county_geoid.nunique(),'null',r.county_geoid.isna().sum(),'outstate',(~r.county_geoid.isin(w.GEOID)).sum())
+print(r.county_geoid.value_counts().head())
+print('IDs duplicates',r.LINEARID.duplicated().sum(),'unique',r.LINEARID.nunique())
+print('duplicates exact geom WKB',r.geometry.to_wkb().duplicated().sum())
+print('bounds roads',r.total_bounds,'counties WA',w.total_bounds)
+record={'objective':'Compute mapped road length geographically within each Washington county; validate the county inventory against a separate county-union calculation and quantify differences from source county_geoid attribution.','definitions':{'road_stock':'All source features in roads_wa.gpkg layer roads with usable nonempty line geometry, retaining repeated LINEARID/features as supplied.','county_length':'Ellipsoidal length of each source road portion geometrically intersecting a Washington county polygon; boundary-only contact has zero length.','units':'kilometres (WGS84 ellipsoid).','county_population':'Washington county polygons (STATEFP=53) in counties.geojson.'},'selected_method':'Use source geographic geometry and Shapely polygon intersection with spatial index; measure resulting fragments with pyproj.Geod (WGS84). Independent check clips road stock once to union of Washington counties and compares total length to sum of county fragments. Separately compare source county_geoid attribution totals.','inputs':[{'path':str(inp/'roads_wa.gpkg'),'layer':'roads','features':374761,'crs':'EPSG:4326','fields':['LINEARID','FULLNAME','RTTYP','MTFCC','state_code','county_geoid']},{'path':str(inp/'counties.geojson'),'features':442,'crs':'EPSG:4326','WA_features':len(w),'county_key':'GEOID','name':'NAME'}], 'verified_evidence':{'roads_feature_count':len(r),'roads_null_geometries':int(r.geometry.isna().sum()),'roads_empty_geometries':int(r.geometry.is_empty.sum()),'roads_geometry_types':r.geom_type.value_counts().to_dict(),'roads_duplicate_LINEARID_rows':int(r.LINEARID.duplicated().sum()),'exact_duplicate_geometries':int(r.geometry.to_wkb().duplicated().sum()),'source_geoid_values_not_WA_polygons':int((~r.county_geoid.isin(w.GEOID)).sum())},'completed_operations':[],'unresolved_assumptions':['Source lines are represented as coordinate-segment paths in EPSG:4326; ellipsoidal segment lengths use WGS84 geodesics.','The source county_geoid field is an attribution for comparison, not a substitute for geometric clipping.'],'validation_gates':['39 Washington counties, unique county GEOID','No silent dropping of repeated IDs/features','county partition vs one-time union total within tolerance','boundary-only contact contributes zero','cross-boundary synthetic test','published/source attribution discrepancies quantified'],'next_action':'Inspect spatial coverage/attribution and implement indexed clipping plus independent union check and tests.'}
+(out/'skill_task_state.json').write_text(json.dumps(record,indent=2))

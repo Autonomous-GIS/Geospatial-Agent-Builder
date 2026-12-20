@@ -1,0 +1,2 @@
+import pandas as pd,os
+h=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/hospitals.csv'); print('coords invalid',((h.latitude.abs()>90)|(h.longitude.abs()>180)).sum(),h.latitude.isna().sum(),h.longitude.isna().sum()); print('status nonopen coords weird')

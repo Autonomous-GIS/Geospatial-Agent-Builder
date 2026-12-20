@@ -1,0 +1,28 @@
+from pathlib import Path
+import os, json
+ws=Path(os.environ['AGENT_WORKSPACE'])
+note='''# Miami-Dade tract / county boundary diagnosis
+
+**Finding.** In the supplied files, 707 Florida tracts match Miami-Dade by `STATEFP=12`, `COUNTYFP=086` (unique GEOIDs). In EPSG:5070 equal-area measurements, the county polygon is **5,217.46 km²** and the union of tracts is **6,188.31 km²**. Their intersection is **5,183.01 km²**: tracts cover **99.34%** of county area, while only **83.75%** of the all-tract union lies inside the county. The county has **34.45 km² (0.66%)** not covered by tracts; **1,005.30 km²** of tract union lies outside the county. Thus the apparent large mismatch is directional, not a county-sized hole.
+
+**Interpretation.** The main driver is GEOID **12086990000 / tract 9900**: `ALAND=0`, `AWATER≈820.019 km²`, and its polygon is almost entirely outside the county (only 0.000015 km² intersects). This is a water-only census geography, not evidence by itself of a bad county boundary. Excluding it as a sensitivity test leaves 185.30 km² of tract area outside the county; county coverage remains 99.34%, and IoU improves from 0.833 to 0.959. Residuals include coastal/offshore and special-tract extents, plus 34.45 km² of county gaps. Geometry overlap cannot establish legal identity or which source vintage is authoritative.
+
+**Recommendation.** For future analyses whose intended study area is Miami-Dade County, use the supplied county polygon as the fixed footprint and spatially intersect tract geometries with it; retain GEOIDs and flag the 34.45 km² uncovered area for review. Exclude tract 9900 from land/population-focused spatial coverage, but retain it for water/jurisdiction questions. Do not prorate tract population or other totals by clipped area: clipping changes geometry, not the values; use an appropriate population crosswalk or allocation model. If the goal is instead the complete Census tract reporting universe, use the tract union and explicitly include offshore/water geography. The inputs provide no vintage/authority metadata, so verify county source and effective date before treating this footprint as an official current boundary.
+
+**Method & QA.** `analysis.py` reprojects both sources to EPSG:5070, checks CRS and geometry validity, compares unions/intersections/differences, and reports per-tract overlaps. Tract polygon area sum equals union area to numerical precision (negligible overlaps). Areas are planar equal-area measurements; no geometry repair was applied. See `boundary_diagnosis.csv` for summary metrics and all tract rows.
+'''
+(ws/'decision_note.md').write_text(note)
+state={
+ 'objective':'Quantify geometric disagreement between Miami-Dade County tract coverage and supplied county boundary; recommend a defensible analysis footprint.',
+ 'definitions':{'Miami-Dade':'tracts selected by STATEFP=12 and COUNTYFP=086, with county GEOID=12086','coverage':'planar intersection area fractions after projection to EPSG:5070; geometry overlap is not legal identity','water_only_sensitivity':'tract GEOID 12086990000 has ALAND=0'},
+ 'selected_method':'Reproject known EPSG:4326 geometries to EPSG:5070, validate geometry, union Miami-Dade tracts, calculate county/tract intersection and directional differences and per-tract overlap; no repair.',
+ 'inputs':[{'path':'counties.geojson','records':442,'crs':'EPSG:4326','provenance':'Supplied input; release/vintage/authority unavailable.'},{'path':'tracts_fl.gpkg','layer':'tracts','records':5160,'crs':'EPSG:4326','provenance':'Supplied input; release/vintage/authority unavailable.'}],
+ 'verified_results':{'Miami-Dade_tracts':707,'county_area_km2':5217.461344,'tract_union_area_km2':6188.314718,'intersection_km2':5183.014538,'county_uncovered_km2':34.446807,'tract_outside_km2':1005.300180,'outside_excluding_9900_km2':185.296579,'county_coverage_pct':99.339778,'tract_union_inside_county_pct':83.754863,'IoU_all':0.832912,'IoU_excluding_9900':0.959325,'tract_9900_ALAND_km2':0,'tract_9900_AWATER_km2':820.018619},
+ 'artifacts':['analysis.py','boundary_diagnosis.csv','decision_note.md'],
+ 'completed_operations':['Inspected schemas/counts/CRSs and selected county/tract records.','Projected to equal-area CRS; validated selected geometries.','Computed union/intersection/gaps/spill and per-tract overlap.','Reproduced result by running analysis.py; checked 707 output tract rows with unique IDs and 19 summary rows.'],
+ 'unresolved_assumptions':['Input authority, legal/effective date, and data vintages are undocumented.','Census tract area coverage is geometric, not demographic allocation or legal succession.','No independent reference boundary or reviewed gold-standard comparison provided.'],
+ 'validation_gates':{'source_crs_present':True,'county_record_unique':True,'tract_geoid_unique':True,'selected_geometries_valid_nonempty':True,'tract_union_overlap_excess_km2':0.000000000004,'csv_rows':726,'csv_tract_rows':707,'csv_summary_rows':19},
+ 'next_action':'Before asserting current/legal boundary status or using a different vintage, obtain and verify authoritative source metadata and effective date; for analysis, apply the footprint recommendation subject to purpose.'
+}
+(ws/'skill_task_state.json').write_text(json.dumps(state,indent=2)+'\n')
+print('note words',len(note.split()),'files',[(p.name,p.stat().st_size) for p in [ws/'decision_note.md',ws/'analysis.py',ws/'boundary_diagnosis.csv',ws/'skill_task_state.json']])

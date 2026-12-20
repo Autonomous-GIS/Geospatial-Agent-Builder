@@ -1,0 +1,379 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_ykhmoir4/skills/population-proximity-gis_r001/SKILL.md",
+    "skill_sha256": "5f4b49d03e317be8990bd357e870230adc3443cd074ce66edb1003005a39bd08",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "ca8e0c45d69050dc8f18283537e6534f4a32cb01a70ef8dc7e5eac01ad780b98",
+      "check_cases.json": "5674e21570170e4019cf3129e01b29cae414d4a6e06a4d32c6dd5aed296d6924",
+      "population_summary.py": "5c877ff423f3d538ba9bdea8c1e9985b5c333802c0fdc50c1ade5cb0c9b0e1c5"
+    },
+    "goal_sha256": "210a77006fd3f68fd86e48a8302777aada99d3284f51b6474bac45b70de6a856",
+    "rule_sha256": "54027d5bb07cd11d36e5086f6e3533402ad5b68b8fa87ce2d851c54b8113eb1f",
+    "limitations": [
+      "The executable helper checks only accounting of already computed one-per-population-unit nearest distances and band thresholds; it does not validate geospatial distance calculations, CRS selection, rasterization, network routing, or population-source accuracy.",
+      "All executable cases are self-authored; no independently supplied reference suite was configured, and no independent comparative evaluation against a baseline was performed.",
+      "GeoPandas and rasterstats workflows are documented examples, not end-to-end tested against a particular dataset or software environment; the EPSG target is deliberately a placeholder and must be selected for the study area.",
+      "Method guidance is general; spatial data, population vintage/definition, distance threshold, network model, and allocation must be chosen and validated for each task."
+    ],
+    "export_hashes": {
+      "SKILL.md": "5f4b49d03e317be8990bd357e870230adc3443cd074ce66edb1003005a39bd08",
+      "check_cases.json": "5674e21570170e4019cf3129e01b29cae414d4a6e06a4d32c6dd5aed296d6924",
+      "population_summary.py": "5c877ff423f3d538ba9bdea8c1e9985b5c333802c0fdc50c1ade5cb0c9b0e1c5"
+    }
+  },
+  "goal": {
+    "title": "Population proximity estimation with Python GIS",
+    "purpose": "Create reusable guidance for estimating population associated with proximity to facilities, services, hazards, or other locations using Python geospatial data. Emphasize defensible choice of population representation and distance/accessibility method, implementation correctness, uncertainty, and validation.",
+    "intended_tasks": [
+      "Estimate residential population within a specified distance of points, lines, or polygons",
+      "Summarize population by distance bands or facility/service areas",
+      "Compare proximity coverage across regions or demographic groups",
+      "Implement reproducible vector/raster workflows in Python GIS and explain assumptions and limitations"
+    ],
+    "context": "No specific study area, data, population definition, facility type, distance threshold, or software stack was supplied. Assume a future agent receives data and must clarify or report these choices rather than inventing them. Typical tools may include GeoPandas, Shapely, Rasterio, PyProj, SciPy, and network-analysis libraries, but exact versions are task-dependent.",
+    "limits": [
+      "Proximity is not equivalent to use, access, travel time, service capacity, quality, or causal impact.",
+      "Do not prescribe a universal distance threshold, areal interpolation method, or population dataset; select based on study purpose and data.",
+      "Distance calculations require an appropriate CRS/metric and geometry semantics; global, network, and complex boundary cases need specialized handling.",
+      "Results inherit source-date, resolution, geocoding, coverage, and demographic limitations; avoid false precision."
+    ],
+    "decisions": [
+      {
+        "id": "population-representation",
+        "question": "Which population representation and spatial unit best support the estimand: gridded population, census polygons, address/building points, or another source?",
+        "why_it_matters": "Spatial aggregation and source resolution can dominate estimated proximity coverage and introduce ecological/allocation bias.",
+        "verification": "Check population definition, reference date, units, coverage, CRS, spatial resolution/areal unit, totals against authoritative summaries, and sensitivity to a plausible alternate source or representation."
+      },
+      {
+        "id": "proximity-measure",
+        "question": "Should proximity be Euclidean straight-line distance, geodesic distance, network distance, travel time, or service-area reach, and how should facility/target geometry be represented?",
+        "why_it_matters": "Different metrics encode materially different notions of closeness; point centroid or planar shortcuts can misstate reach.",
+        "verification": "Document the metric, CRS or network/cost model, impedance assumptions, facility geometry treatment, and test known simple cases, boundaries, and alternate plausible metrics."
+      },
+      {
+        "id": "population-assignment",
+        "question": "How should population units be assigned to distance bands or covered areas, particularly when units straddle boundaries or multiple facilities overlap?",
+        "why_it_matters": "Centroid assignment, fractional area allocation, and raster-cell inclusion yield different counts and overlap handling can double count.",
+        "verification": "Use a declared allocation rule; check mutually exclusive/overlapping categories, conservation of total eligible population, boundary cases, and compare alternate assignment at important thresholds."
+      },
+      {
+        "id": "implementation-quality",
+        "question": "What Python GIS workflow is robust to CRS, geometry, nodata, spatial indexing, and scale constraints for the available inputs?",
+        "why_it_matters": "Silent CRS/unit errors, invalid geometries, dropped records, and inefficient or incorrect joins can invalidate otherwise plausible statistics.",
+        "verification": "Inspect schemas and metadata, validate/reproject geometries, test small known examples and edge cases, compare optimized output to a simple reference on a subset, and report diagnostics."
+      },
+      {
+        "id": "interpretation-uncertainty",
+        "question": "What can the resulting estimate support, and which assumptions, uncertainty, and sensitivity results must accompany it?",
+        "why_it_matters": "An apparently precise count may be mistaken for actual service access or population exposure despite model and source limitations.",
+        "verification": "Compare results under plausible thresholds, population assignments/sources, and distance assumptions; report eligible denominator, date, units, uncertainty/limitations, and distinguish modeled proximity from observed access."
+      }
+    ]
+  },
+  "rules": {
+    "pop-source-choose-validation": {
+      "id": "pop-source-choose-validation",
+      "decision_id": "population-representation",
+      "trigger": "A task requires estimating people near a spatial feature and input population data are available in more than one form or at more than one spatial scale.",
+      "action": "Define the target population and date first; inspect whether the candidate data are observed/aggregated counts or modeled/disaggregated estimates. Prefer the finest defensible, time-aligned representation for location-sensitive proximity, but do not assume finer pixels imply more accurate counts. Validate geographic totals against source summaries and if conclusions matter at neighborhood scale, compare an alternate representation or disclose grid/census-unit allocation uncertainty.",
+      "limits": "The Namibia WorldPop simulation establishes plausible cell-level sensitivity in its setting, not a transferable error rate for other countries, datasets, or years. Preserve dataset name, version, vintage, count-versus-density meaning, CRS, and NoData semantics.",
+      "evidence": [
+        {
+          "source_id": "src_cfeed8a98908b5dd",
+          "text_sha256": "2ebb967c9b7366558fffa71d1e1881b4cb1ef357709b8477a9168d998678c98c",
+          "quote": "In our simulation, we found large cell-level errors, particularly in slum cells. These were driven by the averaging of population densities in large areal units before model training. Age, accuracy, and aggregation of the input data also played a role in these errors.",
+          "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0271504",
+          "title": "How accurate are WorldPop-Global-Unconstrained gridded population data at the cell-level?: A simulation analysis in urban Namibia"
+        }
+      ],
+      "verification": "Check positive/valid population values and units; aggregate the complete source coverage and compare with documented totals at matching geography/date (tolerance based on dataset method); rerun an important estimate with a reasonable alternate population source/resolution and report material differences."
+    },
+    "metric-crs-choose": {
+      "id": "metric-crs-choose",
+      "decision_id": "proximity-measure",
+      "trigger": "A proximity estimate needs a distance definition and location geometries.",
+      "action": "Choose straight-line distance only when radial closeness is the estimand; use a suitable local projected CRS for planar buffers/distances, with CRS linear units explicitly converted. Use geodesic methods for large/global spans and a defensible routable network with stated impedance and barriers for real-world route/travel-time questions. Represent points, lines, or polygons according to whether distance is to a location, route, or service footprint; do not substitute a centroid without justification.",
+      "limits": "Projected planar distances remain subject to projection distortion, topology, network completeness, and input positional error; GeoPandas planar operations ignore Z. Network travel time additionally requires valid connectivity, direction, mode, time, and speed/cost assumptions. No single CRS or threshold is universal.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Since this join relies on distances, results will be inaccurate if your geometries are in a geographic CRS. Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Inspect CRS and axis units before/after reprojection; sanity-check a known pair distance and buffer radius, inspect resulting extents on a map, and compare straight-line and network results where access is the intended concept. For broad extents, assess projection distortion or use geodesic calculations."
+    },
+    "assign-without-doublecount": {
+      "id": "assign-without-doublecount",
+      "decision_id": "population-assignment",
+      "trigger": "Population units or raster cells intersect catchments, thresholds, or multiple facilities, requiring population totals or bands.",
+      "action": "Choose the assignment method to match the estimand: for exact grid counts use declared cell inclusion/fractional allocation; for census polygons use population-weighted points only as a point approximation, or overlay/fractional area weighting when assumptions are defensible. For a regional count 'near any facility', dissolve/union catchments or assign each population unit once by minimum distance; do not sum per-facility counts unless counting person-facility opportunities is intended. Make mutually exclusive bands from cumulative threshold differences.",
+      "limits": "Uniform area weighting assumes uniform population density within source polygons and can badly misallocate population where settlement is concentrated. Center-cell and all-touched rasterization are distinct inclusion rules; all-touched may be edge-biased, and center rules can miss small polygons. Neither yields fractional cell population by itself.",
+      "evidence": [
+        {
+          "source_id": "src_836e14a043af3e74",
+          "text_sha256": "77dbb0f6e44d60819a4f423fa890a764ef74fae273193396945b2f7a63526254",
+          "quote": "The default strategy is to include all pixels along the line render path (for lines), or cells where the center point is within the polygon (for polygons). Alternatively, you can opt for the all_touched strategy which rasterizes the geometry by including all pixels that it touches.",
+          "url": "https://github.com/perrygeo/python-rasterstats/blob/master/docs/manual.rst",
+          "title": "python-rasterstats/docs/manual.rst at master \u00b7 perrygeo/python-rasterstats"
+        }
+      ],
+      "verification": "Test with a hand-constructed population grid and catchments, including exact-threshold cells, small polygons, overlap, and a cell split by a boundary. Confirm mutually exclusive band sums equal the eligible population assigned to the union (within intentional NoData/outside coverage), and ensure per-facility totals are not presented as unique people."
+    },
+    "robust-python-pipeline": {
+      "id": "robust-python-pipeline",
+      "decision_id": "implementation-quality",
+      "trigger": "Implementing or debugging a Python GIS proximity workflow for vector/raster population data.",
+      "action": "Inspect metadata before spatial operations; align/reproject CRS rather than relabeling it, validate/repair geometry intentionally, and use spatial indexes/vectorized operations for scale. For vector nearest results preserve stable IDs and handle equidistant ties explicitly. For raster sums verify transform, CRS, band, NoData and whether pixels encode counts or density; convert density to cell counts using ground area as appropriate. Keep inputs immutable and log row/cell counts and exclusions.",
+      "limits": "GeoPandas and Shapely operate in 2D planar space; API behavior and signatures vary across versions, so check installed documentation. Raster operations may require aligned grids and explicit resampling; categorical count rasters must not be interpolated as continuous values.",
+      "evidence": [
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record where there are multiple equidistant nearest or intersected neighbors. Distance is calculated in CRS units and can be returned using the distance_col parameter.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_836e14a043af3e74",
+          "text_sha256": "77dbb0f6e44d60819a4f423fa890a764ef74fae273193396945b2f7a63526254",
+          "quote": "If the raster contains multiple bands, you must specify the band (1-indexed):",
+          "url": "https://github.com/perrygeo/python-rasterstats/blob/master/docs/manual.rst",
+          "title": "python-rasterstats/docs/manual.rst at master \u00b7 perrygeo/python-rasterstats"
+        }
+      ],
+      "verification": "On a small synthetic sample, compare vectorized/indexed output with brute-force distances or manually computed overlap; test empty and invalid geometries, equidistant features, boundary equality, null/NoData and mismatched CRS. For raster aggregation, confirm cell count/NoData behavior and total population preservation under a full-coverage zone."
+    },
+    "interpret-results-conditionally": {
+      "id": "interpret-results-conditionally",
+      "decision_id": "interpretation-uncertainty",
+      "trigger": "Reporting or comparing estimated population proximity, especially for planning, policy, or equity claims.",
+      "action": "Call the result modeled residential population within a defined proximity threshold, not people with actual access or service use. State population vintage/definition, eligible denominator, distance metric, threshold inclusivity, allocation method, source coverage and exclusions. Report counts and percentages, compare plausible threshold and allocation alternatives, and explain whether the estimate counts unique residents or facility-population pairs.",
+      "limits": "Sensitivity analysis is not a confidence interval unless a justified probabilistic error model is specified. One empirical paper or modeled dataset does not establish an accuracy correction transferable to another place or time. Avoid causal/equity claims unsupported by design.",
+      "evidence": [
+        {
+          "source_id": "src_cfeed8a98908b5dd",
+          "text_sha256": "2ebb967c9b7366558fffa71d1e1881b4cb1ef357709b8477a9168d998678c98c",
+          "quote": "It is important to measure accuracy of gridded population datasets at spatial scales more consistent with how the data are being applied, especially if they are to be used for monitoring key development indicators at neighbourhood scales within cities.",
+          "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0271504",
+          "title": "How accurate are WorldPop-Global-Unconstrained gridded population data at the cell-level?: A simulation analysis in urban Namibia"
+        }
+      ],
+      "verification": "Reproduce totals from the exported data, compare count with denominator and ensure percentages are within [0,100], check monotonic cumulative counts as thresholds increase, and display a sensitivity table/map whose definitions and caveats are explicit."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "overlap-free-threshold-accounting",
+          "reference": "Threshold 500 covers distances 0 and 500; threshold 1000 additionally includes 500.1; only None and distances >1000 would be uncovered. Counts conserve 100.",
+          "origin": "builder_authored",
+          "expected": {
+            "eligible_population": 100,
+            "cumulative": [
+              30,
+              60
+            ],
+            "bands": [
+              {
+                "lower_exclusive": null,
+                "upper_inclusive": 500,
+                "population": 30
+              },
+              {
+                "lower_exclusive": 500,
+                "upper_inclusive": 1000,
+                "population": 30
+              }
+            ],
+            "uncovered": 40,
+            "percent_cumulative": [
+              30,
+              60
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "eligible_population": 100,
+            "cumulative": [
+              30,
+              60
+            ],
+            "bands": [
+              {
+                "lower_exclusive": null,
+                "upper_inclusive": 500,
+                "population": 30
+              },
+              {
+                "lower_exclusive": 500,
+                "upper_inclusive": 1000,
+                "population": 30
+              }
+            ],
+            "uncovered": 40,
+            "percent_cumulative": [
+              30.0,
+              60.0
+            ]
+          }
+        },
+        {
+          "id": "all-band-boundaries-inclusive-once",
+          "reference": "Each exact threshold belongs to one right-closed band; nondecreasing cumulative totals and band sum 6 plus uncovered 4 equal denominator 10.",
+          "origin": "builder_authored",
+          "expected": {
+            "eligible_population": 10,
+            "cumulative": [
+              1,
+              3,
+              6
+            ],
+            "bands": [
+              {
+                "lower_exclusive": null,
+                "upper_inclusive": 1,
+                "population": 1
+              },
+              {
+                "lower_exclusive": 1,
+                "upper_inclusive": 2,
+                "population": 2
+              },
+              {
+                "lower_exclusive": 2,
+                "upper_inclusive": 3,
+                "population": 3
+              }
+            ],
+            "uncovered": 4,
+            "percent_cumulative": [
+              10,
+              30,
+              60
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "eligible_population": 10,
+            "cumulative": [
+              1,
+              3,
+              6
+            ],
+            "bands": [
+              {
+                "lower_exclusive": null,
+                "upper_inclusive": 1,
+                "population": 1
+              },
+              {
+                "lower_exclusive": 1,
+                "upper_inclusive": 2,
+                "population": 2
+              },
+              {
+                "lower_exclusive": 2,
+                "upper_inclusive": 3,
+                "population": 3
+              }
+            ],
+            "uncovered": 4,
+            "percent_cumulative": [
+              10.0,
+              30.0,
+              60.0
+            ]
+          }
+        },
+        {
+          "id": "empty-threshold-list",
+          "reference": "With no threshold defined, no one is classified covered and total eligible population is uncovered by definition.",
+          "origin": "builder_authored",
+          "expected": {
+            "eligible_population": 9,
+            "cumulative": [],
+            "bands": [],
+            "uncovered": 9,
+            "percent_cumulative": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "eligible_population": 9,
+            "cumulative": [],
+            "bands": [],
+            "uncovered": 9,
+            "percent_cumulative": []
+          }
+        },
+        {
+          "id": "zero-denominator-no-nan",
+          "reference": "Zero threshold includes exact zero distance; when eligible denominator is zero, percentage is undefined/null rather than division by zero.",
+          "origin": "builder_authored",
+          "expected": {
+            "eligible_population": 0,
+            "cumulative": [
+              0
+            ],
+            "bands": [
+              {
+                "lower_exclusive": null,
+                "upper_inclusive": 0,
+                "population": 0
+              }
+            ],
+            "uncovered": 0,
+            "percent_cumulative": [
+              null
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "eligible_population": 0,
+            "cumulative": [
+              0
+            ],
+            "bands": [
+              {
+                "lower_exclusive": null,
+                "upper_inclusive": 0,
+                "population": 0
+              }
+            ],
+            "uncovered": 0,
+            "percent_cumulative": [
+              null
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/population_summary.py": "5c877ff423f3d538ba9bdea8c1e9985b5c333802c0fdc50c1ade5cb0c9b0e1c5"
+      },
+      "suite_sha256": "8730124b49f6f6987b5282dd03bd67c0658419de97dd8ad3db71bdbfdefc1162",
+      "draft_sha256": "ca8e0c45d69050dc8f18283537e6534f4a32cb01a70ef8dc7e5eac01ad780b98",
+      "asset_hashes": {
+        "SKILL.md": "ca8e0c45d69050dc8f18283537e6534f4a32cb01a70ef8dc7e5eac01ad780b98",
+        "check_cases.json": "5674e21570170e4019cf3129e01b29cae414d4a6e06a4d32c6dd5aed296d6924",
+        "population_summary.py": "5c877ff423f3d538ba9bdea8c1e9985b5c333802c0fdc50c1ade5cb0c9b0e1c5"
+      },
+      "goal_sha256": "210a77006fd3f68fd86e48a8302777aada99d3284f51b6474bac45b70de6a856",
+      "rule_sha256": "54027d5bb07cd11d36e5086f6e3533402ad5b68b8fa87ce2d851c54b8113eb1f"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

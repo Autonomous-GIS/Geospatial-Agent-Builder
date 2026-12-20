@@ -1,0 +1,10 @@
+import geopandas as gpd, pandas as pd, os
+G=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'tracts_wa.gpkg'))
+A=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'acs_wa.csv'),dtype={'GEOID':str})
+G['GEOID']=G.GEOID.astype(str)
+K=G[G.COUNTYFP=='033'].copy()
+print('king spatial',len(K),'csv',len(A[A.county==33]),'crs',G.crs)
+print('csv geoid matches',len(set(K.GEOID)&set(A.GEOID)), 'geom unmatched',len(set(K.GEOID)-set(A.GEOID)), 'csv unmatched',len(set(A.loc[A.county==33,'GEOID'])-set(K.GEOID)))
+print('bad vals',A.loc[A.county==33,['poverty_universe_est','below_poverty_est']].isna().sum().to_dict())
+print('pop universe zero', (A.loc[A.county==33,'poverty_universe_est']==0).sum())
+print('area and geo valid',K.geometry.is_valid.sum(),K.geometry.is_empty.sum())

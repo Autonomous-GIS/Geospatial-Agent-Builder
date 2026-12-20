@@ -1,0 +1,20 @@
+import os, geopandas as gpd,numpy as np,matplotlib.pyplot as plt,matplotlib as mpl
+D=os.environ['AGENT_DATA_DIR'];W=os.environ['AGENT_WORKSPACE']
+fig,axes=plt.subplots(1,2,figsize=(15,9))
+for ax,b in zip(axes,['brooklyn','queens']):
+ s=gpd.read_file(f'{D}/schools_{b}.gpkg');n=gpd.read_file(f'{D}/nta_population_{b}.gpkg');j=gpd.sjoin(s,n[['nta2020','geometry']],predicate='within')
+ n['school_records']=n.nta2020.map(j.groupby('nta2020').size()).fillna(0).astype(int);v=n.total_population_estimate.notna()&(n.total_population_estimate>0)
+ n.loc[~v].plot(ax=ax,color='#d9d9d9',edgecolor='white',linewidth=.35)
+ n.loc[v].assign(records_per_10000=n.loc[v,'school_records']/n.loc[v,'total_population_estimate']*10000).plot(ax=ax,column='records_per_10000',cmap='YlOrRd',vmin=0,vmax=6,edgecolor='white',linewidth=.35)
+ g=s.groupby(['Longitude','Latitude']).size().reset_index(name='n')
+ ax.scatter(g.Longitude,g.Latitude,s=12+13*(g.n-1),c='#263746',alpha=.78,linewidths=.25,edgecolors='white',zorder=3)
+ ax.set_title(f'{b.title()} — record points / 10,000 residents',fontsize=13,weight='bold',pad=10);ax.set_axis_off();ax.margins(.035)
+fig.suptitle('Public-school record distribution relative to neighborhood population\nBrooklyn and Queens, NYC Neighborhood Tabulation Areas',fontsize=16,weight='bold',y=.96)
+fig.subplots_adjust(left=.015,right=.985,bottom=.17,top=.84,wspace=.08)
+sm=mpl.cm.ScalarMappable(norm=mpl.colors.Normalize(0,6),cmap='YlOrRd');sm.set_array([])
+cax=fig.add_axes([.30,.092,.40,.026]);fig.colorbar(sm,cax=cax,orientation='horizontal',ticks=range(7))
+fig.text(.5,.132,'Choropleth: school point records per 10,000 estimated residents (shared color scale 0–6)',ha='center',fontsize=9)
+fig.text(.5,.043,'Dark dots mark record locations; larger dots mean more records share identical coordinates.',ha='center',fontsize=9)
+fig.text(.5,.014,'Gray = population denominator unavailable. Shared records may be multiple schools/programs in one building—not school capacity or accessibility.',ha='center',fontsize=9)
+fig.savefig(f'{W}/brooklyn_queens_school_population_map.png',dpi=210,bbox_inches='tight')
+print('max rates:',*[round(pd,2) for pd in [5.7533,4.1307]])

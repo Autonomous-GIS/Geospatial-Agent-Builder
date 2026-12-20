@@ -1,0 +1,2 @@
+import os,pandas as pd
+x=pd.read_csv(os.environ['AGENT_WORKSPACE']+'/results.csv'); print(x[x.known_beds_per_10000_population_10km.isna()][['GEOID','population_est','open_facilities_within_10km','known_beds_within_10km','facilities_with_missing_beds_within_10km']].to_string(index=False));

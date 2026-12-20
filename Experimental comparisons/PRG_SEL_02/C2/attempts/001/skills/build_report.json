@@ -1,0 +1,213 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_q6_ujk9q/skills/python-memory-efficient-raster-analysis_r001/SKILL.md",
+    "skill_sha256": "9a20979d60821c1c45dcc508ab66d92d659d9171b72a7cc25dcf636f84c2ec84",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "a71b13119ea7c62c08bc5ea20090344b1d7ad55fd1bdd8485cc4094da6c32938"
+    },
+    "goal_sha256": "54e369d2d4cae6b92bfe6b7b1f0224f4785aecce53f7506df8c0fdd024f0f950",
+    "rule_sha256": "2f809c624ab4010818218f60ee3ab66f4c6d3bad734f82adeab66fb67c54fd4b",
+    "limitations": [
+      "Conceptual guidance only; no executable helper is included, so there are no runnable code checks.",
+      "The illustrative Rasterio snippet was not run against a specified environment, library versions, or user data.",
+      "No independent reference suite, benchmark, or unseen-task evaluation was available; use synthetic and representative-data validation before relying on results.",
+      "Algorithm-specific guidance for focal filters, global connectivity, statistics, distributed processing, and warping is general and may require specialist verification for the selected operation."
+    ],
+    "export_hashes": {
+      "SKILL.md": "9a20979d60821c1c45dcc508ab66d92d659d9171b72a7cc25dcf636f84c2ec84"
+    }
+  },
+  "goal": {
+    "title": "Memory-efficient raster analysis with Python GIS",
+    "purpose": "Build reusable guidance for a Python GIS agent to plan, implement, validate, and explain raster analyses while controlling memory use without silently changing analytical meaning.",
+    "intended_tasks": [
+      "Inspect raster metadata, dimensions, CRS, transforms, data types, nodata and block layout before processing.",
+      "Choose full-array, windowed, blockwise, tiled, or out-of-core processing appropriate to the operation and memory budget.",
+      "Implement common local, focal, zonal/aggregate, reprojection, and raster-output workflows with Python GIS libraries where supported.",
+      "Validate output geometry, values, nodata behavior, numerical equivalence, and resource use."
+    ],
+    "context": "Assume Python 3 and common geospatial libraries may be available, but versions and data characteristics are not known in advance. The future agent receives a raster-analysis objective and one or more raster datasets; do not assume a particular format, grid alignment, CRS, array size, operation, or memory budget. Treat analytical correctness and geospatial metadata as primary constraints; optimize only after understanding the operation's dependencies.",
+    "limits": [
+      "This is a general raster-processing skill, not a substitute for domain-specific scientific method, cartographic policy, or legal/regulatory requirements.",
+      "Do not assume memory mapping, tiling, or windowing alone makes every algorithm bounded-memory; global, neighborhood, reprojection, and connectivity operations have distinct state/dependency needs.",
+      "Do not invent an input schema, desired output format, acceptable tolerance, or memory ceiling; ask when interaction is possible, otherwise declare bounded assumptions and report unresolved choices.",
+      "Advice must be version-aware and avoid asserting unverified API signatures or runnable helper behavior.",
+      "Do not trade accuracy, grid alignment, nodata semantics, or reproducibility for speed without explicit authorization."
+    ],
+    "decisions": [
+      {
+        "id": "inspect-and-budget",
+        "question": "What dataset properties, operation dependencies, and resource budget must be inspected before choosing a processing strategy?",
+        "why_it_matters": "Raster size is not just width times height: dtype, bands, masks, temporary arrays, algorithms and I/O block geometry determine peak memory and feasibility.",
+        "verification": "Use metadata inspection and an explicit peak-memory estimate including source/destination, masks, temporary arrays and per-worker buffers; compare with available budget and measure representative chunks."
+      },
+      {
+        "id": "choose-processing-strategy",
+        "question": "When is whole-array processing suitable versus windowed/blockwise, tiled, out-of-core, or algorithm-specific processing?",
+        "why_it_matters": "A strategy must bound memory while preserving operations that require global context, overlapping neighborhoods, or resampling; naive block boundaries can produce incorrect results.",
+        "verification": "Test a representative small dataset against a trusted whole-array/reference result, including tile seams and boundaries, and observe memory scaling as raster dimensions grow."
+      },
+      {
+        "id": "grid-nodata-and-alignment",
+        "question": "How should CRS, affine transform, resolution, alignment, masks/nodata, and resampling be handled across inputs and outputs?",
+        "why_it_matters": "Misaligned grids or conflated nodata and valid values cause plausible but spatially and numerically incorrect outputs.",
+        "verification": "Check CRS, transform, dimensions, bounds, pixel-center/edge convention, nodata/mask propagation, and explicit resampling decisions; use synthetic known-grid cases."
+      },
+      {
+        "id": "implement-and-write-safely",
+        "question": "How should Python raster I/O and block processing be implemented to bound memory and produce robust outputs?",
+        "why_it_matters": "Poor block sizing, excessive workers, incompatible creation profiles, or incomplete writes can exhaust memory or leave corrupt/incorrect outputs.",
+        "verification": "Exercise the installed library APIs, inspect output metadata and block coverage, reopen output, and test cleanup/error paths and peak memory where feasible."
+      },
+      {
+        "id": "validate-and-report",
+        "question": "Which independent checks distinguish a correct result from merely a successfully written raster?",
+        "why_it_matters": "Successful I/O does not establish computational, spatial, or nodata correctness; optimized approaches can introduce seam, edge, dtype, or precision errors.",
+        "verification": "Use invariants, known-answer/synthetic tests, pixelwise comparison with tolerances, seam inspection, metadata checks, and measured runtime/memory; state remaining limitations."
+      }
+    ]
+  },
+  "rules": {
+    "inspect-budget-before-loading": {
+      "id": "inspect-budget-before-loading",
+      "decision_id": "inspect-and-budget",
+      "trigger": "Before selecting full-array or chunked processing, when raster dimensions, dtype, band count, masks, temporary allocations, or concurrency could exceed available RAM.",
+      "action": "Inspect metadata and block layout; estimate bytes for all simultaneously live arrays, masks, intermediates, workers and caches; benchmark representative chunks and leave headroom. Do not equate compressed file size or source-array bytes with peak memory.",
+      "limits": "Estimate is approximate and not a substitute for measuring process RSS; GDAL caches and allocator behavior vary by version and driver.",
+      "evidence": [
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "This feature allows you to work on rasters that are larger than your computers RAM or process chunks of large rasters in parallel.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "A block size. This is a preferred (efficient) access chunk size.",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Compute a working-set estimate from shape and dtype sizes, include temporary arrays and worker multiplicity, then measure peak RSS on representative chunks and verify memory behavior at larger raster dimensions."
+    },
+    "blockwise-only-for-local-dependencies": {
+      "id": "blockwise-only-for-local-dependencies",
+      "decision_id": "choose-processing-strategy",
+      "trigger": "When the full array does not fit memory and the operation appears eligible for chunking.",
+      "action": "Use windows for independent per-cell work and streaming accumulators for reducible global statistics; match storage blocks where practical. For neighborhoods read a halo and write only the core; for global or iterative dependencies use a correct global/out-of-core method instead of assuming independent tiles are equivalent.",
+      "limits": "Windowing bounds Python arrays only if the operation does not retain whole-raster state; source drivers may read whole physical blocks and unchunked data may force larger I/O. Algorithm-specific dependencies must be established separately.",
+      "evidence": [
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "If you\u2019re reading from a GeoTIFF with 512 x 512 pixel chunks (blocks), that determines the minimum number of bytes that will be read from disk or copied over your network, even if your read window is only 1 x 1 pixels.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "In the case that your source dataset does not use chunks (rare, but possible) Rasterio will read the entire dataset in",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Compare chunked output against a small full-array/reference result, including raster edges and tile seams; hold chunk size constant while increasing total raster area and measure memory scaling."
+    },
+    "preserve-grid-and-validity": {
+      "id": "preserve-grid-and-validity",
+      "decision_id": "grid-nodata-and-alignment",
+      "trigger": "When combining inputs, masking, reprojection, or writing a raster output.",
+      "action": "Verify source/destination grid alignment explicitly; keep CRS, transform, dimensions and bounds consistent with the chosen grid. Treat valid-data masks and NumPy masked-array masks with opposite polarity, and avoid a nodata sentinel that could also be valid data. Choose resampling according to data semantics and record it.",
+      "limits": "Rasterio's documented APIs and semantics can vary by version; masks may be per-band or dataset-level, and resampling is a modeling choice rather than a universal rule.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid. Other elements are invalid, or nodata elements.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "True values in a masked array\u2019s mask indicate that the corresponding data elements are invalid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_a9ed43a694006508",
+          "text_sha256": "29fdcf524c9c847e2a14d896b4df4ee107889d0e52e5b0f35c37efc89dcc2a4c",
+          "quote": "Rasterio can map the pixels of a destination raster with an associated coordinate reference system and transform to the pixels of a source image with a different coordinate reference system and transform.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "When you change the raster cell grid, you must recalculate the pixel values. There is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Reopen output and compare CRS, transform, extent, dimensions, dtype, nodata and masks against the specification; test known-grid fixtures with valid zero and nodata holes; independently verify resampling decisions on known values."
+    },
+    "write-in-bounded-windows": {
+      "id": "write-in-bounded-windows",
+      "decision_id": "implement-and-write-safely",
+      "trigger": "When output is too large for whole-array processing or a local operation can be streamed by window.",
+      "action": "Read only needed bands/windows, compute and write each result immediately; use block-aligned windows where practical, derive per-window transforms for spatial operations, and update output profile fields for the actual grid, dtype and band count. Reopen and inspect the completed output.",
+      "limits": "The illustrative Rasterio snippet is not universal runnable code; output-mask writes, driver creation options, concurrent handles and warp-buffer memory must be checked against the installed stack.",
+      "evidence": [
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "A Window is a view onto a rectangular subset of a raster dataset and is described in rasterio by column and row offsets and width and height in pixels.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "This feature allows you to work on rasters that are larger than your computers RAM or process chunks of large rasters in parallel.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Process a small fixture end-to-end, confirm all intended windows were written and no unwritten fill pixels remain, reopen the result, and compare values plus geospatial metadata against the reference."
+    },
+    "validate-values-metadata-resources": {
+      "id": "validate-values-metadata-resources",
+      "decision_id": "validate-and-report",
+      "trigger": "After creating or optimizing a raster result, especially after changing windowing, resampling, nodata, dtype, or concurrency.",
+      "action": "Validate output metadata and validity mask independently of pixel values; compare a synthetic/sample run with an analytic or trusted reference using explicit tolerance, test invariants and tile seams, then measure runtime and peak memory. Report approximations and unvalidated assumptions.",
+      "limits": "A file that opens and successful test cases do not prove the general method; reference comparisons are only as strong as the reference, and floating tolerances must suit the analysis.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "The other kind of mask is a numpy.ma.MaskedArray which has the inverse sense:",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "There is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Use synthetic fixtures including non-square dimensions, valid zero, nodata holes, edge cases and known grids; assert metadata and masks, compare sampled/all values with a trusted small reference and explicit tolerances, inspect seams, and measure memory on increasing total sizes."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

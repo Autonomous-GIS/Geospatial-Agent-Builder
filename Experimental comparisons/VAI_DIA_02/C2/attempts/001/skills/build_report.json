@@ -1,0 +1,254 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run__1i7be7h/skills/python-gis-air-quality-evidence_r001/SKILL.md",
+    "skill_sha256": "7fcd15647d9528b3e411daea485fe5115a7ea984f1b579541fa1287749cd1d25",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "63b9ecaf4427360c5eb55e2ab04f319a0474005f6e54d7f21eb2de65f7cc258b"
+    },
+    "goal_sha256": "f74a45c710584b9e6189f1c9eb708f2005842d65405237d2e3dce77633d7721f",
+    "rule_sha256": "b52f0bef4bc325ba7658c22a81275441434214eabfc9b3c9f02805b6977fb918",
+    "limitations": [
+      "Provisional conceptual guidance; no executable helper code or current run_checks test cases were supplied or run.",
+      "No independently supplied reference tests or comparative evaluation were available; structural review and source-text inspection do not establish semantic correctness or improved performance.",
+      "Air-quality benchmarks and legal methods depend on pollutant, jurisdiction, effective date and official data; the build did not validate any current standard implementation. The cited Cornell-hosted CFR text is secondary and directs the future agent to verify official eCFR.",
+      "No specific input schema, dataset, pollutant, or GIS library version was stipulated; code examples are illustrative and need adaptation and testing in the target environment."
+    ],
+    "export_hashes": {
+      "SKILL.md": "7fcd15647d9528b3e411daea485fe5115a7ea984f1b579541fa1287749cd1d25"
+    }
+  },
+  "goal": {
+    "title": "Python GIS air-quality evidence interpretation",
+    "purpose": "Equip a Python-based GIS agent to interpret, analyze, and communicate air-quality evidence spatially and temporally without overstating what data support.",
+    "intended_tasks": [
+      "Inspect air-quality datasets and metadata, identify pollutant, units, timestamps, measurement/model provenance, spatial support, and quality flags.",
+      "Perform defensible temporal and spatial summaries and comparisons in Python GIS workflows.",
+      "Interpret monitors, gridded estimates, emissions, and regulatory/health thresholds according to their different evidentiary roles.",
+      "Validate coordinate systems, joins, aggregations, uncertainty, missingness, and visualizations; explain limitations to users."
+    ],
+    "context": "Assume the future agent receives heterogeneous GIS inputs and is asked for descriptive analysis or evidence interpretation. Likely tools include pandas, GeoPandas, xarray/rasterio, and shapely, but versions and schemas vary. No particular pollutant, jurisdiction, regulatory program, dataset, or decision purpose is specified.",
+    "limits": [
+      "Do not treat this as regulatory compliance determination, exposure/health diagnosis, causal attribution, or a substitute for jurisdiction-specific standards and expert review.",
+      "Do not infer a dataset's meaning, units, spatial/temporal support, or quality from column names or appearance alone; proceed conditionally when metadata are absent.",
+      "Avoid prescriptive fixed thresholds, universal interpolation/aggregation methods, or claims of representativeness without evidence.",
+      "Keep the skill focused on interpreting air-quality evidence in Python GIS, not general GIS instruction."
+    ],
+    "decisions": [
+      {
+        "id": "data_semantics",
+        "question": "What does each air-quality record or pixel measure, in what units and averaging period, with what provenance and quality status?",
+        "why_it_matters": "Mixing pollutants, units, averaging periods, modeled and observed values, or invalid measurements can reverse interpretations.",
+        "verification": "Trace interpretation to authoritative dataset metadata/data dictionary and pollutant-specific method; check units, timestamps, flags, ranges, and sample records."
+      },
+      {
+        "id": "spatiotemporal_support",
+        "question": "What spatial and temporal comparisons or summaries are justified by the evidence and task?",
+        "why_it_matters": "Monitor points, raster cells, administrative polygons, and time intervals have distinct support; mismatched support and incomplete sampling bias summaries.",
+        "verification": "Inspect CRS, geometry/grid metadata, time zone and interval conventions, coverage, missingness, spatial joins/resampling logic, and compare counts/coverage before and after aggregation."
+      },
+      {
+        "id": "threshold_and_evidence_interpretation",
+        "question": "Can values be compared with a health or regulatory benchmark, and what conclusion is warranted?",
+        "why_it_matters": "Thresholds depend on pollutant, averaging form, jurisdiction, effective date, and measurement/model conventions; descriptive exceedance is not necessarily compliance or health risk.",
+        "verification": "Use the governing current source for the exact benchmark and averaging rule; reproduce the calculation and distinguish screening/descriptive comparison from formal determination."
+      },
+      {
+        "id": "spatial_method_and_uncertainty",
+        "question": "Should the analysis use direct observations, spatial interpolation, gridded products, overlays, or another method, and what uncertainty/limitations must be stated?",
+        "why_it_matters": "Methods make different assumptions; sparse monitors, edge effects, autocorrelation, scale mismatch, and model uncertainty can produce false spatial precision.",
+        "verification": "Confirm method assumptions against source documentation and diagnostics; validate coordinate transformations and outputs, report support/uncertainty, and avoid claims beyond validation."
+      },
+      {
+        "id": "python_gis_validation",
+        "question": "How should a Python implementation be structured and checked to avoid silent GIS and data-processing errors?",
+        "why_it_matters": "CRS errors, time parsing, duplicate records, raster NoData, unit conversion, and aggregation defaults often produce plausible but incorrect maps/statistics.",
+        "verification": "Use explicit units/CRS/time handling, preserve provenance, test known cases and invariants, inspect intermediate outputs and map alignment, and reconcile summaries to source records."
+      }
+    ]
+  },
+  "rules": {
+    "aq-data-contract": {
+      "id": "aq-data-contract",
+      "decision_id": "data_semantics",
+      "trigger": "Before interpreting measurements, thresholding, or aggregating air-quality records, especially AQS downloads or unfamiliar datasets.",
+      "action": "Build a data contract for pollutant/parameter, units, method/provenance (monitor observation, model, satellite, emissions inventory), duration/averaging period, time basis and interval convention, location/spatial support, and data-quality/null flags. Decode code fields from the source version's metadata. Keep qualifiers and null-reason fields; do not drop all flagged records automatically. Distinguish informational/QA flags from regulatory exclusion determinations. Treat reported units and duration as semantic inputs, not incidental columns.",
+      "limits": "AQS field semantics are AQS-specific; other portals may encode duration, units, timestamps and flags differently. Flags alone do not establish legal validity or invalidity. Missing metadata means qualify or defer claims rather than infer.",
+      "evidence": [
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "A code representing the length of time that air passes through the monitoring device before it is analyzed (measured). So, it represents an averaging period in the atmosphere",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_20d44ab887e1e1ec",
+          "text_sha256": "b4237d813ef2e2b91c861c053b4d11036b51690d2a2777feeaf9b94d28eecefb",
+          "quote": "The \u201cobservation time\u201d is always the beginning of the period the data represents. The atmospheric observation period is the begin time plus the sample duration.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/codingmanual/html/fromdatabase/Raw%20Data%20Intro.html",
+          "title": "Raw Data Introduction \u2014 Transaction Format Guide"
+        },
+        {
+          "source_id": "src_20d44ab887e1e1ec",
+          "text_sha256": "b4237d813ef2e2b91c861c053b4d11036b51690d2a2777feeaf9b94d28eecefb",
+          "quote": "Informational qualifiers are used to indicate to users of the data that the value was collected under unusual environmental circumstances. AQS treats this data as it would any other data and carries the qualifier along for the information of any users of the data.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/codingmanual/html/fromdatabase/Raw%20Data%20Intro.html",
+          "title": "Raw Data Introduction \u2014 Transaction Format Guide"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "Codes representing any qualifiers on the data. Sample values may have up to 10 qualifiers that indicate why they are out of the ordinary.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        }
+      ],
+      "verification": "Compare values against authoritative data dictionary and method metadata; inspect representative rows and units, distinct parameter/duration codes, timestamp range/time convention, null reasons and qualifier categories. Check duplicate keys and plausible ranges with method-specific context. Confirm any conversion by dimensional analysis and preserve original values."
+    },
+    "support-first-summary": {
+      "id": "support-first-summary",
+      "decision_id": "spatiotemporal_support",
+      "trigger": "When aggregating measurements across time or assigning point/raster observations to polygons or comparing geographic units.",
+      "action": "Make temporal intervals and spatial support explicit first. For monitors, report site/monitor identity, coverage and valid observation counts; do not average sites into a polygon without an explicit estimand/weighting rationale. For time summaries, align local/UTC conventions and interval start/end; check expected versus observed cadence and valid-data completeness before calculating means, percentiles, or daily metrics. For polygons, transform CRS deliberately, choose predicate according to boundary meaning, inspect unmatched and multiply matched points, and state that a monitor's polygon assignment does not make it representative of all residents/area. For rasters, inspect CRS, transform, pixel size, extent, NoData, variable units and temporal composite; sampling/area summaries preserve product support, not ground truth.",
+      "limits": "No universally correct aggregation or polygon weighting exists. A polygon summary based on a few monitors is not equivalent to spatially averaged exposure; counts by monitor are not area-weighted. Temporal completeness rules vary by pollutant, product, purpose, and governing standard.",
+      "evidence": [
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "The calendar date of the sample in Local Standard Time at the monitor.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_20d44ab887e1e1ec",
+          "text_sha256": "b4237d813ef2e2b91c861c053b4d11036b51690d2a2777feeaf9b94d28eecefb",
+          "quote": "The \u201cobservation time\u201d is always the beginning of the period the data represents. The atmospheric observation period is the begin time plus the sample duration.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/codingmanual/html/fromdatabase/Raw%20Data%20Intro.html",
+          "title": "Raw Data Introduction \u2014 Transaction Format Guide"
+        },
+        {
+          "source_id": "src_48174fd5f0a33f66",
+          "text_sha256": "f7e652d0189c64e5fe378f263b628c357a0ece64b35a2f8a5b94cea04f0f2a24",
+          "quote": "A spatial join uses binary predicates such as intersects and crosses to combine two GeoDataFrames based on the spatial relationship between their geometries.",
+          "url": "https://docs.geopandas.org/en/latest/gallery/spatial_joins.html",
+          "title": "Spatial Joins \u2014 GeoPandas 1.2.1.dev7+g099b0e876.d20261029 documentation"
+        },
+        {
+          "source_id": "src_48174fd5f0a33f66",
+          "text_sha256": "f7e652d0189c64e5fe378f263b628c357a0ece64b35a2f8a5b94cea04f0f2a24",
+          "quote": "# Make sure they're using the same projection reference",
+          "url": "https://docs.geopandas.org/en/latest/gallery/spatial_joins.html",
+          "title": "Spatial Joins \u2014 GeoPandas 1.2.1.dev7+g099b0e876.d20261029 documentation"
+        }
+      ],
+      "verification": "Before/after row counts; group record counts, valid counts, and temporal coverage; inspect timezone and interval edges; check CRS equality before joins or raster sampling; count points intersecting 0, 1, or multiple polygons and resolve boundary duplicates; map several records over boundaries and raster pixels; reconcile polygon/raster summaries to contributing records."
+    },
+    "benchmark-not-naive-threshold": {
+      "id": "benchmark-not-naive-threshold",
+      "decision_id": "threshold_and_evidence_interpretation",
+      "trigger": "When the user asks whether measurements exceed a standard/guideline or asks for regulatory, health, or public-facing risk interpretation.",
+      "action": "First establish benchmark authority, jurisdiction, pollutant, units, averaging period, statistical form, effective date, eligible measurement methods, data completeness/validity and spatial decision unit. If doing a screening comparison, label it clearly and compare only like-for-like metrics; show the benchmark source/date and method. Never equate raw-hourly threshold hits, a product's pixel value, or a simple annual mean with a regulatory attainment/compliance result. For U.S. NAAQS, obtain current governing CFR appendices and approved design values/data; calculate only if the precise pollutant-specific method and suitable records are available. Otherwise report descriptive evidence and what remains unknown.",
+      "limits": "Regulatory benchmarks are jurisdiction- and time-specific. Health guideline comparisons are not individualized clinical advice or proof of causal harm. A single exceedance observation does not establish regulatory nonattainment; legal determinations may involve formal eligibility, completeness, exceptional-event treatment, and prescribed design-value computations.",
+      "evidence": [
+        {
+          "source_id": "src_eafdcaafaf5fc2a9",
+          "text_sha256": "dad224056aea3d14b26fd15070896b00922526b4e372ee13433f812a7c7b9d8b",
+          "quote": "Only those FRM and FEM measurements that are derived in accordance with part 58 of this chapter",
+          "url": "https://law.cornell.edu/cfr/text/40/appendix-N_to_part_50",
+          "title": "40 CFR Appendix N to Part 50 - Interpretation of the National Ambient Air Quality Standards for PM2.5"
+        },
+        {
+          "source_id": "src_eafdcaafaf5fc2a9",
+          "text_sha256": "dad224056aea3d14b26fd15070896b00922526b4e372ee13433f812a7c7b9d8b",
+          "quote": "The data handling and computation procedures to be used to construct annual and 24-hour NAAQS metrics",
+          "url": "https://law.cornell.edu/cfr/text/40/appendix-N_to_part_50",
+          "title": "40 CFR Appendix N to Part 50 - Interpretation of the National Ambient Air Quality Standards for PM2.5"
+        },
+        {
+          "source_id": "src_20d44ab887e1e1ec",
+          "text_sha256": "b4237d813ef2e2b91c861c053b4d11036b51690d2a2777feeaf9b94d28eecefb",
+          "quote": "Request Exclusion qualifiers are added to data where the submitter is requesting that the data be excluded from NAAQS consideration.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/codingmanual/html/fromdatabase/Raw%20Data%20Intro.html",
+          "title": "Raw Data Introduction \u2014 Transaction Format Guide"
+        }
+      ],
+      "verification": "Verify exact current regulatory/guideline text and effective date at governing official source; match pollutant, units and averaging form; independently recalculate from eligible records using prescribed completeness/rounding/statistical rules, or use official design values. Clearly report metric and decision unit, data completeness, treatment of qualifiers/events, and caveat if only descriptive screening."
+    },
+    "method-fit-and-uncertainty": {
+      "id": "method-fit-and-uncertainty",
+      "decision_id": "spatial_method_and_uncertainty",
+      "trigger": "When choosing among monitor summaries, polygon overlays, raster sampling, interpolation, model/satellite products, or when mapping air-quality values between observation locations.",
+      "action": "Match method to evidence and question. Use direct monitors to describe measured values at named sites; use gridded model/satellite data to describe that product's estimates/support, not as observed site measurements. Use polygon joins for geographic attribution, not inference of spatial coverage. Interpolate only when the pollutant/process, station network, spatial autocorrelation, and use case support the model; justify projection, parameters, barriers, and domain; use cross-validation or external validation, map residuals/uncertainty and distances to monitors, flag extrapolation/out-of-domain areas, and compare against a non-interpolated view. If uncertainty/validation is unavailable, provide observations or source grid without presenting smooth high-resolution precision.",
+      "limits": "Interpolation methods do not create observations or recover unmeasured small-scale variation. Validity differs by pollutant, terrain, meteorology, time window, sensor network, and purpose. An observational map is not an exposure or causal health map. Do not assert a general uncertainty law or apply one model without local diagnostics.",
+      "evidence": [
+        {
+          "source_id": "src_11219c8f916009cd",
+          "text_sha256": "a1a8129a79981eb64abf84a3f0047ddf79a52d433e74ba193f184530dd4ead03",
+          "quote": "Monitors measure a single point in space",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11618472",
+          "title": "Racial and Ethnic Disparities in Regulatory Air Quality Monitor Locations in the US"
+        },
+        {
+          "source_id": "src_11219c8f916009cd",
+          "text_sha256": "a1a8129a79981eb64abf84a3f0047ddf79a52d433e74ba193f184530dd4ead03",
+          "quote": "interpolating over increasing distances also increases the uncertainty of estimates in the intervening space between monitors.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11618472",
+          "title": "Racial and Ethnic Disparities in Regulatory Air Quality Monitor Locations in the US"
+        },
+        {
+          "source_id": "src_48174fd5f0a33f66",
+          "text_sha256": "f7e652d0189c64e5fe378f263b628c357a0ece64b35a2f8a5b94cea04f0f2a24",
+          "quote": "A spatial join uses binary predicates such as intersects and crosses to combine two GeoDataFrames based on the spatial relationship between their geometries.",
+          "url": "https://docs.geopandas.org/en/latest/gallery/spatial_joins.html",
+          "title": "Spatial Joins \u2014 GeoPandas 1.2.1.dev7+g099b0e876.d20261029 documentation"
+        }
+      ],
+      "verification": "Record source/method/CRS, interpolation domain, assumptions, output grid and support; perform spatially blocked or otherwise justified validation to avoid overly optimistic random-neighbor validation, inspect residual bias and error by location/time and monitor density, compare with held-out data or a baseline, quantify uncertainty, and visually flag areas far from observations. Verify map legends and never label modeled/interpolated fields as direct observations."
+    },
+    "implementation-audit": {
+      "id": "implementation-audit",
+      "decision_id": "python_gis_validation",
+      "trigger": "Before reporting any Python-generated air-quality statistic, overlay, raster sample, or map as a result.",
+      "action": "Use explicit schema and data types; preserve raw records and metadata; decode codes; validate units, intervals, duplicate keys, missingness and flags; transform\u2014not relabel\u2014known CRSs; explicitly choose join predicate and audit match cardinality; respect raster masks/NoData and metadata; expose aggregation denominators and coverage. Test a small hand-calculable subset, inspect intermediate counts, reconcile output to inputs, and visually check spatial alignment/legend. Include provenance and method details sufficient for another analyst to reproduce.",
+      "limits": "Implementation examples and API behaviors depend on library/data versions. A passing computational check establishes code behavior, not scientific validity, representativeness, regulatory acceptability, or causality.",
+      "evidence": [
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "The calendar date of the sample in Local Standard Time at the monitor.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_8e45cc47628cc52b",
+          "text_sha256": "caf5435a363038bac09c56d5532aa591679bb036ccda10c2ab9548f907161590",
+          "quote": "If no sample value is available, a code indicating the reason.",
+          "url": "https://aqs.epa.gov/aqsweb/documents/AQS_Format.html",
+          "title": "AQS Format | Air Quality System"
+        },
+        {
+          "source_id": "src_48174fd5f0a33f66",
+          "text_sha256": "f7e652d0189c64e5fe378f263b628c357a0ece64b35a2f8a5b94cea04f0f2a24",
+          "quote": "# Make sure they're using the same projection reference",
+          "url": "https://docs.geopandas.org/en/latest/gallery/spatial_joins.html",
+          "title": "Spatial Joins \u2014 GeoPandas 1.2.1.dev7+g099b0e876.d20261029 documentation"
+        },
+        {
+          "source_id": "src_48174fd5f0a33f66",
+          "text_sha256": "f7e652d0189c64e5fe378f263b628c357a0ece64b35a2f8a5b94cea04f0f2a24",
+          "quote": "A spatial join uses binary predicates such as intersects and crosses to combine two GeoDataFrames based on the spatial relationship between their geometries.",
+          "url": "https://docs.geopandas.org/en/latest/gallery/spatial_joins.html",
+          "title": "Spatial Joins \u2014 GeoPandas 1.2.1.dev7+g099b0e876.d20261029 documentation"
+        }
+      ],
+      "verification": "Run hand-calculable tests for time-bin boundaries, unit conversions, missing/no-data behavior, duplicates and spatial joins (including edge/unmatched points); compare actual outputs and row counts to expected results. Inspect CRS, mask, grid extent and map overlays. Reconcile summary counts and values back to source records; preserve test inputs, software versions and output provenance."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

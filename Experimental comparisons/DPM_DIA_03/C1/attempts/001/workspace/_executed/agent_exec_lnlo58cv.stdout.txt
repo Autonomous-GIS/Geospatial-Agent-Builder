@@ -1,0 +1,20 @@
+exit 0 stdout Wrote /tmp/gis_run_dy9m15on/workspace/results.csv and /tmp/gis_run_dy9m15on/workspace/decision_note.md
+Direct grid-compatible: False; county valid: elev 4004334/4004334, landcover 3211251/3211251
+ stderr 
+note words 255
+files [('results.csv', 2402), ('decision_note.md', 1695), ('analysis.py', 8598)]
+CSV head
+check,elevation_pa.tif,landcover_pa.tif,assessment
+CRS,EPSG:4269,EPSG:5070,Different; reprojection is required for a shared grid.
+Dimensions (width x height),20990 x 10067,20480 x 14336,Different statewide raster dimensions.
+Affine transform,"(0.0002777777777777778, 0.0, -80.52, 0.0, -0.0002777777777777778, 42.51611111111111, 0.0, 0.0, 1.0)","(30.0, 0.0, 1228800.0, 0.0, -30.0, 2334720.0, 0.0, 0.0, 1.0)","Different origins, units, and pixel grids; not cell-aligned."
+Bounds,"(-80.52, 39.71972222222222, -74.68944444444443, 42.51611111111111)","(1228800.0, 1904640.0, 1843200.0, 2334720.0)",Bounds are expressed in different CRSs and cannot be compared numerically as-is.
+Resolution,"(0.0002777777777777778, 0.0002777777777777778)","(30.0, 30.0)",Elevation is in degrees (EPSG:4269); land cover is 30 m (EPSG:5070).
+note # Raster compatibility decision — Centre County, Pennsylvania
+
+**Conclusion: not directly compatible for pixel-by-pixel analysis.** `elevation_pa.tif` is a 1-band Float32 raster on EPSG:4269, 20,990 × 10,067 cells, with 0.00027778° pixels and NoData −9999. `landcover_pa.tif` is a 1-band UInt8 raster on EPSG:5070, 20,480 × 14,336 cells, on a 30 m grid with NoData 0. Their CRSs, dimensions, transforms, and resolutions differ. Both contain valid data at sampled pixel centers across Centre County (4,004,334/4,004,334 elevation cells; 3,211,251/3,211,251 land-cover cells), but shared coverage does not mean shared pixel alignment.
+
+**Recommended setup:** use the land-cover raster's native EPSG:5070 30 m grid as the reference; reproject elevation to that exact CRS, transform, dimensions, and an extent snapped to that grid. Use bilinear resampling for elevation only if its continuous measurement interpretation is confirmed. Keep land cover on its native grid (nearest-neighbor only if any warp is later unavoidable). Then crop to the Centre County boundary from `counties.geojson` and apply the same county and joint-valid-data masks to both. Exclude NoData explicitly; do not treat land-cover 0 as a category. The county-bounds crop window on the reference grid is 3164 x 2149 pixels (window col=7947, row=5483).
+
+**Semantic caveat:** raster tags do not establish elevation units/vertical datum, land-cover product/class legend, or acquisition dates. Confirm these before interpreting elevation magnitudes or land-cover codes together; code frequencies and elevation value summaries in `results.csv` are observations, not semantic validation. No normalized rasters were generated.
+

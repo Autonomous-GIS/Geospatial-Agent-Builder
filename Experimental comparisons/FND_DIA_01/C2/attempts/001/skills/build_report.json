@@ -1,0 +1,334 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_3p6wavgx/skills/python-gis-demographic-estimate-ranking_r001/SKILL.md",
+    "skill_sha256": "2c8ec8f4e05d55c5cc8eb17422fb01c310f732804042fd8beb41e5a679228f14",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "6082a1a31818adc0838bbc5cc14d4f9a8ff8031c451d96a30f63c01ae9d57a1b",
+      "cases.json": "c4cd159562ebd3884df6d7ba023923822855bce31f1dc731589aede158c7cbc9",
+      "rank_utils.py": "f863a3fb0e4d1a33ffc48519b512a1a33b67fc97e0800c7b9479313be5066cc1"
+    },
+    "goal_sha256": "209f467350809a87bd61bcbe38e00d1d94e26b7f30634b22c5b6267737fb7b50",
+    "rule_sha256": "d71b43109143f82dc3eeceed270f8dd3fa1ee780c91a2616165c07306ead3d4b",
+    "limitations": [
+      "Evidence and methods are centered on U.S. ACS products; consult source-specific metadata and uncertainty methods for other demographic sources.",
+      "Ranking helper checks cover only rank ordering behavior, not source correctness, join integrity, statistical significance, GIS visual quality, or scientific validity.",
+      "Only self-authored executable checks were available and passed; no independently supplied benchmark or external review was available.",
+      "ACS significance comparisons and derived margins can require covariance-aware/source-specific methods beyond the simplified case described."
+    ],
+    "export_hashes": {
+      "SKILL.md": "2c8ec8f4e05d55c5cc8eb17422fb01c310f732804042fd8beb41e5a679228f14",
+      "cases.json": "c4cd159562ebd3884df6d7ba023923822855bce31f1dc731589aede158c7cbc9",
+      "rank_utils.py": "f863a3fb0e4d1a33ffc48519b512a1a33b67fc97e0800c7b9479313be5066cc1"
+    }
+  },
+  "goal": {
+    "title": "Python GIS demographic estimate ranking",
+    "purpose": "Help a GIS agent produce defensible, reproducible rankings of geographic areas using demographic estimates, with explicit handling of measures, geography, uncertainty, spatial data, and interpretation.",
+    "intended_tasks": [
+      "Identify and validate demographic estimate fields, geographic identifiers, time periods, units, denominators, and uncertainty metadata.",
+      "Prepare area-level estimates and join them to GIS boundaries without changing the intended geography or duplicating records.",
+      "Choose and compute rankings of counts, rates, percentages, or composite indicators appropriate to the stated question.",
+      "Account for sampling uncertainty where available, distinguish descriptive ordering from statistically supported differences, and communicate limitations.",
+      "Verify data transformations, rankings, joins, and output maps/tables with reproducible Python checks."
+    ],
+    "context": "Assume the task is ranking geographic areas from published demographic estimates, often U.S. Census/ACS data, using Python GIS tooling. No particular dataset, geography, indicator, ranking direction, or downstream decision is provided. Provide a general decision framework and source-specific ACS guidance as a common case; require source documentation for other data products rather than assuming their uncertainty semantics.",
+    "limits": [
+      "Do not infer the user's policy objective, indicator, geography, or preferred ranking metric; state assumptions and ask if available in a live task.",
+      "A rank is an ordering, not evidence of meaningful differences or a causal explanation.",
+      "Do not treat ACS margins of error as universal confidence intervals or transfer ACS-specific methods to administrative counts, modeled products, or non-US sources without documentation.",
+      "Do not prescribe a composite score or infer missing estimates without explicit rationale and validation.",
+      "GIS operations cannot repair incompatible definitions, vintages, or geographic units."
+    ],
+    "decisions": [
+      {
+        "id": "estimand",
+        "question": "What exactly is being ranked: a count, rate/share, change, or composite, and does its numerator/denominator match the user's objective?",
+        "why_it_matters": "Different estimands can reverse rankings; rates need valid denominators and composites embed subjective weights.",
+        "verification": "Write down unit, population/universe, period, numerator, denominator, and rank direction; independently recompute a sample and check bounds/units."
+      },
+      {
+        "id": "source-geography",
+        "question": "Are the estimate, geography identifiers, boundary vintage, and time period compatible, and is the join cardinality correct?",
+        "why_it_matters": "Mismatched geography/vintage or many-to-many joins silently corrupt results.",
+        "verification": "Check source metadata and geographic relationship; assert identifier uniqueness and expected row counts before and after joins; inspect unmatched and duplicated keys."
+      },
+      {
+        "id": "uncertainty",
+        "question": "How should estimate uncertainty affect the ordering and claims?",
+        "why_it_matters": "Point ranks can imply precision that estimates do not support; uncertainty methods depend on source and estimate type.",
+        "verification": "Use documented source uncertainty; for ACS compare estimates with MOEs/derived standard errors using a suitable difference test, and distinguish ranking from statistically supported separation."
+      },
+      {
+        "id": "spatial-analysis",
+        "question": "Does the task require only an attribute join/rank or a spatial operation, and if spatial aggregation is requested, are units and weights defensible?",
+        "why_it_matters": "Boundary overlays and area-weighted allocation can change estimates and create ecological or areal interpolation errors.",
+        "verification": "Prefer matching published geography; otherwise document crosswalk/weight assumptions and reconcile aggregate totals to source totals."
+      },
+      {
+        "id": "ranking-output",
+        "question": "How should ties, missing/suppressed values, direction, and rank stability be represented in the output?",
+        "why_it_matters": "Default sorting and null handling can yield misleading ranks, especially with ties or uncertain estimates.",
+        "verification": "Test explicit tie/missing policies, confirm monotonic ordering and expected rank range, and report sensitivity/uncertainty and exclusions."
+      }
+    ]
+  },
+  "rules": {
+    "acs-estimand-and-period": {
+      "id": "acs-estimand-and-period",
+      "decision_id": "estimand",
+      "trigger": "The source is ACS and the ranking involves rates, derived measures, aggregation, or comparisons across years.",
+      "action": "Define the population universe, numerator/denominator, unit, ACS product and reference period before ranking. Use published estimates and MOEs for the exact measure when possible. If constructing proportions or aggregates, apply the ACS handbook's derived-estimate formulas and carry their MOEs. For change using five-year ACS, prefer nonoverlapping periods; do not interpret a rank or point difference alone as meaningful change.",
+      "limits": "ACS-specific guidance only. Derived estimates may require covariance-aware/formula-specific treatment; do not apply a simple independent-error formula indiscriminately. Five-year estimates are period estimates, not single-year snapshots.",
+      "evidence": [
+        {
+          "source_id": "src_628055bf5e865f6c",
+          "text_sha256": "69516bc3850a2057e9cbf1cb89b653d528517a0ab1107974758d084f28301d57",
+          "quote": "When such derived estimates are generated, the user must calculate the associated MOEs.",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf",
+          "title": " 8. Calculating Measures of Error for Derived Estimates"
+        },
+        {
+          "source_id": "src_f455e5b5941b5077",
+          "text_sha256": "bedb9e7b5ed4c438acd654151e89973b28d79bbe37e635cbbae0a61d04f0d57f",
+          "quote": "The Census Bureau strongly recommends against comparing estimates in overlapping 5-year periods since much of the data in each estimate are the same.",
+          "url": "https://census.gov/newsroom/blogs/random-samplings/2022/03/period-estimates-american-community-survey.html",
+          "title": "Period Estimates in the American Community Survey"
+        }
+      ],
+      "verification": "Check source table and variable metadata, recompute the ranking from unrounded estimates, inspect denominators and bounds, and retain the source MOE for every ranked derived quantity."
+    },
+    "geography-safe-join": {
+      "id": "geography-safe-join",
+      "decision_id": "source-geography",
+      "trigger": "Joining tabular estimates to GIS boundaries or combining Census API data with boundary files.",
+      "action": "Use geography codes (preferably fully qualified GEOIDs) rather than names; keep identifiers as strings with leading zeros. Confirm geographic type, parent geography, year/vintage and any boundary relationship. Enforce expected one-to-one or many-to-one cardinality, check unmatched IDs, and stop on unexpected duplicates. Prefer boundaries for the same Census geography/vintage; do not dissolve/overlay into new areas without a documented crosswalk.",
+      "limits": "A valid ID does not make incompatible boundary vintages or geographies equivalent. Names are labels, not stable keys. Crosswalk allocation introduces assumptions and can misallocate population.",
+      "evidence": [
+        {
+          "source_id": "src_c9d30a10627c3469",
+          "text_sha256": "17d6e5b243870c2d9b12b3c7ed53fb03e92ae8848495c5a676150e9dcb1f1ebd",
+          "quote": "Reference the GEOIDFQ field",
+          "url": "https://census.gov/data/developers/guidance/api-user-guide/ucgid-predicate.html",
+          "title": "Census Data API User Guide"
+        },
+        {
+          "source_id": "src_c9d30a10627c3469",
+          "text_sha256": "17d6e5b243870c2d9b12b3c7ed53fb03e92ae8848495c5a676150e9dcb1f1ebd",
+          "quote": "Include the GEO_ID variable in your API query.",
+          "url": "https://census.gov/data/developers/guidance/api-user-guide/ucgid-predicate.html",
+          "title": "Census Data API User Guide"
+        }
+      ],
+      "verification": "Assert unique keys on each side at the intended level, check join row counts and unmatched IDs, and compare a sample of joined GEOIDs and names against source metadata."
+    },
+    "uncertainty-aware-order": {
+      "id": "uncertainty-aware-order",
+      "decision_id": "uncertainty",
+      "trigger": "Publishing a ranking from estimates with published uncertainty, particularly ACS MOEs.",
+      "action": "Retain estimate and uncertainty together. For ACS published MOEs, convert 90% MOE to SE by dividing by 1.645; to compare two estimates use the handbook test based on difference divided by sqrt(SE1\u00b2+SE2\u00b2), with threshold 1.645 at 90% (subject to applicable independence/covariance assumptions). Do not infer significance from overlapping CIs. Label rank ordering as descriptive unless distinctions are supported; consider tie/indeterminate groups or rank stability analysis rather than claiming exact precision.",
+      "limits": "ACS MOEs quantify sampling error, not nonsampling errors; significance tests do not establish practical importance or make ranks certain. Dependence, shared denominators, derived ratios, multiple comparisons and complex survey features can require more tailored methods. Never generalize ACS conversion to other products.",
+      "evidence": [
+        {
+          "source_id": "src_5367c9bc0332705f",
+          "text_sha256": "a280cbe164a1a57defc3a7fb6ba6fc10012775e587d7598d6132e98bc6c3d353",
+          "quote": "A margin of error (MOE) describes the precision of an ACS estimate",
+          "url": "https://census.gov/content/dam/Census/library/publications/2018/acs/acs_general_handbook_2018_ch07.pdf",
+          "title": "7. Understanding Error and Determining Statistical Significance"
+        }
+      ],
+      "verification": "Validate MOEs are nonnegative and in the estimate's units; reproduce SEs/test statistics independently and compare to handbook examples; report estimates/MOEs and avoid unsupported pairwise claims."
+    },
+    "spatial-units": {
+      "id": "spatial-units",
+      "decision_id": "spatial-analysis",
+      "trigger": "The requested units differ from source estimate geographies, or estimates must be aggregated to custom regions.",
+      "action": "First determine whether the source publishes estimates at the target geography. If aggregating ACS areas, sum compatible counts and derive MOE using the ACS method; derive rates from summed numerator and denominator rather than averaging area rates unless using explicit population/exposure weights. If boundaries cross source units, do not use area-weighted counts as if exact population; find a valid demographic crosswalk or dasymetric/interpolation method, document assumptions, and reconcile totals. Avoid spatial joins when an ID join expresses the intended relationship.",
+      "limits": "Area-weighted allocation assumes uniform population within source zones and is often weak for demographic populations; MOE aggregation formulas carry assumptions. Spatial overlays do not resolve incompatible universes or time periods.",
+      "evidence": [
+        {
+          "source_id": "src_628055bf5e865f6c",
+          "text_sha256": "69516bc3850a2057e9cbf1cb89b653d528517a0ab1107974758d084f28301d57",
+          "quote": "The result is the MOE for the aggregated count.",
+          "url": "https://census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf",
+          "title": " 8. Calculating Measures of Error for Derived Estimates"
+        }
+      ],
+      "verification": "Compare custom-geography estimate totals with the sum of constituent source areas where boundaries nest; for crosswalk allocation inspect weights, confirm weights sum appropriately, and quantify total and local discrepancies."
+    },
+    "transparent-ranking": {
+      "id": "transparent-ranking",
+      "decision_id": "ranking-output",
+      "trigger": "Creating ranked table/map from estimates with missing values, ties, or uncertain differences.",
+      "action": "Set rank direction explicitly; sort only finite, eligible values; keep missing/suppressed/invalid estimates as missing with an exclusion reason, not zero. Choose and disclose tie policy (competition, dense, or ordinal) and preserve displayed estimate precision separately from full-precision ranking. Report a descriptive rank together with estimate, unit, denominator/context, MOE/quality flag, source/geography/time metadata, and method. When estimates are close relative to uncertainty, avoid false precision: report rank bands or sensitivity/stability rather than declaring exact meaningful separation.",
+      "limits": "A rank never indicates causation or policy priority. Rank stability analysis is descriptive and cannot replace an appropriate inferential design; multiple pairwise significance testing raises multiplicity concerns.",
+      "evidence": [
+        {
+          "source_id": "src_5367c9bc0332705f",
+          "text_sha256": "a280cbe164a1a57defc3a7fb6ba6fc10012775e587d7598d6132e98bc6c3d353",
+          "quote": "A margin of error (MOE) describes the precision of an ACS estimate",
+          "url": "https://census.gov/content/dam/Census/library/publications/2018/acs/acs_general_handbook_2018_ch07.pdf",
+          "title": "7. Understanding Error and Determining Statistical Significance"
+        }
+      ],
+      "verification": "Test missing and suppressed values, exact and near ties, ascending/descending choices, and stable ordering; assert rank values and ordering manually on a small fixture and compare table and map attributes."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "desc_min_tie",
+          "reference": "Self-authored arithmetic check: descending competition ranks for 7,7,2 are 1,1,3; tied rows sorted by stable ID.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "geoid": "01",
+              "estimate": 7,
+              "rank": 1
+            },
+            {
+              "geoid": "02",
+              "estimate": 7,
+              "rank": 1
+            },
+            {
+              "geoid": "03",
+              "estimate": 2,
+              "rank": 3
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "geoid": "01",
+              "estimate": 7,
+              "rank": 1
+            },
+            {
+              "geoid": "02",
+              "estimate": 7,
+              "rank": 1
+            },
+            {
+              "geoid": "03",
+              "estimate": 2,
+              "rank": 3
+            }
+          ]
+        },
+        {
+          "id": "asc_dense_missing",
+          "reference": "Self-authored check: ascending unique value rank 1; equal next values share dense rank 2; missing remains last and unranked.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "geoid": "a",
+              "estimate": 1,
+              "rank": 1
+            },
+            {
+              "geoid": "c",
+              "estimate": 4,
+              "rank": 2
+            },
+            {
+              "geoid": "d",
+              "estimate": 4,
+              "rank": 2
+            },
+            {
+              "geoid": "b",
+              "estimate": null,
+              "rank": null
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "geoid": "a",
+              "estimate": 1,
+              "rank": 1
+            },
+            {
+              "geoid": "c",
+              "estimate": 4,
+              "rank": 2
+            },
+            {
+              "geoid": "d",
+              "estimate": 4,
+              "rank": 2
+            },
+            {
+              "geoid": "b",
+              "estimate": null,
+              "rank": null
+            }
+          ]
+        },
+        {
+          "id": "ordinal_stable",
+          "reference": "Self-authored check: ordinal ties are assigned by stable lexicographic ID secondary key.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "geoid": "a",
+              "estimate": 5,
+              "rank": 1
+            },
+            {
+              "geoid": "z",
+              "estimate": 5,
+              "rank": 2
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "geoid": "a",
+              "estimate": 5,
+              "rank": 1
+            },
+            {
+              "geoid": "z",
+              "estimate": 5,
+              "rank": 2
+            }
+          ]
+        },
+        {
+          "id": "empty_input",
+          "reference": "Self-authored boundary check: empty collection returns empty ranking.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        }
+      ],
+      "module_hashes": {
+        "draft/rank_utils.py": "f863a3fb0e4d1a33ffc48519b512a1a33b67fc97e0800c7b9479313be5066cc1"
+      },
+      "suite_sha256": "ba7cf7e8ba760a1ec2e15b6d5329761e2afe306d61abf7abd58667caad2aa00a",
+      "draft_sha256": "6082a1a31818adc0838bbc5cc14d4f9a8ff8031c451d96a30f63c01ae9d57a1b",
+      "asset_hashes": {
+        "SKILL.md": "6082a1a31818adc0838bbc5cc14d4f9a8ff8031c451d96a30f63c01ae9d57a1b",
+        "cases.json": "c4cd159562ebd3884df6d7ba023923822855bce31f1dc731589aede158c7cbc9",
+        "rank_utils.py": "f863a3fb0e4d1a33ffc48519b512a1a33b67fc97e0800c7b9479313be5066cc1"
+      },
+      "goal_sha256": "209f467350809a87bd61bcbe38e00d1d94e26b7f30634b22c5b6267737fb7b50",
+      "rule_sha256": "d71b43109143f82dc3eeceed270f8dd3fa1ee780c91a2616165c07306ead3d4b"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

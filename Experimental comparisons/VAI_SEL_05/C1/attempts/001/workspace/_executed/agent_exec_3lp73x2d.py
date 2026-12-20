@@ -1,0 +1,3 @@
+import os,json
+from pathlib import Path
+p=Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'; d=json.loads(p.read_text()); d['validation']={'script_executed_successfully':True,'csv_created':True,'decision_note_words':395,'decision_note_maximum':400,'csv_rows':73,'site_level_rows':29,'primary_summary_values_rechecked':True,'county_geojson_identity_and_site_containment_checked':True,'next_action':'None; deliver requested artifacts'}; p.write_text(json.dumps(d,indent=2)); print('state updated')

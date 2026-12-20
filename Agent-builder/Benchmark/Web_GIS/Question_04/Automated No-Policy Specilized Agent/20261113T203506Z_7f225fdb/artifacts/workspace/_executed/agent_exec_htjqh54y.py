@@ -1,0 +1,4 @@
+import json,os
+from pathlib import Path
+p=Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'; x=json.load(open(p)); x['validation_gates']['explorer_network_dependencies']='none observed in generated HTML'; x['validation_gates']['browser_runtime_smoke_test']='not performed; no browser automation runtime available'; x['next_action']='User can open the standalone HTML locally and perform a browser smoke test; all reconciliation/data validation gates passed.'; p.write_text(json.dumps(x,indent=2)+'\n'); (Path(os.environ['AGENT_WORKSPACE'])/'_explorer_check.js').unlink(missing_ok=True)
+print('state updated')

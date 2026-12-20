@@ -1,0 +1,2 @@
+import os,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; df=pd.read_csv(w+'/results.csv',dtype={'GEOID':str}); print(df.shape,df.columns.tolist()); print(df[df.at_or_above_median][['GEOID','queen_group','rook_group','queen_group_size','rook_group_size']].to_string(index=False)); print(open(w+'/decision_note.md').read())

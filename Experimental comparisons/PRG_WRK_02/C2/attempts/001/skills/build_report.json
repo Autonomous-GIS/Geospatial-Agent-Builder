@@ -1,0 +1,340 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_6aiqhmwh/skills/python-raster-analysis-pipelines_r001/SKILL.md",
+    "skill_sha256": "26aaffc2c1a68cf9cfba37166e12c38858cd05bc955cd79197e66e77353a2386",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "5bf90a4a6945ceb230d5d9088d5b5cc49a81ab3e243a8b11568bfa0693cfd8c6",
+      "cases.json": "712f03bcc277d2da2d052a9aa9e31ee1ee1861aad9c61771b52ee46407b48cfa",
+      "raster_math.py": "31de5a32e505b05a9242f3328ec6a19b22c2fb6d48ca26d08fa789eb356fad3e"
+    },
+    "goal_sha256": "7fb467a3ff904728bd36d7ecfab890506cabaf92d29ddb032ad6e61cfbc3bb28",
+    "rule_sha256": "c1a94f40ff37b9119841b665f88f79e1ace7545a8fd3ca9eb2e7b514deae72de",
+    "limitations": [
+      "Executable checks are self-authored array-level tests for valid-zero preservation, mask intersection, non-finite values, and empty arrays; they do not exercise Rasterio/GDAL file I/O, reprojection, resampling, GeoTIFF writing, windowed raster workflows, or scientific correctness.",
+      "No independently supplied reference suite or evaluation on unseen GIS tasks was available.",
+      "Examples assume common Python GIS libraries but require verification against the installed Rasterio/GDAL versions and each dataset's documented units, calibration, grid, pixel support, and nodata semantics."
+    ],
+    "export_hashes": {
+      "SKILL.md": "26aaffc2c1a68cf9cfba37166e12c38858cd05bc955cd79197e66e77353a2386",
+      "cases.json": "712f03bcc277d2da2d052a9aa9e31ee1ee1861aad9c61771b52ee46407b48cfa",
+      "raster_math.py": "31de5a32e505b05a9242f3328ec6a19b22c2fb6d48ca26d08fa789eb356fad3e"
+    }
+  },
+  "goal": {
+    "title": "Python raster analysis pipelines for GIS",
+    "purpose": "Equip a GIS agent to design, implement, and verify reliable raster analysis pipelines in Python, choosing suitable operations based on grid semantics and analytical intent rather than blindly applying recipes.",
+    "intended_tasks": [
+      "Inspect raster datasets and assess whether they can be combined",
+      "Plan CRS, resolution, extent, alignment, nodata, and resampling for raster workflows",
+      "Implement common raster transformations, map algebra, masking, zonal or neighborhood analysis, and output writing using Python GIS libraries",
+      "Validate intermediate and final rasters, troubleshoot failures, and document assumptions"
+    ],
+    "context": "User requests reusable general-purpose raster pipeline knowledge; no particular dataset, software stack, target analysis, or delivery format is given. Assume a Python GIS agent with access to common libraries such as rasterio, NumPy, GDAL, and optionally xarray/rioxarray; verify installed versions and APIs before use. Focus on broadly applicable single-/multi-raster workflows rather than a specific scientific domain.",
+    "limits": [
+      "Do not assume a specific raster format, coordinate system, pixel meaning, or desired analysis; inspect metadata and ask only when unresolved choices materially change results.",
+      "Do not silently choose resampling, grid, nodata, or aggregation semantics; make choices conditional on whether values are categorical, continuous, extensive, intensive, or otherwise defined.",
+      "Do not claim statistical or scientific validity from technical file checks alone; distinguish geometric/data integrity from model and domain validation.",
+      "Do not presume remote-sensing sensor calibration, terrain-specific algorithms, or a particular cloud platform; mention such domain-specific needs as limits."
+    ],
+    "decisions": [
+      {
+        "id": "grid_compatibility",
+        "question": "Are input rasters already on a compatible analysis grid, and if not, what target CRS, transform, resolution, extent, and alignment should be used?",
+        "why_it_matters": "Misaligned grids cause spatial shifts, implicit resampling, invalid cell-by-cell operations, or misleading overlays.",
+        "verification": "Inspect CRS, affine transform, dimensions, bounds, pixel sizes, and nodata; after any warp, confirm all operands have identical target grid metadata and expected coverage."
+      },
+      {
+        "id": "resampling_semantics",
+        "question": "Which resampling method and aggregation interpretation preserve the meaning of each raster's values during reprojection or resolution change?",
+        "why_it_matters": "Nearest, bilinear, cubic, and averaging can alter categorical labels, continuous fields, or totals in different ways.",
+        "verification": "Check method against value semantics; compare representative cells/statistics and class membership or sum/area invariants appropriate to the operation."
+      },
+      {
+        "id": "nodata_masking",
+        "question": "How should nodata, masks, NaN, and valid zero values propagate through each operation?",
+        "why_it_matters": "Nodata can contaminate calculations or be mistaken for valid data, while zero is often a legitimate measurement.",
+        "verification": "Inspect masks and nodata metadata; test known valid, invalid, zero, and boundary cells; verify output valid-data footprint and nodata encoding."
+      },
+      {
+        "id": "pipeline_implementation",
+        "question": "How should a pipeline be implemented to control memory, preserve metadata, and produce reproducible outputs?",
+        "why_it_matters": "Whole-raster reads can exhaust memory, writes may lose CRS/transform or use incorrect dtypes, and implicit configuration harms reproducibility.",
+        "verification": "Check block/window processing when needed, output profile and dtype, successful reopen/read, expected dimensions/grid, and record parameters and software versions."
+      },
+      {
+        "id": "result_validation",
+        "question": "What checks establish that a raster result is technically coherent and analytically plausible?",
+        "why_it_matters": "A file that opens can still be spatially shifted, corrupt, incorrectly masked, overflowed, or mathematically implausible.",
+        "verification": "Use independent structural checks, invariants and synthetic/reference cases; inspect summaries, masks, bounds, and representative pixels, with domain review for scientific validity."
+      }
+    ]
+  },
+  "rules": {
+    "inspect_grid_before_cellwise_operations": {
+      "id": "inspect_grid_before_cellwise_operations",
+      "decision_id": "grid_compatibility",
+      "trigger": "Before combining rasters cell-by-cell, or whenever a raster is reprojected, resized, cropped, mosaicked, or masked.",
+      "action": "Inspect CRS, affine transform, dimensions, bounds, pixel size, band layout and pixel support. Define one explicit target grid (CRS, transform, width, height, extent and alignment); use calculate_default_transform for a reasonable warp estimate only when its suggested grid matches analytical needs. Reproject all operands onto the same grid before pixel arithmetic.",
+      "limits": "Matching CRS alone is insufficient. Do not assume equal bounds/resolution guarantees alignment. GCP/RPC georeferencing may need a different workflow. The optimal transform/shape helper does not decide scientific resolution, extent, pixel support or alignment for the analyst.",
+      "evidence": [
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "The (GT(0),GT(3)) position is the top left corner of the top left pixel of the raster. Note that the pixel/line coordinates in the above are from (0.0,0.0) at the top left corner of the top left pixel to (width_in_pixels,height_in_pixels) at the bottom right corner of the bottom right pixel. The pixel/line location of the center of the top left pixel would therefore be (0.5,0.5).",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_a9ed43a694006508",
+          "text_sha256": "29fdcf524c9c847e2a14d896b4df4ee107889d0e52e5b0f35c37efc89dcc2a4c",
+          "quote": "calculate_default_transform() transforms bounds to target coordinate system, calculates resolution if not provided, and returns destination transform and dimensions.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "After warping, assert equivalent CRS, transform, width and height across operands; inspect bounds and coverage, compare known landmarks or sample-cell centers, and confirm there is no unintended half-cell shift or unexpected clipping."
+    },
+    "choose_resampling_by_value_meaning": {
+      "id": "choose_resampling_by_value_meaning",
+      "decision_id": "resampling_semantics",
+      "trigger": "Whenever CRS change, rescaling, or reading into another output shape changes the cell grid.",
+      "action": "Select and record resampling based on value semantics. Use nearest for categories/identifiers to avoid synthetic labels. For continuous intensive fields, consider bilinear/cubic when interpolation is appropriate; when downsampling, consider average if a mean-like quantity is intended. Counts, totals and proportions need quantity-aware aggregation rather than an assumption that average preserves totals.",
+      "limits": "No method is universally correct. Nearest may be unsuitable for continuous values; interpolation can create unsupported values or overshoot. 'Continuous' alone does not define the right method. Verify units and quantity semantics, especially for extensive values.",
+      "evidence": [
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "nearest method may not be suitable for continuous data.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "certain numerical properties of the data are to be retained.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Test chosen behavior on synthetic categories, gradients, and totals. Confirm categorical outputs stay within valid labels, inspect continuous value ranges, and check the relevant means/totals or area-weighted invariants with justified tolerances."
+    },
+    "preserve_validity_masks": {
+      "id": "preserve_validity_masks",
+      "decision_id": "nodata_masking",
+      "trigger": "Reading, transforming, calculating with, or writing rasters that contain nodata, masks, alpha, NaN, or sentinel values.",
+      "action": "Read with masked arrays or explicitly inspect band/dataset masks and nodata metadata. Carry validity separately from numeric values; construct output validity from operation-specific rules (e.g. intersection for calculations requiring all inputs, or union for valid-data composites). Never assume zero is nodata or nodata metadata alone captures every mask. Choose output nodata representable in dtype and unambiguous for valid data; if impossible, use an explicit mask.",
+      "limits": "Raster formats and drivers differ; multi-band masks, alpha and sidecar masks may interact. Dataset-wide validity may differ from per-band validity. Do not replace missing values with zero unless the analysis defines that behavior.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid. Other elements are invalid, or nodata elements.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "True values in a masked array\u2019s mask indicate that the corresponding data elements are invalid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Use a small fixture with valid zero, valid values, nodata and explicit mask/alpha cases; verify array values, mask polarity, output mask footprint and reopened nodata metadata. Ensure masked locations do not enter calculations and valid zeros survive."
+    },
+    "pipeline_io_metadata_checks": {
+      "id": "pipeline_io_metadata_checks",
+      "decision_id": "pipeline_implementation",
+      "trigger": "Designing the pipeline, processing data too large for memory, or creating derived raster outputs.",
+      "action": "Use Rasterio dataset contexts and window/block iteration for large inputs; process each window and write corresponding output window. Copy a source profile only as a template, then explicitly update output driver, count, dtype, nodata, dimensions, CRS and transform when changed. Promote dtype before arithmetic to prevent truncation/overflow; document parameters, software versions and transformations.",
+      "limits": "A single profile is not correct for all derived outputs; preserve only metadata that remains true. Windowed I/O controls memory but does not guarantee efficient access if window/block layout is poor. Validate format-specific creation options and Rasterio/GDAL version behavior.",
+      "evidence": [
+        {
+          "source_id": "src_e006735439409d5f",
+          "text_sha256": "f9728c03d77908ff76724aae779c8a756c5bb330b541d998b3b509ba783ffe65",
+          "quote": "read and write \u201cwindows\u201d of raster files.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_185a36f43c9bc68f",
+          "text_sha256": "d694c1fddf81ca3d2ff37369ec1777fe50ffe28f201a2c90a7bf74c04af47c0d",
+          "quote": "width, height\ncount\ndtype\ncrs\ntransform",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/profiles.html",
+          "title": "Profiles and Writing Files \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Open the finished output afresh; compare its grid/profile to the intended grid, verify dtype and nodata/mask, read full or sampled windows, check expected value range and invariants, and record package/library versions and all grid/resampling parameters."
+    },
+    "validate_technical_and_analytic_result": {
+      "id": "validate_technical_and_analytic_result",
+      "decision_id": "result_validation",
+      "trigger": "At each important stage and before delivering a derived raster or pipeline.",
+      "action": "Separate technical validation (file reopens, profile/CRS/transform correct, mask/dtype correct, coverage and values plausible) from analytical validation (formula, units, scale/offset, pixel support, expected behavior). Check independent invariants and hand-computable/synthetic cases, inspect representative cells and summary statistics, and compare against a trusted independent result where possible. Investigate warnings, unexpected empty outputs, huge ranges, clipping and suspicious zeros.",
+      "limits": "A valid GeoTIFF does not prove scientific correctness. Statistics may be stale or omit masks; visual appearance is suggestive but not proof. Domain-specific models, calibration, uncertainty and validation need domain experts or separately sourced methods.",
+      "evidence": [
+        {
+          "source_id": "src_694b858112c0dd41",
+          "text_sha256": "b663e9800cbedb6a1ba52d92857a70b6ab7c0656cbe09ca86ef186120d608bc2",
+          "quote": "AREA_OR_POINT: May be either \"Area\" (the default) or \"Point\".",
+          "url": "https://gdal.org/en/release-3.9/user/raster_data_model.html",
+          "title": "Raster Data Model \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "Nodata masks allow you to identify regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Run automated assertions on CRS/grid/dimensions/masks/dtype and mathematical invariants; reopen output and sample known locations; compare test fixtures to expected values; document checks passed and unresolved scientific assumptions."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "valid_zero_survives",
+          "reference": "Self-authored: zero is valid when its explicit validity flag is true; elementwise sums are 3 and 6.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              [
+                3.0,
+                6.0
+              ]
+            ],
+            [
+              [
+                true,
+                true
+              ]
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              [
+                3.0,
+                6.0
+              ]
+            ],
+            [
+              [
+                true,
+                true
+              ]
+            ]
+          ]
+        },
+        {
+          "id": "intersection_mask_and_fill",
+          "reference": "Self-authored: the helper defines output validity as intersection; invalid result receives fill sentinel.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              [
+                11.0,
+                -9999.0
+              ]
+            ],
+            [
+              [
+                true,
+                false
+              ]
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              [
+                11.0,
+                -9999.0
+              ]
+            ],
+            [
+              [
+                true,
+                false
+              ]
+            ]
+          ]
+        },
+        {
+          "id": "nonfinite_rejected_from_validity",
+          "reference": "Self-authored: non-finite operands are explicitly excluded from output validity.",
+          "origin": "builder_authored",
+          "expected": [
+            [
+              [
+                3.0,
+                -9999.0
+              ]
+            ],
+            [
+              [
+                true,
+                false
+              ]
+            ]
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [
+              [
+                3.0,
+                -9999.0
+              ]
+            ],
+            [
+              [
+                true,
+                false
+              ]
+            ]
+          ]
+        },
+        {
+          "id": "empty_arrays",
+          "reference": "Self-authored boundary case: empty 1-D arrays produce empty values and an empty validity mask without inventing cells.",
+          "origin": "builder_authored",
+          "expected": [
+            [],
+            []
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            [],
+            []
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/raster_math.py": "31de5a32e505b05a9242f3328ec6a19b22c2fb6d48ca26d08fa789eb356fad3e"
+      },
+      "suite_sha256": "e2d12903d59643539319fff63eb8f7a855819eeaa061f22e434fce85cf153f42",
+      "draft_sha256": "5bf90a4a6945ceb230d5d9088d5b5cc49a81ab3e243a8b11568bfa0693cfd8c6",
+      "asset_hashes": {
+        "SKILL.md": "5bf90a4a6945ceb230d5d9088d5b5cc49a81ab3e243a8b11568bfa0693cfd8c6",
+        "cases.json": "712f03bcc277d2da2d052a9aa9e31ee1ee1861aad9c61771b52ee46407b48cfa",
+        "raster_math.py": "31de5a32e505b05a9242f3328ec6a19b22c2fb6d48ca26d08fa789eb356fad3e"
+      },
+      "goal_sha256": "7fb467a3ff904728bd36d7ecfab890506cabaf92d29ddb032ad6e61cfbc3bb28",
+      "rule_sha256": "c1a94f40ff37b9119841b665f88f79e1ace7545a8fd3ca9eb2e7b514deae72de"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

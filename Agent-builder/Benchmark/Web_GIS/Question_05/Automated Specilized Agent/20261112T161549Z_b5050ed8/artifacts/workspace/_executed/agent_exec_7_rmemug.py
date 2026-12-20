@@ -1,0 +1,5 @@
+from pathlib import Path
+import os,subprocess
+W=Path(os.environ['AGENT_WORKSPACE']);p=W/'_harness_tmp.js';s=p.read_text();old="setNta('BK0101',false);const green=";new="let nbad=[];for(const n of app.ntas){const c=n.properties.nta2020;app.selectedNta=c;const actual=[currentParks().length,currentSchools().length],expected=[(app.parkMembers[c]||[]).length,(app.schoolMembers[c]||[]).length];if(String(actual)!==String(expected))nbad.push([c,actual,expected])}app.selectedNta='';if(nbad.length)throw Error('NTA count mismatches '+JSON.stringify(nbad));const zeroNta=app.ntas.find(n=>n.properties.nta2020==='BK0261');app.selectedNta='BK0261';const zero=[currentParks().length,currentSchools().length];if(String(zero)!=='0,0')throw Error('zero-feature NTA mismatch');app.selectedNta='';setNta('BK0101',false);const green=";assert old in s;s=s.replace(old,new);s=s.replace("Williamsburg:will,searchResult", "Williamsburg:will,allNTAViewsChecked:app.ntas.length,zeroNTA:zero,searchResult")
+p.write_text(s);r=subprocess.run(['/usr/bin/gjs',str(p),str(W)],capture_output=True,text=True,timeout=120)
+print('exit',r.returncode,'stdout',r.stdout[-1200:],'stderr',r.stderr[-1200:])

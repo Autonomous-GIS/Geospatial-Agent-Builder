@@ -1,0 +1,328 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_f1ia1lk_/skills/python-gis-overlapping-points_r001/SKILL.md",
+    "skill_sha256": "bdd857afddcca41b3c7f3f48726064f059175d27a79fee978429cd67ca9b24c3",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "1c2da4e8a7e298970dbc944c8e38d70a46a4de277289e0034e7c09ecea39be81",
+      "overlap_cases.json": "1ff69d807bd469e636d8697d7768eeca285df0363818f568a5469184459e7bb1",
+      "overlap_utils.py": "29d0f68036a5a65422ad75e0b1857772fa30f632e93b63fb141cdbff1b08a6e9"
+    },
+    "goal_sha256": "0fce78b1edd0e3b814e0a327d4ca0067f2429226f4bddf4fff39bba135258fc3",
+    "rule_sha256": "f89ad5bb9124ed369939e778984bf3e868b2e4ce181a4bf670662f45539170d0",
+    "limitations": [
+      "Executable checks are self-authored controlled cases for exact-coordinate overlap summaries only; they do not test every GeoPandas, Matplotlib, Contextily, Datashader, KDE, CRS transformation, or visual rendering behavior.",
+      "No independently supplied evaluation suite or observed comparison against a baseline was available; publication is not a claim of universal correctness or measured improvement.",
+      "Method parameters such as CRS, grid size, transparency, KDE bandwidth, and clustering remain task- and scale-dependent; verify them against source metadata and intended map use."
+    ],
+    "export_hashes": {
+      "SKILL.md": "bdd857afddcca41b3c7f3f48726064f059175d27a79fee978429cd67ca9b24c3",
+      "overlap_cases.json": "1ff69d807bd469e636d8697d7768eeca285df0363818f568a5469184459e7bb1",
+      "overlap_utils.py": "29d0f68036a5a65422ad75e0b1857772fa30f632e93b63fb141cdbff1b08a6e9"
+    }
+  },
+  "goal": {
+    "title": "Python GIS for overlapping point mapping",
+    "purpose": "Equip a Python-based GIS agent to choose and implement defensible methods for visualizing overlapping point features, then verify both spatial and cartographic correctness.",
+    "intended_tasks": [
+      "Inspect point data, coordinate reference systems, attributes, spatial extent and overlap patterns",
+      "Choose between direct points, transparency, jitter, aggregation, clustering, density surfaces or faceting according to the mapping question and scale",
+      "Implement workflows in common Python GIS/geospatial plotting libraries, documenting transformations and preserving analytical meaning",
+      "Validate map inputs, transformations, aggregation choices, outputs and visual legibility"
+    ],
+    "context": "Assume a broad reusable capability, not a single dataset or prescribed output schema. Likely inputs include vector points with coordinates and attributes; agents may use GeoPandas, Shapely, Matplotlib, contextily, PyProj, Datashader or GIS-backed tools, depending on availability and task. User specifically asks for key concepts, methods, application conditions, implementation, assumptions, errors, expected outcomes and verification.",
+    "limits": [
+      "Do not silently move points or aggregate them in ways that imply altered locations or counts without disclosing it.",
+      "Do not imply that visual density or overlap alone establishes statistical clustering, causation or significance.",
+      "Method choice depends on map scale, point precision, purpose and audience; no universal best method or arbitrary threshold.",
+      "This is a mapping capability, not general spatial statistics, geocoding, routing or full GIS data engineering.",
+      "Remain useful with incomplete metadata: state consequential assumptions and distinguish descriptive visualization from analytical claims."
+    ],
+    "decisions": [
+      {
+        "id": "input_integrity",
+        "question": "Are coordinates, CRS, attributes and point identity suitable for the intended map, and what checks or repair are justified?",
+        "why_it_matters": "Invalid coordinates, CRS confusion, duplicate records, and omitted/null values can create false locations, extents or apparent overlap.",
+        "verification": "Inspect schema, counts, nulls, geometry validity/type, coordinate ranges and CRS; independently verify representative locations and transformed bounds."
+      },
+      {
+        "id": "representation",
+        "question": "Which representation best communicates overlapping points for the question, scale, point precision, density and audience?",
+        "why_it_matters": "Overplotting hides observations; jitter, bins, clusters, heatmaps and transparency each change what is visible or implied.",
+        "verification": "Compare methods at target scales; check whether counts, locations, uncertainty and legend semantics remain interpretable and disclose any location-changing/aggregating operation."
+      },
+      {
+        "id": "implementation",
+        "question": "How should a reproducible Python mapping workflow be implemented, including CRS handling and display dependencies?",
+        "why_it_matters": "Library-specific defaults, axis order, units, basemap CRS and rendering order can misplace data or produce misleading output.",
+        "verification": "Use explicit CRS transformations and plotting parameters; inspect resulting extent, axes/CRS, output image dimensions and a known-location or small fixture."
+      },
+      {
+        "id": "interpretation",
+        "question": "What claims can the map support, and how should uncertainty, aggregation and visual density be explained?",
+        "why_it_matters": "A map can make visual patterns seem more precise or statistically meaningful than the data and method support.",
+        "verification": "Compare legend, captions and claims with the actual source fields and transformation; ensure visual quantities have documented units and any limitations are stated."
+      }
+    ]
+  },
+  "rules": {
+    "crs_assign_vs_transform": {
+      "id": "crs_assign_vs_transform",
+      "decision_id": "input_integrity",
+      "trigger": "A point layer has missing, doubtful, or incompatible CRS metadata before plotting or spatial analysis.",
+      "action": "Check source documentation and coordinate ranges against known locations. Use set_crs only to attach a verified CRS to unchanged coordinates; use to_crs to transform coordinates when the current CRS is known. If CRS cannot be established, disclose uncertainty and avoid metric operations or basemap alignment claims.",
+      "limits": "Coordinate ranges can reject implausible CRSs but do not uniquely identify a CRS; never assign a convenient CRS solely to make data overlay. Projection choice/distortion depends on extent and purpose.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "The coordinate reference system (CRS) is important because the geometric shapes in a GeoSeries or GeoDataFrame object are simply a collection of coordinates in an arbitrary space. A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Re-projecting is the process of changing the representation of locations from one coordinate system to another.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Compare CRS metadata, coordinate ranges and study area to an independent known location. For transformation, check target CRS, transformed bounds and representative transformed coordinates; test round-trip residuals within numerical tolerance."
+    },
+    "point_render_choice": {
+      "id": "point_render_choice",
+      "decision_id": "representation",
+      "trigger": "Several records overlap or dense points obscure individual locations at the target output scale.",
+      "action": "Choose the least transformative technique that answers the question: direct marks for sparse point-level location; modest alpha and small symbols for retaining records while revealing repeated overdraw; display-coordinate jitter only for exact co-locations when disclosure of displacement is acceptable; deterministic bin/pixel counts or local clustering when summary at current scale is the goal. Compare at intended viewing extent and resolution.",
+      "limits": "Transparency darkening is compositing-dependent, not a calibrated count scale. Jitter changes plotted positions and is not suitable when exact location matters. Clusters/bins replace individual features at the selected scale and must be labeled as counts or groups.",
+      "evidence": [
+        {
+          "source_id": "src_e71f859bead18be8",
+          "text_sha256": "25b26f087f1e8353e874ba40938fce23c9dc19c0eb87d61b4a51f89120e7448c",
+          "quote": "shade of the points reflects the density of points in that location",
+          "url": "https://f0nzie.github.io/dataviz-wilke-2020/overlapping-points.html",
+          "title": "18 Handling overlapping points | Fundamentals of Data Visualization"
+        },
+        {
+          "source_id": "src_69e5f1c2b81a0302",
+          "text_sha256": "c1ffb9f272b26497f7dbde4dbaf9e94e3da259d8ecf7841690e1bb08fc577845",
+          "quote": "The alpha blending value, between 0 (transparent) and 1 (opaque).",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "title": "Matplotlib 3.11.1 documentation"
+        },
+        {
+          "source_id": "src_28f1e5bd2aeaa220",
+          "text_sha256": "e441ce01c3da152984316fab48a8b4dd0e89eabdb830be31534a3bef02f996d3",
+          "quote": "one pixel per element in that array",
+          "url": "https://datashader.org/user_guide/Grids.html",
+          "title": "Grids \u2014 Datashader v0.19.1"
+        }
+      ],
+      "verification": "Confirm feature count or aggregate conservation, check that repeated exact coordinates produce expected visual evidence/counts, view final image at delivery size and zoom levels, and ensure legend/caption describes the chosen visual unit."
+    },
+    "basemap_crs_alignment": {
+      "id": "basemap_crs_alignment",
+      "decision_id": "implementation",
+      "trigger": "Adding a Contextily web-tile basemap to a point layer plotted with GeoPandas/Matplotlib.",
+      "action": "Transform the plotted data to EPSG:3857 before plotting for the default tile behavior, or specify a valid destination CRS for Contextily tile warping. Add the basemap after plotting and preserve axis limits.",
+      "limits": "EPSG:3857 is not a general-purpose measurement CRS and distorts scale, especially far from equator; use a fit-for-purpose local projected CRS for distance/buffer/bin dimensions. Respect tile provider access, attribution and use terms.",
+      "evidence": [
+        {
+          "source_id": "src_0e0969d46d6191d5",
+          "text_sha256": "54da69232d2c08777a8407e9d8692f598589fcb633ff9dc9980d156d16c35606",
+          "quote": "tiles are assumed to be in the Spherical Mercator projection (EPSG:3857), unless the crs keyword is specified.",
+          "url": "https://contextily.readthedocs.io/en/latest/reference.html",
+          "title": "Reference Guide \u2014 contextily 1.7.2.dev1+gb372ac63c.d20260727 documentation"
+        }
+      ],
+      "verification": "Check that data and basemap use the same map CRS, compare known control locations to the background and inspect extent/axis labels; verify attribution and provider terms."
+    },
+    "interpret_visual_density": {
+      "id": "interpret_visual_density",
+      "decision_id": "interpretation",
+      "trigger": "A map uses darker transparency, point clusters, a binned raster, or a smoothed density surface to suggest concentrations.",
+      "action": "Describe exactly what visual encoding represents (individual marks, records per bin/pixel, cluster membership, or smoothed intensity) and its spatial support. Treat it as a descriptive display. To claim statistically significant clustering or explain a process, use a separately justified statistical design and null model; do not derive that claim from appearance alone.",
+      "limits": "The map cannot establish significance, causation, or true population density without appropriate data, exposure/denominator, sampling assumptions and statistical analysis. Smoothing parameters, pixel size, extent and rendering scale can change apparent pattern.",
+      "evidence": [
+        {
+          "source_id": "src_28f1e5bd2aeaa220",
+          "text_sha256": "e441ce01c3da152984316fab48a8b4dd0e89eabdb830be31534a3bef02f996d3",
+          "quote": "one pixel per element in that array",
+          "url": "https://datashader.org/user_guide/Grids.html",
+          "title": "Grids \u2014 Datashader v0.19.1"
+        },
+        {
+          "source_id": "src_e71f859bead18be8",
+          "text_sha256": "25b26f087f1e8353e874ba40938fce23c9dc19c0eb87d61b4a51f89120e7448c",
+          "quote": "shade of the points reflects the density of points in that location",
+          "url": "https://f0nzie.github.io/dataviz-wilke-2020/overlapping-points.html",
+          "title": "18 Handling overlapping points | Fundamentals of Data Visualization"
+        }
+      ],
+      "verification": "Audit the caption and legend against the actual aggregation and data; state bin/pixel size, bandwidth or cluster parameters where applicable. Recompute aggregate totals or a known fixture and compare maps across defensible scales/parameters before describing a robust pattern."
+    },
+    "symbol_scale_units": {
+      "id": "symbol_scale_units",
+      "decision_id": "implementation",
+      "trigger": "Encoding counts, values, or categories using Matplotlib scatter symbols for GeoPandas point coordinates.",
+      "action": "Pass explicit marker area `s` in points squared and a clear color/size legend; set linewidth and edgecolor deliberately for small marks. Do not pass a projected map distance directly as `s`. Use a perceptually legible size scale, and if count is encoded by symbol area, map value to area (not radius) and explain any nonlinear scaling.",
+      "limits": "Rendered symbols are screen/print units and do not represent geographic footprint unless a separate physical-size symbol method is intentionally used. Matplotlib defaults and edge strokes can obscure tiny markers.",
+      "evidence": [
+        {
+          "source_id": "src_69e5f1c2b81a0302",
+          "text_sha256": "c1ffb9f272b26497f7dbde4dbaf9e94e3da259d8ecf7841690e1bb08fc577845",
+          "quote": "The marker size in points**2 (typographic points are 1/72 in.).",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "title": "Matplotlib 3.11.1 documentation"
+        },
+        {
+          "source_id": "src_69e5f1c2b81a0302",
+          "text_sha256": "c1ffb9f272b26497f7dbde4dbaf9e94e3da259d8ecf7841690e1bb08fc577845",
+          "quote": "The linewidth and edgecolor can visually interact with the marker size, and can lead to artifacts if the marker size is smaller than the linewidth.",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "title": "Matplotlib 3.11.1 documentation"
+        }
+      ],
+      "verification": "Inspect plot at intended export dimensions; test minimum and maximum value marker sizes, compare legend sizes to mapped values, and confirm unit meaning remains clear."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "exact_duplicate_and_distinct",
+          "reference": "Self-authored controlled fixture: two numerically equal x/y pairs and one distinct pair; counts follow exact key equality.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_records": 3,
+            "invalid_records": 0,
+            "unique_locations": 2,
+            "locations_with_overlap": 1,
+            "records_at_overlapped_locations": 2,
+            "groups": [
+              {
+                "x": 1.0,
+                "y": 2.0,
+                "n": 2
+              },
+              {
+                "x": 3.0,
+                "y": 4.0,
+                "n": 1
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_records": 3,
+            "invalid_records": 0,
+            "unique_locations": 2,
+            "locations_with_overlap": 1,
+            "records_at_overlapped_locations": 2,
+            "groups": [
+              {
+                "x": 1.0,
+                "y": 2.0,
+                "n": 2
+              },
+              {
+                "x": 3.0,
+                "y": 4.0,
+                "n": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "invalid_missing_coordinates",
+          "reference": "Self-authored controlled fixture checks missing input is excluded and close-but-not-equal coordinates are not rounded together.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_records": 3,
+            "invalid_records": 1,
+            "unique_locations": 2,
+            "locations_with_overlap": 1,
+            "records_at_overlapped_locations": 2,
+            "groups": [
+              {
+                "x": 0.0,
+                "y": 0.0,
+                "n": 2
+              },
+              {
+                "x": 1e-06,
+                "y": 0.0,
+                "n": 1
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_records": 3,
+            "invalid_records": 1,
+            "unique_locations": 2,
+            "locations_with_overlap": 1,
+            "records_at_overlapped_locations": 2,
+            "groups": [
+              {
+                "x": 0.0,
+                "y": 0.0,
+                "n": 2
+              },
+              {
+                "x": 1e-06,
+                "y": 0.0,
+                "n": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "empty_input",
+          "reference": "Self-authored empty-input boundary case; no records yield zero summaries.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_records": 0,
+            "invalid_records": 0,
+            "unique_locations": 0,
+            "locations_with_overlap": 0,
+            "records_at_overlapped_locations": 0,
+            "groups": []
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_records": 0,
+            "invalid_records": 0,
+            "unique_locations": 0,
+            "locations_with_overlap": 0,
+            "records_at_overlapped_locations": 0,
+            "groups": []
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/overlap_utils.py": "29d0f68036a5a65422ad75e0b1857772fa30f632e93b63fb141cdbff1b08a6e9"
+      },
+      "suite_sha256": "11c2ba5a07ef23388ede068a11eb5b33d28a96a305f57dd261c72edf3a8ade74",
+      "draft_sha256": "1c2da4e8a7e298970dbc944c8e38d70a46a4de277289e0034e7c09ecea39be81",
+      "asset_hashes": {
+        "SKILL.md": "1c2da4e8a7e298970dbc944c8e38d70a46a4de277289e0034e7c09ecea39be81",
+        "overlap_cases.json": "1ff69d807bd469e636d8697d7768eeca285df0363818f568a5469184459e7bb1",
+        "overlap_utils.py": "29d0f68036a5a65422ad75e0b1857772fa30f632e93b63fb141cdbff1b08a6e9"
+      },
+      "goal_sha256": "0fce78b1edd0e3b814e0a327d4ca0067f2429226f4bddf4fff39bba135258fc3",
+      "rule_sha256": "f89ad5bb9124ed369939e778984bf3e868b2e4ce181a4bf670662f45539170d0"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

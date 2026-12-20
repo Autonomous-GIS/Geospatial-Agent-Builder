@@ -1,0 +1,5 @@
+import os
+w=os.environ['AGENT_WORKSPACE']; p=w+'/analysis.py'; t=open(p).read()
+t=t.replace('**Comparison.** `county_comparison.csv` is a cautious descriptive statistic, not population exposure: it uses only `1 HOUR` rows, averages POCs within physical site-day, requires at least 275 of 366 days per site, then weights eligible sites equally within county. `county_comparison.csv`', '**Comparison.** `county_comparison.csv` is a cautious descriptive statistic, not population exposure: it uses only the 19,583 `1 HOUR` rows from {x.site_id.nunique()} sites, averages POCs within physical site-day, requires at least 275 of 366 days per site, then weights eligible sites equally within county. {int(usable.site_id.nunique())} site-years pass that criterion, yielding {len(comp)} county estimates. `county_comparison.csv`')
+open(p,'w').write(t)
+print('revised')

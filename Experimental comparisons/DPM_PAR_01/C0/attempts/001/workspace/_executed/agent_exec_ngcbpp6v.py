@@ -1,0 +1,17 @@
+import pandas as pd, os
+f=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv'); df=pd.read_csv(f)
+print(df.shape)
+print(df.dtypes)
+print('years',pd.to_datetime(df.date_local).dt.year.value_counts().sort_index().to_dict())
+print('states',df.state_fips.nunique(), '42 rows',sum(df.state_fips==42))
+pa=df[df.state_fips==42].copy()
+print('PA years',pd.to_datetime(pa.date_local).dt.year.value_counts().sort_index().to_dict())
+for c in ['units','sample_duration']:
+ print(c,pa[c].value_counts(dropna=False).to_dict())
+print('POCs',pa.poc.value_counts().sort_index().to_dict())
+print('sites',pa.groupby(['county_fips','site_num']).ngroups)
+print('obs counts',pa.observation_count.describe(percentiles=[.1,.5,.9,.99]).to_dict())
+print('value',pa.pm25_daily_mean.describe().to_dict(), 'na',pa.pm25_daily_mean.isna().sum())
+print('date min max',pa.date_local.min(),pa.date_local.max())
+print('dupe date/site/poc',pa.duplicated(['state_fips','county_fips','site_num','poc','date_local']).sum())
+print(pa.head(3).to_string(index=False))

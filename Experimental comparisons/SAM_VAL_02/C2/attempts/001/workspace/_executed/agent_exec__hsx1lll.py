@@ -1,0 +1,10 @@
+import shapely, geopandas as gpd, pandas as pd, pathlib, os
+print('shapely',shapely.__version__,'geopandas',gpd.__version__)
+print('MIC',hasattr(shapely,'maximum_inscribed_circle'))
+p=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+g=gpd.read_file(p/'tracts_az.gpkg')
+tracts=g[(g.STATEFP=='04')&(g.COUNTYFP=='013')].copy()
+h=pd.read_csv(p/'hospitals.csv')
+print('tract',len(tracts),tracts.GEOID.nunique(),'hospital all AZ',len(h[h.state=='AZ']),'Maricopa all',len(h[(h.state=='AZ')&(h.county=='Maricopa')]),'open county',len(h[(h.state=='AZ')&(h.county=='Maricopa')&(h.status=='OPEN')]))
+print(h[(h.state=='AZ')&(h.county=='Maricopa')].groupby(['status','type']).size().to_string())
+print('hospital invalid coords',(~h.latitude.between(-90,90)|~h.longitude.between(-180,180)|h.latitude.isna()|h.longitude.isna()).sum())

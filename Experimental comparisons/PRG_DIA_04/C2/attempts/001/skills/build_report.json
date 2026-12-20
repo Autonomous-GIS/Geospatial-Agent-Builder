@@ -1,0 +1,261 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_yrixzsqq/skills/python-gis-spatial-relationships_r001/SKILL.md",
+    "skill_sha256": "021ad545f9cd8dc74450a8aa7966d39f5b4e5dbb5702d5bc2cf70710a1a419c4",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "0b604052737eaaf4dc42004d37245370f8ab37e764b79410d195d55fe5737595",
+      "cases.json": "506e3dcc772b3f60c8cd1a506fe8d43ee3eb6965a1dc750e1fa9358150a15f38",
+      "spatial_relations.py": "ac5d506e533f87d541bafeabec9d6a7f9c6d918df784b1198569d4c17e1c2684"
+    },
+    "goal_sha256": "b736cc0ddee2a30de69cae12c7326ec9b0807bc2c5a5e1b270155ee24ec97648",
+    "rule_sha256": "1b75860de3de4e8a4b30885e1f89a8101822637043a3b0c11cc0f95800dfa821",
+    "limitations": [
+      "The executable helper was tested only with five self-authored point/polygon cases (interior, boundary, polygon hole, missing, empty); this does not validate the broader guidance or all Shapely versions.",
+      "No independently supplied reference suite, independent semantic review, or skill-versus-baseline evaluation was available.",
+      "GeoPandas join/overlay code examples are guidance only and were not run as an end-to-end project-data integration test; adapt to installed API versions, CRS, data schema, and domain boundary/tie rules.",
+      "The scope is planar 2D vector relationship management; it does not determine legal/domain truth, network connectivity, temporal validity, or positional uncertainty."
+    ],
+    "export_hashes": {
+      "SKILL.md": "021ad545f9cd8dc74450a8aa7966d39f5b4e5dbb5702d5bc2cf70710a1a419c4",
+      "cases.json": "506e3dcc772b3f60c8cd1a506fe8d43ee3eb6965a1dc750e1fa9358150a15f38",
+      "spatial_relations.py": "ac5d506e533f87d541bafeabec9d6a7f9c6d918df784b1198569d4c17e1c2684"
+    }
+  },
+  "goal": {
+    "title": "Python GIS spatial relationship management",
+    "purpose": "Equip a Python-based GIS agent to choose, implement, and verify spatial relationships between vector features without confusing geometric predicates, coordinate systems, data-model semantics, or performance shortcuts.",
+    "intended_tasks": [
+      "Assess vector datasets and define the intended relationship before computation",
+      "Evaluate topological/spatial predicates and spatial joins",
+      "Find nearest features and compute distance-based relationships",
+      "Construct overlay/intersection relationships when attributes alone are insufficient",
+      "Manage CRS, geometry validity, boundary cases, duplicates, null/empty geometries, and cardinality",
+      "Verify relationship outputs with independent checks and explain assumptions"
+    ],
+    "context": "Assume common Python GIS tooling (GeoPandas, Shapely, pyproj; optionally spatial indexes and databases) and point/line/polygon vector data. The future task, data schema, CRS, and desired relationship are not supplied; the skill must require inspection and explicit semantics rather than assume them.",
+    "limits": [
+      "Focus on 2D vector spatial relationships; do not silently expand to raster analysis, network routing, geocoding, or full topology rule enforcement.",
+      "Do not prescribe one predicate or distance threshold universally; relationship semantics are dataset- and task-dependent.",
+      "Do not infer CRS from coordinate magnitudes alone or claim metric distances from geographic coordinates.",
+      "Distinguish exact geometric relationships from business rules, temporal relationships, and approximate/index-filter results."
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "What relationship is intended, and which predicate/cardinality/boundary semantics represent it?",
+        "why_it_matters": "Contains/within/intersects/touches/overlaps and nearest relationships are not interchangeable; choosing incorrectly changes which features match and whether boundaries count.",
+        "verification": "State predicate and boundary behavior, inspect adversarial boundary examples, and compare result cardinality and representative feature pairs to expected semantics."
+      },
+      {
+        "id": "crs_measure",
+        "question": "Are inputs in compatible, suitable coordinate reference systems for the requested operation, especially distance/area?",
+        "why_it_matters": "CRS mismatch or angular-unit measurements can produce plausible but wrong matches and distances.",
+        "verification": "Inspect CRS metadata and units, transform rather than relabel, validate coordinate plausibility, and compare sample distances with an independently reasoned scale."
+      },
+      {
+        "id": "geometry",
+        "question": "Are geometries usable and what treatment is appropriate for null, empty, invalid, multipart, or dimensional data?",
+        "why_it_matters": "Invalid geometries can fail or yield inconsistent predicates/overlays; repairs can alter shape and relationships.",
+        "verification": "Count null/empty/invalid geometries before and after; inspect changed geometries and verify intended topology/area or length invariants."
+      },
+      {
+        "id": "method",
+        "question": "Which method\u2014predicate join, distance join, nearest, overlay, or indexed/custom evaluation\u2014matches the needed output and scale?",
+        "why_it_matters": "Spatial joins retain source geometry and attach related records, whereas overlay creates new geometry; nearest and distance relationships have distinct tie and threshold behavior.",
+        "verification": "Check output schema, geometry semantics, match counts, ties, index candidates versus exact matches, and small-sample results against a direct baseline."
+      },
+      {
+        "id": "integrity",
+        "question": "How can correctness and reproducibility of the resulting relationships be established?",
+        "why_it_matters": "Many-to-many matches, duplicate keys, row multiplication, unmatched records, and software/version behavior can silently corrupt downstream analysis.",
+        "verification": "Validate keys/cardinality/unmatched counts, test invariants and edge cases, repeat a sampled calculation directly, and record CRS, predicate, tolerance, versions, and repair choices."
+      }
+    ]
+  },
+  "rules": {
+    "predicate_semantics": {
+      "id": "predicate_semantics",
+      "decision_id": "semantics",
+      "trigger": "A spatial match must represent a topological relationship, such as point-in-polygon or contact.",
+      "action": "Specify which geometry is subject and whether shared boundaries qualify. Use within/contains when the boundary should not count, and covered_by/covers when boundary inclusion is intended; use intersects/touches only when contact itself is the intended relationship. Confirm predicate support in the installed spatial index.",
+      "limits": "Predicate meaning depends on operand order. Intersects includes shared boundaries and may yield multiple matches for points on polygon borders. Do not use overlaps as a generic synonym for intersection. Predicate support varies by installed backend/version.",
+      "evidence": [
+        {
+          "source_id": "src_b7c0790bba4451c5",
+          "text_sha256": "280cdfb8bf8af400e789621fd1a5f1cec1166a3c54f2da6c906428790173f041",
+          "quote": "Return True if no point in geometry B is outside geometry A.",
+          "url": "https://shapely.readthedocs.io/en/latest/predicates.html",
+          "title": "Predicates \u2014 Shapely 2.1.1 documentation"
+        }
+      ],
+      "verification": "Test representative interior, exterior, and exactly-on-boundary pairs, and inspect match multiplicity for shared boundaries."
+    },
+    "crs_for_relationships": {
+      "id": "crs_for_relationships",
+      "decision_id": "crs_measure",
+      "trigger": "Inputs come from separate sources, or a relationship uses distance, area, buffer, or numerical tolerance.",
+      "action": "Inspect both CRS values and geometry coordinate units. Transform geometries with to_crs to a suitable common projected CRS for local planar metric work; use an appropriate geodesic method for broad/global distance work. Assign metadata with set_crs only when the coordinate reference is already known and missing.",
+      "limits": "Never repair a CRS mismatch by merely overwriting CRS metadata. A projected CRS is not automatically appropriate for every region or measurement; document distortion/units and use domain-appropriate projection. GeoPandas/Shapely geometric operations are planar.",
+      "evidence": [
+        {
+          "source_id": "src_dbd14cebd6e68f87",
+          "text_sha256": "32f622fb83ee5f200f3b13aafeff6a5d8ac385c07432762b090e047b46789df6",
+          "quote": "Re-projecting is the process of changing the representation of locations from one coordinate system to another.",
+          "url": "https://geopandas.org/en/stable/_sources/docs/user_guide/projections.rst.txt",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Distance is calculated in CRS units",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check source CRS metadata and units before and after transformation; confirm transformed extents are plausible and sample distances have meaningful expected units and scale."
+    },
+    "geometry_audit_before_repair": {
+      "id": "geometry_audit_before_repair",
+      "decision_id": "geometry",
+      "trigger": "Predicates or constructive operations encounter null, empty, or invalid geometries, or results differ unexpectedly.",
+      "action": "Count null, empty, and invalid geometries; inspect invalidity reasons and representative records. Decide explicitly whether to exclude, preserve as unmatched, repair with make_valid, or fail fast. Compare repaired geometries with originals and preserve an audit trail before relying on them.",
+      "limits": "Automatic make_valid can change geometry type or topology and is not a neutral cleanup. Do not silently drop failures or assume buffer(0) is equivalent. Ensure output geometry types are compatible with downstream assumptions.",
+      "evidence": [
+        {
+          "source_id": "src_5d87cb5148fe3a15",
+          "text_sha256": "38f1a833f2f901f2f20039d79ddb7bb021d209f98b4dd6cd729a0ebf01b03904",
+          "quote": "If True, any invalid input geometries are corrected with a call to make_valid()",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.overlay.html",
+          "title": "GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Report before/after null-empty-invalid counts; review changed types and geometry differences; test expected area/length/topological invariants or visually inspect sensitive repaired features."
+    },
+    "match_output_to_method": {
+      "id": "match_output_to_method",
+      "decision_id": "method",
+      "trigger": "Choose how to encode a relationship between two vector layers.",
+      "action": "Use sjoin for attribute linkage while retaining input feature geometry; choose left/inner/right deliberately and plan for one-to-many/many-to-many rows. Use sjoin_nearest for nearest-by-planar-distance matches and set a defensible max_distance when appropriate. Use overlay/intersection when the actual shared/partitioned geometries and their areas or lengths are required. For distance-within-all-pairs use dwithin, not nearest.",
+      "limits": "Nearest returns all equidistant nearest matches, so it may not be one result per input. Overlay creates new geometries and may change/drop geometry types; inspect keep_geom_type. Distances and overlays are planar and depend on suitable CRS. Check package version signatures, valid predicates, and output schema.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Spatial join of two GeoDataFrames.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record where there are multiple equidistant nearest or intersected neighbors.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_5d87cb5148fe3a15",
+          "text_sha256": "38f1a833f2f901f2f20039d79ddb7bb021d209f98b4dd6cd729a0ebf01b03904",
+          "quote": "\u2018intersection\u2019, \u2018union\u2019, \u2018identity\u2019, \u2018symmetric_difference\u2019 or \u2018difference\u2019",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.overlay.html",
+          "title": "GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Check each operation produces the intended geometry: joins should retain input geometry, nearest distances should be zero for intersecting pairs and nonnegative otherwise, and overlay intersections should lie in both source geometries. Compare a small sample to direct Shapely operations."
+    },
+    "audit_cardinality_and_results": {
+      "id": "audit_cardinality_and_results",
+      "decision_id": "integrity",
+      "trigger": "A spatial relationship result will feed analysis, reporting, or persistence, especially where input keys are expected to be unique or one-to-one.",
+      "action": "Create stable unique source IDs before joining. Report input counts, matched/unmatched IDs, duplicates, rows per source feature, null geometry counts, and output geometry/CRS. Do not drop duplicates or select an arbitrary first match to force one-to-one; resolve multiple matches with explicit business logic or preserve them. Record method, predicate, CRS, tolerance, and relevant library versions.",
+      "limits": "A left join preserves unmatched left records but row count can increase for multiple matches. Index filtering is only a candidate-generation optimization; final exact predicate results are the relationship. Do not mistake row count for feature count.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "\u2018left\u2019: use keys from left_df; retain only left_df geometry column",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_405f8dcbd8c8bcaa",
+          "text_sha256": "455bdff5a978938d0e68ff34afacb21e149b34f943d619daf39d1992c2733939",
+          "quote": "Results will include multiple output records for a single input record where there are multiple equidistant nearest or intersected neighbors.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.sjoin_nearest.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert key uniqueness at input where required; validate expected one-to-one/one-to-many cardinality; verify each emitted pair directly on a sample; reconcile matched and unmatched source IDs and compare counts to an independently computed baseline."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "interior_point",
+          "reference": "Self-authored geometry case: point lies strictly in polygon interior.",
+          "origin": "builder_authored",
+          "expected": "inside",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "inside"
+        },
+        {
+          "id": "boundary_point",
+          "reference": "Self-authored edge case: point lies on polygon exterior ring; covers but not contains.",
+          "origin": "builder_authored",
+          "expected": "boundary",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "boundary"
+        },
+        {
+          "id": "hole_point",
+          "reference": "Self-authored hole case: point inside polygon envelope but in interior ring; not covered by polygon.",
+          "origin": "builder_authored",
+          "expected": "outside",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "outside"
+        },
+        {
+          "id": "missing_point",
+          "reference": "Self-authored missing-input case; helper reports missing rather than matching.",
+          "origin": "builder_authored",
+          "expected": "missing",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "missing"
+        },
+        {
+          "id": "empty_point",
+          "reference": "Self-authored empty-geometry case; helper distinguishes empty from outside.",
+          "origin": "builder_authored",
+          "expected": "empty",
+          "passed": true,
+          "execution_ok": true,
+          "actual": "empty"
+        }
+      ],
+      "module_hashes": {
+        "draft/spatial_relations.py": "ac5d506e533f87d541bafeabec9d6a7f9c6d918df784b1198569d4c17e1c2684"
+      },
+      "suite_sha256": "71fc456d89e169e9534fff0e2eed141ea90c63f6d7d4519dee9eaf8c4a28ad82",
+      "draft_sha256": "0b604052737eaaf4dc42004d37245370f8ab37e764b79410d195d55fe5737595",
+      "asset_hashes": {
+        "SKILL.md": "0b604052737eaaf4dc42004d37245370f8ab37e764b79410d195d55fe5737595",
+        "cases.json": "506e3dcc772b3f60c8cd1a506fe8d43ee3eb6965a1dc750e1fa9358150a15f38",
+        "spatial_relations.py": "ac5d506e533f87d541bafeabec9d6a7f9c6d918df784b1198569d4c17e1c2684"
+      },
+      "goal_sha256": "b736cc0ddee2a30de69cae12c7326ec9b0807bc2c5a5e1b270155ee24ec97648",
+      "rule_sha256": "1b75860de3de4e8a4b30885e1f89a8101822637043a3b0c11cc0f95800dfa821"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

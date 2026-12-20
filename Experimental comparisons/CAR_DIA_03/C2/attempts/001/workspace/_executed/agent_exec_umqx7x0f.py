@@ -1,0 +1,2 @@
+import os,pandas as pd
+x=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'map_data.csv')); print(x[x.nearby_group_id.notna()].groupby('nearby_group_id').agg(n=('hospital_id','size'),lat=('latitude','mean'),lon=('longitude','mean'),ids=('hospital_id',lambda z:','.join(map(str,z)))).to_string())

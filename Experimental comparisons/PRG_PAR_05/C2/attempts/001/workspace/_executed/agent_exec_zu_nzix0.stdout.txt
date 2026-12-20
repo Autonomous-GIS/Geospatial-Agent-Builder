@@ -1,0 +1,52 @@
+1 F.                                                                       [100%]
+=================================== FAILURES ===================================
+____________________ test_center_vs_all_touched_and_nodata _____________________
+
+tmp_path = PosixPath('/tmp/gis_run_6oqpqpc5/workspace/_tmp/pytest-of-unknown/pytest-1/test_center_vs_all_touched_and0')
+
+    def test_center_vs_all_touched_and_nodata(tmp_path):
+        path = tmp_path / "tiny.tif"
+        # 3x3, 10 m cells; 0 is NoData, 21/22 are developed, 41 is not.
+        data = np.array([[21, 41, 21], [41, 0, 41], [22, 41, 41]], dtype="uint8")
+        with rasterio.open(path, "w", driver="GTiff", height=3, width=3, count=1,
+                           dtype="uint8", crs="EPSG:5070", transform=from_origin(0, 30, 10, 10),
+                           nodata=0) as dst:
+            dst.write(data, 1)
+        # Four pixel centers fall in the zone; its edges also touch surrounding cells.
+        zones = gpd.GeoDataFrame({"id": ["partial"]}, geometry=[box(4, 14, 16, 26)], crs="EPSG:5070")
+        out = estimate_zonal_share(path, zones, "id", developed_classes={21, 22})
+        row = out.iloc[0]
+        assert row.center_valid_cells == 3
+        assert row.center_developed_cells == 1
+        assert abs(row.center_share - 1 / 3) < 1e-12
+>       assert row.all_touched_valid_cells > row.center_valid_cells
+E       assert np.int64(3) > np.int64(3)
+E        +  where np.int64(3) = id                                               partial\nzone_area_km2                                   0.000144\ncell...pp_all_touched_minus_center         0.0\nvalid_cell_count_difference                            0\nName: 0, dtype: object.all_touched_valid_cells
+E        +  and   np.int64(3) = id                                               partial\nzone_area_km2                                   0.000144\ncell...pp_all_touched_minus_center         0.0\nvalid_cell_count_difference                            0\nName: 0, dtype: object.center_valid_cells
+
+test_analysis.py:25: AssertionError
+=============================== warnings summary ===============================
+test_analysis.py::test_center_vs_all_touched_and_nodata
+test_analysis.py::test_sliver_has_no_center_samples_but_all_touched_support
+  /bigdata/s0/abk6234/conda_envs/gis_skill_builder/lib/python3.11/site-packages/rasterio/transform.py:178: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(xsize, -ysize)
+
+test_analysis.py: 10 warnings
+  /bigdata/s0/abk6234/conda_envs/gis_skill_builder/lib/python3.11/site-packages/rasterio/features.py:420: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return _bounds(geom, north_up=north_up, transform=transform)
+
+test_analysis.py::test_center_vs_all_touched_and_nodata
+test_analysis.py::test_sliver_has_no_center_samples_but_all_touched_support
+  /bigdata/s0/abk6234/conda_envs/gis_skill_builder/lib/python3.11/site-packages/rasterio/windows.py:360: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = transform * (window.col_off or 0.0, window.row_off or 0.0)
+
+test_analysis.py::test_center_vs_all_touched_and_nodata
+test_analysis.py::test_sliver_has_no_center_samples_but_all_touched_support
+  /bigdata/s0/abk6234/conda_envs/gis_skill_builder/lib/python3.11/site-packages/rasterio/windows.py:361: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED test_analysis.py::test_center_vs_all_touched_and_nodata - assert np.in...
+1 failed, 1 passed, 16 warnings in 0.29s
+ 

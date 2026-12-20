@@ -1,0 +1,3 @@
+import os,pandas as pd,geopandas as gpd
+from shapely.geometry import Point
+D=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(D+'/tracts_pa.gpkg'); c=g[g.COUNTYFP=='027'].to_crs(26918).geometry.union_all(); h=pd.read_csv(D+'/hospitals.csv'); h=h[(h.state=='PA')&(h.status=='OPEN')].dropna(subset=['latitude','longitude']); p=gpd.GeoDataFrame(h,geometry=gpd.points_from_xy(h.longitude,h.latitude),crs=4326).to_crs(26918); p['dist']=p.geometry.distance(c)/1000; print(p[p.dist<25][['name','county','dist','latitude','longitude','type']].sort_values('dist').to_string(index=False))

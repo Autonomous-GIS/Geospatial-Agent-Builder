@@ -1,0 +1,2 @@
+import os,pandas as pd,json
+W=os.environ['AGENT_WORKSPACE']; print(pd.read_csv(os.path.join(W,'borough_summary.csv')).round(3).to_string(index=False)); print('state validation',json.load(open(os.path.join(W,'skill_task_state.json')))['validation_gates'])

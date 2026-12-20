@@ -1,0 +1,323 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_g7qj3kzq/skills/python-point-distribution-mapping_r001/SKILL.md",
+    "skill_sha256": "ccb1cdb4b07bb2935a06eb21f509ce9271f2ca9c8722c904d10da0b6e2439343",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "5953d51ab72eccc84e4ee79b08a7610e61cb0cf3661550fac285e6bf33eae3be",
+      "cases.json": "e57abafff47eea7f04de4ac14d0f8911267857d99d4f018af7e6237972ab2008",
+      "point_grid.py": "63bfc4dcd66b6ffea6c41ea0ba871a36da4c74c57c1f6ccdb75a08f798c73b6d"
+    },
+    "goal_sha256": "3d2526180357135a4cab6d4a6ff7d6a4ad623fe9f7c7e5f84178f18e39b020b4",
+    "rule_sha256": "4696e9000504be0487134381c28988870163c2dd701ea788f24ad24f7fbf68dc",
+    "limitations": [
+      "The helper is tested only for fixed rectangular-grid counts and weighted sums; it does not produce GIS geometries or rasters, perform KDE, select projections, or handle point-process inference.",
+      "Executable checks are self-authored known-answer tests, not independently supplied reference cases. No independent visual map rendering, baseline comparison, or unseen-task evaluation was performed.",
+      "Method guidance summarizes selected documentation and one public-health-focused methods paper; choices remain domain-, scale-, CRS-, and software-version-dependent."
+    ],
+    "export_hashes": {
+      "SKILL.md": "ccb1cdb4b07bb2935a06eb21f509ce9271f2ca9c8722c904d10da0b6e2439343",
+      "cases.json": "e57abafff47eea7f04de4ac14d0f8911267857d99d4f018af7e6237972ab2008",
+      "point_grid.py": "63bfc4dcd66b6ffea6c41ea0ba871a36da4c74c57c1f6ccdb75a08f798c73b6d"
+    }
+  },
+  "goal": {
+    "title": "Python point-distribution mapping for GIS",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to choose, implement, and validate methods for representing spatial distributions of point observations without confusing mapped density, sampling effort, or statistical inference.",
+    "intended_tasks": [
+      "Select appropriate visual summaries for point pattern data (raw points, proportional symbols, aggregation, grids/hex bins, kernel density surfaces) based on the question, scale, data volume, and audience.",
+      "Implement workflows in Python using common geospatial/scientific libraries, with defensible CRS, bandwidth/binning, normalization, and output choices.",
+      "Diagnose data and method limitations, explain assumptions, and verify outputs using spatial and numerical checks."
+    ],
+    "context": "Assume point records have coordinates and may have attributes, weights, timestamps, or group labels; dataset size, coordinate reference, observation process, spatial extent, software versions, and intended inference may be initially unknown. Need distinguish descriptive cartography from point-process inference and distinguish event intensity from population-adjusted rates. Favor reproducible Python practices and explicitly state when data or metadata are insufficient.",
+    "limits": [
+      "Not a substitute for domain-specific sampling design, geocoding quality control, privacy policy, or formal point-process/statistical modeling.",
+      "Do not imply a hotspot or risk from visual density alone; distinguish observed event concentration from exposure-adjusted incidence and sampling effort.",
+      "No fixed method, bandwidth, grid size, projection, or color ramp is universally suitable; choices must be justified for scale and purpose.",
+      "Assume standard open-source Python GIS stack unless source evidence indicates otherwise; version-specific APIs must be checked."
+    ],
+    "decisions": [
+      {
+        "id": "method_selection",
+        "question": "Which point representation or aggregation method best answers the user's question at the available scale and data volume?",
+        "why_it_matters": "A map can hide clustering, overplot points, imply false precision, or misrepresent a distribution if method and scale are mismatched.",
+        "verification": "Inspect the map at target display scale; compare raw points with at least one appropriate alternate summary; check aggregation totals or density behavior; ensure the legend and wording match the mapped quantity."
+      },
+      {
+        "id": "coordinates_crs",
+        "question": "Are coordinates valid and in a suitable CRS for the chosen distance-, area-, or density-based operation?",
+        "why_it_matters": "Projection and coordinate errors can shift points, distort distances/areas, or yield invalid kernels and bins.",
+        "verification": "Check coordinate ranges, CRS metadata, transformed bounds, a known-location spot check, and whether units are appropriate; test distances/area on known examples."
+      },
+      {
+        "id": "density_semantics",
+        "question": "What exactly does a kernel density or binned surface estimate, and which bandwidth, weighting, edge, and normalization assumptions are defensible?",
+        "why_it_matters": "Bandwidth, weights, edge treatment, and normalization change apparent hotspots and whether the surface represents counts, weighted intensity, or probability density.",
+        "verification": "Document parameters and units; test expected mass/integral or bin count conservation as applicable; inspect sensitivity to plausible bandwidth/bin changes and boundary effects."
+      },
+      {
+        "id": "data_quality_effort",
+        "question": "Do duplicates, positional uncertainty, missingness, temporal scope, sampling effort, or population exposure alter interpretation?",
+        "why_it_matters": "Mapped concentrations may reflect data collection, geocoding, repeated records, or exposure rather than underlying phenomena.",
+        "verification": "Report QC counts and exclusions; inspect duplicates and missing coordinates; compare coverage/effort/exposure where available; label limitations and avoid unsupported causal or inferential claims."
+      },
+      {
+        "id": "implementation_validation",
+        "question": "How should the GIS workflow be implemented and checked for reproducible, correctly interpreted output?",
+        "why_it_matters": "Silent CRS/API, weighting, raster alignment, nodata, units, and visualization mistakes can produce plausible but wrong maps.",
+        "verification": "Run small synthetic tests with known locations and counts; check output dimensions, alignment, value ranges, totals/integrals, CRS, nodata, legends, and exported artifact reopening."
+      }
+    ]
+  },
+  "rules": {
+    "choose_representation_by_question": {
+      "id": "choose_representation_by_question",
+      "decision_id": "method_selection",
+      "trigger": "When selecting a map for point data, determine whether the question is about individual locations, feature magnitude, local counts, continuous concentration, or exposure-adjusted rates; account for overlap, scale, and audience.",
+      "action": "Use raw points when individual locations matter and overlap is manageable; proportional symbols for per-feature magnitude; grids or hexagons for comparable local counts/weighted sums; KDE for a continuous smoothed descriptive concentration. Compare plausible representations at final display scale and label the mapped quantity.",
+      "limits": "No representation corrects sampling bias or makes a hotspot statistically significant. Grid size/origin and KDE bandwidth affect patterns; do not equate event density with risk or exposure-adjusted rates. Do not apply planar metric methods to raw longitude/latitude.",
+      "evidence": [
+        {
+          "source_id": "src_53b42be1f4bdba50",
+          "text_sha256": "e6f77d440657b8820ddd859ae0aea38424a6a593a1bf4414fb34c4167ec5fb1f",
+          "quote": "The radius specifies the distance around a point at which the influence of the point will be felt.",
+          "url": "https://docs.qgis.org/latest/id/docs/user_manual/processing_algs/qgis/interpolation.html",
+          "title": "QGIS Documentation documentation"
+        }
+      ],
+      "verification": "Check counts or weighted sums against retained input; inspect point and aggregate alternatives at target scale; record grid dimensions/origin or KDE bandwidth; ensure title and legend say counts, sums, or smoothed estimate rather than unsupported 'risk'."
+    },
+    "confirm_crs_before_planar_operations": {
+      "id": "confirm_crs_before_planar_operations",
+      "decision_id": "coordinates_crs",
+      "trigger": "Before calculating distances, bandwidths, buffers, cell areas or regular metric grids, inspect CRS metadata and determine whether coordinate values are correctly described and suitable for the analysis extent.",
+      "action": "If CRS is known, transform with `to_crs` to an appropriate projected CRS for planar metric operations. If CRS is missing, recover it from authoritative metadata before assigning it. Validate ranges, axis order, transformed bounds and a known-location example.",
+      "limits": "Do not infer CRS from a plausible-looking plot; `set_crs` assigns interpretation and does not transform coordinates. One local projection may not suit large/global extents; choose a projection suited to the operation and study area.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "Setting a projection is how one tells GeoPandas how to interpret coordinates.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Check CRS before/after, coordinate ranges and units, transformed extent, and a known location. Confirm distance/buffer test results are in expected units and not degrees."
+    },
+    "interpret_density_parameters": {
+      "id": "interpret_density_parameters",
+      "decision_id": "density_semantics",
+      "trigger": "When producing any KDE/heatmap, or interpreting an existing one, establish estimator semantics, bandwidth, weights, output grid resolution, units, extent and edge behavior before naming or comparing values.",
+      "action": "Use a spatial method whose normalization matches the intended quantity (e.g. smoothed event intensity versus a probability density). State what weights mean and choose bandwidth in suitable projected map units; vary plausible bandwidths and distinguish bandwidth from raster cell size. Use explicit edge correction only when supported by the method and required by the question.",
+      "limits": "Do not assume GIS heatmap tools and `scipy.stats.gaussian_kde` produce comparable units. SciPy gaussian_kde estimates a PDF, while a spatial intensity method may target events per area. The map is descriptive unless an inferential procedure supports stronger claims; ordinary KDE near boundaries may be biased and clipped surfaces need not conserve total event mass.",
+      "evidence": [
+        {
+          "source_id": "src_53b42be1f4bdba50",
+          "text_sha256": "e6f77d440657b8820ddd859ae0aea38424a6a593a1bf4414fb34c4167ec5fb1f",
+          "quote": "Heatmap search radius (or kernel bandwidth) in map units.",
+          "url": "https://docs.qgis.org/latest/id/docs/user_manual/processing_algs/qgis/interpolation.html",
+          "title": "QGIS Documentation documentation"
+        },
+        {
+          "source_id": "src_d4cf529f513d2d27",
+          "text_sha256": "2063c3598040ed1110dab98d056ebcce0c53b9800bdfb07147f1e9d6f5cb9d03",
+          "quote": "Representation of a kernel-density estimate using Gaussian kernels.",
+          "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html",
+          "title": "gaussian_kde \u2014 SciPy v1.18.0 Manual"
+        }
+      ],
+      "verification": "Log kernel, bandwidth and units, weights, pixel size, extent and edge policy; verify CRS and raster transform; inspect sensitivity across plausible bandwidths; use synthetic data to test expected shape and normalization, and do not expect cropped surfaces to sum to input counts unless the estimator defines that property."
+    },
+    "handle_observation_effort_and_denominators": {
+      "id": "handle_observation_effort_and_denominators",
+      "decision_id": "data_quality_effort",
+      "trigger": "When interpreting where point events occur, particularly health, safety, service demand or field observations, ask whether event volume reflects underlying population/exposure or reporting/sampling effort and whether the map should compare risk or simply observed locations.",
+      "action": "Describe mapped event concentration as observed records unless an appropriate denominator and observation-process model are available. If comparison of risk/incidence is requested, seek matched population, person-time, usage or effort data for the same spatial and temporal support; compute/report rates or use a suitable model rather than equating count density with risk. Report duplicate, missing-coordinate, time-filter, boundary and exclusion decisions.",
+      "limits": "A background-population adjustment is domain-dependent and does not by itself eliminate confounding or ascertainment bias. Do not fabricate denominators or interpret missing effort metadata as uniform coverage. An adaptive bandwidth changes the spatial neighborhood scale and should be chosen only if it serves the stated question.",
+      "evidence": [
+        {
+          "source_id": "src_6518dc823e5c185b",
+          "text_sha256": "e09df2bce897ff9178b3c9cddd002db3c2caaea5362b1a403261dd9c3073cb09",
+          "quote": "The density of occurrences should not be interpreted without knowledge of the underlying population distribution.",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2920858",
+          "title": "Density estimation and adaptive bandwidths: a primer for public health practitioners"
+        }
+      ],
+      "verification": "Record QC and exclusion counts; compare mapped counts with available effort/exposure denominators on compatible support; confirm numerator and denominator period and units; explicitly state unresolved bias and withhold unsupported risk/hotspot conclusions."
+    },
+    "validate_mapping_outputs": {
+      "id": "validate_mapping_outputs",
+      "decision_id": "implementation_validation",
+      "trigger": "Before accepting a point-distribution output or publishing a map, identify a known-answer test and checks aligned to whether the result is a point layer, bin table, raster, or normalized density.",
+      "action": "Use synthetic points with known cell counts/weights; check CRS, extent, dimensions, resolution, affine transform, nodata, value range, output reopening, and totals where method semantics require conservation. For KDE, test expected spatial behavior and normalization rather than blindly summing a clipped raster. Inspect rendered map at its target size and compare parameter sensitivity.",
+      "limits": "A correct file structure or plausible-looking map does not establish semantic correctness. KDE mass conservation is estimator- and boundary-dependent; pixel size is not bandwidth. API versions/defaults differ, so confirm installed library behavior and document it.",
+      "evidence": [
+        {
+          "source_id": "src_53b42be1f4bdba50",
+          "text_sha256": "e6f77d440657b8820ddd859ae0aea38424a6a593a1bf4414fb34c4167ec5fb1f",
+          "quote": "Pixel size of the output raster layer in layer units.",
+          "url": "https://docs.qgis.org/latest/id/docs/user_manual/processing_algs/qgis/interpolation.html",
+          "title": "QGIS Documentation documentation"
+        },
+        {
+          "source_id": "src_53b42be1f4bdba50",
+          "text_sha256": "e6f77d440657b8820ddd859ae0aea38424a6a593a1bf4414fb34c4167ec5fb1f",
+          "quote": "Allows input features to be weighted by an attribute field.",
+          "url": "https://docs.qgis.org/latest/id/docs/user_manual/processing_algs/qgis/interpolation.html",
+          "title": "QGIS Documentation documentation"
+        }
+      ],
+      "verification": "For a binning test, expected counts sum to number of valid in-window records, weighted sums equal valid input weight sum, and a point on a cell boundary follows the documented tie-break rule. For raster outputs, reopen and verify CRS, transform, width/height, nodata and values. View final rendered map and ensure units/parameters match legend."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "two_cells_and_max_boundary",
+          "reference": "Self-authored arithmetic: first two points lie in lower-left cell; third and inclusive maximum-edge point lie in upper-right; the full count matrix sums to four.",
+          "origin": "builder_authored",
+          "expected": {
+            "counts": [
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ]
+            ],
+            "included": 4,
+            "excluded": 0,
+            "axis_order": "x_cell,y_cell",
+            "weighted_sums": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "counts": [
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ]
+            ],
+            "included": 4,
+            "excluded": 0,
+            "axis_order": "x_cell,y_cell",
+            "weighted_sums": null
+          }
+        },
+        {
+          "id": "exclude_nonfinite_and_outside",
+          "reference": "Self-authored known-answer test: only (0.5,0.5) is finite and inside; three rows excluded (one outside and two null/non-finite coordinates).",
+          "origin": "builder_authored",
+          "expected": {
+            "counts": [
+              [
+                1
+              ]
+            ],
+            "included": 1,
+            "excluded": 3,
+            "axis_order": "x_cell,y_cell",
+            "weighted_sums": null
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "counts": [
+              [
+                1
+              ]
+            ],
+            "included": 1,
+            "excluded": 3,
+            "axis_order": "x_cell,y_cell",
+            "weighted_sums": null
+          }
+        },
+        {
+          "id": "weighted_sum_is_separate_from_count",
+          "reference": "Self-authored arithmetic: two lower-left cell weights sum to 5; one upper-right weight is 4; counts remain 2 and 1.",
+          "origin": "builder_authored",
+          "expected": {
+            "counts": [
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "included": 3,
+            "excluded": 0,
+            "axis_order": "x_cell,y_cell",
+            "weighted_sums": [
+              [
+                5.0,
+                0.0
+              ],
+              [
+                0.0,
+                4.0
+              ]
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "counts": [
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "included": 3,
+            "excluded": 0,
+            "axis_order": "x_cell,y_cell",
+            "weighted_sums": [
+              [
+                5.0,
+                0.0
+              ],
+              [
+                0.0,
+                4.0
+              ]
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/point_grid.py": "63bfc4dcd66b6ffea6c41ea0ba871a36da4c74c57c1f6ccdb75a08f798c73b6d"
+      },
+      "suite_sha256": "11d7d0aea14b13db25c8a0536dd78e5a3435b391a51baef566b94d82c23ff5ed",
+      "draft_sha256": "5953d51ab72eccc84e4ee79b08a7610e61cb0cf3661550fac285e6bf33eae3be",
+      "asset_hashes": {
+        "SKILL.md": "5953d51ab72eccc84e4ee79b08a7610e61cb0cf3661550fac285e6bf33eae3be",
+        "cases.json": "e57abafff47eea7f04de4ac14d0f8911267857d99d4f018af7e6237972ab2008",
+        "point_grid.py": "63bfc4dcd66b6ffea6c41ea0ba871a36da4c74c57c1f6ccdb75a08f798c73b6d"
+      },
+      "goal_sha256": "3d2526180357135a4cab6d4a6ff7d6a4ad623fe9f7c7e5f84178f18e39b020b4",
+      "rule_sha256": "4696e9000504be0487134381c28988870163c2dd701ea788f24ad24f7fbf68dc"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

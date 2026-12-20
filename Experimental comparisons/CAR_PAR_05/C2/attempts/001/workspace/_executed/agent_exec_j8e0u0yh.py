@@ -1,0 +1,1 @@
+import inspect,mapclassify; print(inspect.signature(mapclassify.NaturalBreaks)); print(inspect.signature(mapclassify.Quantiles))

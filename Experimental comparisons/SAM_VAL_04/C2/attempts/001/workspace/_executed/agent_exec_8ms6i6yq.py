@@ -1,0 +1,15 @@
+import pandas as pd, pathlib, os, numpy as np
+W=pathlib.Path(os.environ['AGENT_WORKSPACE']); D=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+r=pd.read_csv(W/'results.csv')
+h=pd.read_csv(D/'hospitals.csv',dtype={'hospital_id':'string'})
+print('abs diff quantiles m', (r.absolute_distance_difference_km*1000).quantile([0,.5,.9,.95,.99,1]).to_dict())
+print('relative pct quantiles',r.absolute_difference_pct_of_geodesic.quantile([.5,.95,.99,1]).to_dict())
+print('projection signed quantiles m',(r.projected_minus_geodesic_km*1000).quantile([0,.5,.95,1]).to_dict())
+ids=set('|'.join(r.geodesic_nearest_hospital_ids).split('|'))
+print('nearest unique hospitals',len(ids))
+sel=h[h.hospital_id.astype(str).isin(ids)]
+print(sel.groupby(['state','county','status']).size().to_dict())
+print('max rows')
+print(r.nlargest(3,'absolute_distance_difference_km')[['GEOID','projected_distance_km','geodesic_distance_km','absolute_distance_difference_km','geodesic_nearest_hospital_ids']].to_string(index=False))
+print('largest dist row', r.loc[r.geodesic_distance_km.idxmax(),['GEOID','geodesic_distance_km','geodesic_nearest_hospital_ids']].to_dict())
+print('input count county Pima open',len(h[(h.county_fips==4019)&(h.status=='OPEN')]))

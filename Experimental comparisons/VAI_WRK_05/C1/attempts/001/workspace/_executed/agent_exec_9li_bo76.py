@@ -1,0 +1,4 @@
+import geopandas as gpd,pandas as pd,os,pathlib
+r=pathlib.Path(os.environ['AGENT_DATA_DIR']);roads=gpd.read_file(r/'roads_wa.gpkg');
+sel=roads[roads.county_geoid.isin(['53033','53053'])]; print('target rows',len(sel),'duplicate linear id rows',sel.LINEARID.duplicated(keep=False).sum(),'unique duplicate id count',sel[sel.LINEARID.duplicated(keep=False)].LINEARID.nunique()); print('exact geom dup global',roads.geometry.apply(lambda x:x.wkb).duplicated().sum(),'target',sel.geometry.apply(lambda x:x.wkb).duplicated().sum());
+d=sel[sel.LINEARID.duplicated(keep=False)].sort_values('LINEARID');print(d[['LINEARID','county_geoid','FULLNAME','MTFCC']].head(10).to_string(index=False)); print('same ID geom pairs count',sum(g.geometry.apply(lambda x:x.wkb).duplicated().sum() for _,g in d.groupby('LINEARID')))

@@ -1,0 +1,4 @@
+import pandas as pd, os
+x=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv'));x['date_local']=pd.to_datetime(x.date_local);x=x[(x.date_local.dt.year==2024)&(x.state_fips==48)&x.county_fips.isin([201,453])]
+print(x.county_fips.value_counts())
+g=x[x.sample_duration=='1 HOUR']; sd=g.groupby(['county_fips','date_local','site_num']).pm25_daily_mean.mean().reset_index(); print(sd.county_fips.value_counts()); z=sd.groupby(['county_fips','date_local']).pm25_daily_mean.mean().reset_index(); print(z.county_fips.value_counts()); d=z.pivot(index='date_local',columns='county_fips',values='pm25_daily_mean'); print(d.columns, d.shape, d.head())

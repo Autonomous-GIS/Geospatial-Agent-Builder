@@ -1,0 +1,5 @@
+I did **not** export a public-briefing map: the available data do not support a trustworthy neighborhood share map.
+
+I found one Brooklyn neighborhood dataset with 69 polygons. Its `age65_share_pct` field has one missing value and an implausible distribution for a percentage: median **0.0404%**, 95th percentile **179.2%**, and maximum **22,957.6%**. The related population denominator has one missing value and ranges down to **0.11**, so it cannot safely be used to recalculate the share. The dataset also lacks verified source, custodian, license, and valid-time metadata.
+
+A choropleth from these values could seriously misstate where older residents live. Please provide a corrected, documented dataset with neighborhood-level counts of residents aged 65+ and total residents, a defined reference date, and verified source and license. No map, style manifest, or export QA audit was produced. Any eventual map intended for public release should receive authorized human review.

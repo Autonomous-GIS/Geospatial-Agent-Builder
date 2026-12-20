@@ -1,0 +1,10 @@
+import pyogrio, os, geopandas as gpd
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'roads_az.gpkg')
+info=pyogrio.read_info(p); print(info)
+r=pyogrio.read_dataframe(p,where="county_geoid = '04013'",columns=['LINEARID','FULLNAME','RTTYP','MTFCC','county_geoid'])
+print('features county attr',len(r),r.crs,r.geometry.geom_type.value_counts().to_dict(),r.geometry.is_empty.sum(),r.LINEARID.nunique())
+c=gpd.read_file(os.path.join(os.environ['AGENT_DATA_DIR'],'counties.geojson'))
+co=c[c.GEOID=='04013'].to_crs(26912)
+r=r.to_crs(26912)
+print('bounds',r.total_bounds,co.total_bounds,'intersects',r.intersects(co.geometry.iloc[0]).sum())
+print('sample lengths',r.length.sum()/1000, 'clipped')

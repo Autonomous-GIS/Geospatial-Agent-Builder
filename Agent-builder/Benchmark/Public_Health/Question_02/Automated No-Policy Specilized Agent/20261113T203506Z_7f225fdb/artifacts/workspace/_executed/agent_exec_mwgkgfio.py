@@ -1,0 +1,4 @@
+import pandas as pd,os
+p=os.environ['AGENT_DATA_DIR']; a=pd.read_csv(p+'/health_indicator_options.csv',dtype={'tractfips':str}); b=pd.read_csv(p+'/places_nyc_tracts.csv',dtype={'tractfips':str}); d=a.merge(b[['tractfips','countyname','totalpopulation','diabetes_crude95ci','casthma_crude95ci']],on='tractfips')
+print(d.nlargest(10,'diabetes_crudeprev')[['tractfips','countyname','totalpopulation','diabetes_crudeprev','diabetes_crude95ci','casthma_crudeprev','casthma_crude95ci']].to_string(index=False))
+print('CI asthma example highest CI',d.assign(w=d.casthma_crude95ci.str.extract(r'\(([^,]+),\s*([^)]+)\)').astype(float).eval('1-0')).nlargest(3,'w')[['tractfips','countyname','casthma_crudeprev','casthma_crude95ci']].to_string(index=False))

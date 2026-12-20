@@ -1,0 +1,2 @@
+import pandas as pd,os
+w=os.environ['AGENT_WORKSPACE']; df=pd.read_csv(w+'/results.csv');print(df.to_string(index=False));print('files',[(f,os.path.getsize(w+'/'+f)) for f in ['analysis.py','results.csv','decision_note.md']])

@@ -1,0 +1,1783 @@
+
+<!-- PAGE 1 -->
+arXiv:1601.01180v1  [stat.ME]  6 Jan 2016
+An intuitive Bayesian spatial model for disease
+mapping that accounts for scaling
+Andrea Riebler 1, Sigrunn H. Sørbye 2, Daniel Simpson 3, H˚avard Rue1,
+Abstract
+In recent years, disease mapping studies have become a routine application within geographical epidemi-
+ology and are typically analysed within a Bayesian hierarchical model formulation. A variety of model
+formulations for the latent level have been proposed but all come with inherent issues. In the classical
+BYM (Besag, York and Molli´e) model, the spatially structured component cannot be seen independently
+from the unstructured component. This makes prior deﬁnitions for the hyperparameters of the two ran-
+dom eﬀects challenging. There are alternative model formulations that address this confounding, however,
+the issue on how to choose interpretable hyperpriors is still unsolved. Here, we discuss a recently proposed
+parameterisation of the BYM model that leads to improved parameter control as the hyperparameters
+can be seen independently from each other. Furthermore, the need for a scaled spatial component is
+addressed, which facilitates assignment of interpretable hyperpriors and make these transferable between
+spatial applications with diﬀerent graph structures. The hyperparameters themselves are used to deﬁne
+ﬂexible extensions of simple base models. Consequently, penalised complexity (PC) priors for these pa-
+rameters can be derived based on the information-theoretic distance from the ﬂexible model to the base
+model, giving priors with clear interpretation. We provide implementation details for the new model
+formulation which preserve sparsity properties, and we investigate systematically the model performance
+and compare it to existing parameterisations. Through a simulation study, we show that the new model
+performs well, both showing good learning abilities and good shrinkage behaviour. In terms of model
+choice criteria, the proposed model performs at least equally well as existing parameterisations, but only
+the new formulation oﬀers parameters that are interpretable and hyperpriors that have a clear meaning.
+KEY WORDS: disease mapping, Bayesian hierarchical model, INLA, Leroux model, penalised
+complexity prior, scaling
+1. Introduction
+Over the recent years, there has been much interest in spatial modeling and mapping of disease
+or mortality rates. Due to inherent sampling variability it is not recommended to inspect crude
+rates directly, but borrow strength over neighbouring regions to get more reliable region-speciﬁc
+estimates. The state of the art is to use Bayesian hierarchical models, where the risk surface
+is modelled using a set of spatial random eﬀects, in addition to potentially available covariate
+information [1]. The random eﬀects shall capture unobserved heterogeneity or spatial correla-
+tion that cannot be explained by the available covariates [2]. However, there has been much
+confusion on the design of the spatial random eﬀects. Besag et al.[3] proposed an intrinsic au-
+toregressive model, often referred to as the CAR prior or Besag model, where the spatial eﬀect
+of a particular region depends on the eﬀects of all neighbouring regions. They also proposed
+the commonly known BYM model, where an additional unstructured spatial random eﬀect is
+included to account for independent region-speciﬁc noise. Consequently, various model modiﬁ-
+cations and alternative approaches have been proposed, see for example Leroux et al. [4], Stern
+and Cressie [5] and Dean et al. [6] The appropriateness and behaviour of diﬀerent latent spatial
+models have been compared in a full Bayesian context [7, 8, 9, 2], an empirical Bayes setting
+[10] or using penalized quasi likelihood [4]. It is accepted that the Besag model may lead to
+1(to whom correspondence should be addressed) Department of Mathematical Sciences, Norwegian University of
+Science and Technology, Norway, andrea.riebler@math.ntnu.no
+2Department of Mathematics and Statistics, UiT The Arctic University of Norway, Norway.
+3Department of Mathematical Sciences, University of Bath, United Kingdom.
+1
+
+
+<!-- PAGE 2 -->
+misleading results in the case where there is no spatial correlation in the data [4, 8]. For this
+purpose, most alternative models propose to account for unstructured variability in space.
+By including both structured and unstructured components in the model, potential confound-
+ing must be addressed [11], as otherwise it is not clear how to split the variability over the eﬀects.
+This problem has motivated development of reparameterised models, in which the precision pa-
+rameters of the two components are replaced by a common precision parameter and a mixing
+parameter, which distribute the variability between the structured and unstructured components
+[4, 6].
+However, existing approaches do have two issues. First, the spatially structured component is
+not scaled. This implies that the precision parameter does not represent the marginal precision
+but is confounded with the mixing parameter. Thus, the eﬀect of any prior assigned to the
+precision parameter depends on the graph structure of the application. This has the additional
+eﬀect that a given prior is not transferable between diﬀerent applications if the underlying graph
+changes [12]. Second, the choice of hyperpriors for the random eﬀects is not straightforward.
+Approaches to design epidemiologically sensible hyperpriors include, among others, Bernardinelli
+et al. [11] and Wakeﬁeld [8].
+Recently, Simpson et al. [13] proposed a new BYM parameterisation that accounts for scaling
+and provides an intuitive way to deﬁne priors by taking the model structure into account. This
+new model provides a new way to look at the BYM model. The primary goal is not to optimize
+model choice criteria, such as DIC values, but to provide a sensible model formulation where
+all parameters have a clear meaning.
+The model structure is similar to the Dean model[6],
+with the crucial modiﬁcation that the precision parameter is mapped to the marginal standard
+deviation.
+This makes the parameters of the model interpretable and facilitates assignment
+of meaningful hyperpriors. The framework of penalised complexity (PC) priors is applied to
+formulate prior distributions for the hyperparameters. The spatial model is thereby seen as a
+ﬂexible extension of two simpler base models that it will shrink towards, if not indicated otherwise
+by the data [13]. The upper level base model assumes a constant risk surface, while the lower
+level model assumes a varying risk surface over space without spatial autocorrelation. In this
+paper we investigate systematically the model behaviour under diﬀerent simulation scenarios.
+Furthermore, we compare this new model formulation to commonly used model formulations
+in disease mapping. We point out diﬀerences, focusing on parameter interpretability and prior
+distribution assignment. For completeness we also compare commonly used model choice criteria.
+We have chosen to implement all models using integrated nested Laplace approximations
+(INLA) [14], available to the applied user via the R-package INLA (see www.r-inla.org). INLA
+is straightforward to use for full Bayesian inference in disease mapping and avoids any Markov
+chain Monte Carlos techniques [15, 16].
+The plan for the paper is as follows. Section 2 gives an introduction to disease mapping and
+motivates the use of Bayesian hierarchical models. Commonly used spatial models for the latent
+level are reviewed in Section 3, before the need of scaling and consequently the new modiﬁed
+spatial model is presented. Section 4 uses the PC-prior framework to design sensible hyperpriors
+for the precision and mixing parameter. In Section 5, we investigate the properties and behaviour
+of the new model in a simulation study, including comparisons to commonly used models. This
+section also contains an application to insulin-dependent diabetes mellitus data in Sardinia.
+Discussion and concluding remarks are given in Section 6.
+2. Disease Mapping
+Disease mapping has a long history in epidemiology and one major goal is to investigate the
+geographical distribution of disease burden [8]. In the following, we assume that our region of
+interest is divided into n non-overlapping areas. Let Ei denote the number of persons at risk
+in area i (i = 1, . . . , n). These expected numbers are commonly calculated based on the size
+and demographic characteristics of the population living in area i [2]. Further, let yi denote the
+2
+
+
+<!-- PAGE 3 -->
+number of cases or deaths in region i. When the disease is non-contagious and rare, it is usually
+reasonable to assume that
+yi | θi ∼Poisson(Eiθi),
+where θi, i = 1, . . . , n, denotes the underlying true area-speciﬁc relative risk [11].
+The maximum likelihood estimator of θi is given by ˆθi = yi/Ei and corresponds to the stan-
+dardised mortality ratio (SMR) if the counts represent deaths. Mapping the SMRs directly can,
+however, be misleading. Areas with extreme SMR values often have small expected numbers, so
+that sampling variability is more pronounced. This is reﬂected in large values for Var(ˆθi) = θi/Ei,
+see Bernardinelli et al. [17] or Wakeﬁeld [8] for more details.
+Due to these potential instabilities, methods have been proposed to smooth the raw estimates
+over space. Bayesian hierarchical models are commonly used in this context, where the latent
+model involves random eﬀects that borrow strength over neighbouring regions and such achieve
+local smoothness [17]. We refer to Lawson [1] and Banerjee et al. [18] for a detailed description
+of the class of Bayesian hierarchical models.
+A general model formulation is to assume that the log risk ηi = log(θi) has the decomposition:
+ηi = µ + z⊤
+i β + bi.
+Here, µ denotes the overall risk level, z⊤
+i = (zi1, . . . , zip)⊤a set of p covariates with corresponding
+regression parameters β = (β1, . . . , βp)⊤, and bi a random eﬀect. For µ and β we assign weekly
+informative Gaussian distributions with mean zero and variance 100. The random eﬀects b =
+(b1, . . . , bn)⊤are used to account for extra-Poisson variation or spatial correlation due to latent
+or unmeasured risk factors. In the following, we will review four models that are commonly used
+for b.
+3. Modelling the spatial dependency structure
+In general, it seems reasonable to assume that areas that are close in space show more similar
+disease burden than areas that are not close. To deﬁne what “close” means we need to set up a
+neighbourhood structure. A common assumption is to regard areas i and j as neighbours if they
+share a common border, denoted here as i ∼j. This seems reasonable if the regions are equally
+sized and arranged in a regular pattern [8]. We further denote the set of neighbours of region i
+by δi and its size by nδi.
+3.1. Review of common models
+3.1.1. The Besag model
+One of the most popular approaches to model spatial correlation is an intrinsic Gaussian Markov
+random ﬁeld (GMRF) model [3], here referred to as the Besag model. The conditional distribu-
+tion for bi is
+bi | b−i, τb ∼N
+
+1
+nδi
+X
+j∈δi
+bj,
+1
+nδiτb
+
+,
+(1)
+where τb is a precision parameter and b−i = (b1, . . . , bi−1, bi+1, . . . , bn)⊤. The mean of bi equals
+the mean of the eﬀects over all neighbours, and the precision is proportional to the number of
+neighbours. The joint distribution for b is
+π(b | τb) ∝exp
+
+−τb
+2
+X
+i∼j
+(bi −bj)2
+
+∝exp
+
+−τb
+2 b⊤Qb
+
+,
+3
+
+
+<!-- PAGE 4 -->
+where the precision matrix Q has the entries
+Qij =
+
+
+
+
+
+nδi
+i = j,
+−1
+i ∼j,
+0
+else.
+(2)
+The model is intrinsic in the sense that Q is singular, i.e. it has a non-empty null-space V, see
+Rue and Held (Section 3) for details [19]. For any map, 1, denoting a vector of length n with
+only ones, is an eigenvector of Q with eigenvalue 0. Hence the density is invariant to the addition
+of a constant. If the spatial map has islands the deﬁnition of the null-space is more complex
+and depends on how islands are deﬁned, i.e. whether they form a new unconnected graph or
+are linked to the main land, see Section 5.2.1 in Hodges [20]. The rank deﬁciency of the Besag
+model is equal to the number of connected subgraphs. The rank deﬁciency is equal to one if all
+regions are connected. Hence, the density for the Besag model is
+π(b | τb) = Kτ (n−I)/2
+b
+exp
+
+−τb
+2 b⊤Qb
+
+,
+where I denotes the number of connected subgraphs and K is a constant [20].
+To prevent
+confounding with the intercept, sum-to-zero constraints are imposed on each connected subgraph.
+3.1.2. The BYM model
+The Besag model only assumes a spatially structured component and cannot take the limiting
+form that allows for no spatially structured variability. Hence, unstructured random error or pure
+overdispersion within area i, will be modelled as spatial correlation, giving misleading parameter
+estimates [21].
+To address this issue, the Besag-York-Molli´e (BYM) model [3] decomposes the regional spatial
+eﬀect b into a sum of an unstructured and a structured spatial component, so that b = v + u.
+Here, v ∼N(0, τ −1
+v I) accounts for pure overdispersion, while u ∼N(0, τ −1
+u Q−) is the Besag
+model (Section 3.1.1), whereby Q−denotes the generalised inverse of Q. The resulting covariance
+matrix of b is
+Var(b | τu, τv) = τ −1
+v I + τ −1
+u Q−.
+3.1.3. The Leroux model
+In the BYM model, the structured and unstructured components cannot be seen independently
+from each other, and are thus not identiﬁable [9]. An additional challenge, which makes the
+choice of hyperpriors more diﬃcult, is that τv and τu do not represent variability on the same
+level. While τ −1
+v
+can be interpreted as the marginal variance of the unstructured random eﬀects,
+τ −1
+u
+controls the variability of the structured component ui, conditional on the eﬀects in its
+neighbouring areas [11, 8]. Leroux et al. [4] proposed an alternative model formulation to make
+the compromise between unstructured and structured variation more explicit. Here, b is assumed
+to follow a normal distribution with mean zero and covariance matrix
+Var(b | τb, φ) = τ −1
+b
+((1 −φ) I + φQ)−1 ,
+(3)
+where φ ∈[0, 1] denotes a mixing parameter. The model reduces to pure overdispersion if φ = 0,
+and to the Besag model when φ = 1 [10, 9]. The conditional expectation of bi, given all other
+random eﬀects, results as a weighted average of the zero-mean unstructured model and the
+mean value of the Besag model (1). The conditional variance is the weighted average of 1/τb and
+1/(τb · nδi).
+4
+
+
+<!-- PAGE 5 -->
+3.1.4. The Dean model
+Dean et al. [6] proposed a reparameterisation of the BYM model where
+b =
+1
+√τb
+p
+1 −φ v +
+p
+φ u
+
+,
+(4)
+having covariance matrix
+Var(b | τb, φ) = τ −1
+b
+ (1 −φ) I + φQ−
+.
+(5)
+Equation (4) is a reparameterisation of the original BYM model, where τ −1
+u
+= τ −1
+b
+φ and τ −1
+v
+=
+τ −1
+b
+(1 −φ) [9]. The additive decomposition of the variance is then on the log relative risk scale.
+This is in contrast to the Leroux model (3), where the precision matrix of b resulted as a weighted
+average of the precision matrices of the unstructured and structured spatial components. As a
+consequence, the additive decomposition of variance in the Leroux model happens on the log
+relative risk scale, conditional on bj, j ∈δi [4].
+3.2. Why do we need scaling?
+One issue inherent to all the models described in Section 3.1, is that the spatially structured
+component is not scaled.
+However, as discussed in Sørbye and Rue[12], scaling is crucial to
+facilitate hyperprior assignment and guarantee that hyperpriors used in one application have the
+same interpretation in another application.
+The Besag model is an intrinsic GMRF and penalises local deviation from its null space, which
+is a constant level in the case of one connected component [19]. The hyperprior will control this
+local deviation and, as such, inﬂuence the smoothness of the estimated spatial eﬀects. If the
+estimated ﬁeld is too smooth, the precision is large and potential spatial variation might be
+blurred. On the other hand, if the precision is too small the model might overﬁt due to large
+local variability [12].
+In the following we consider only the structured eﬀect b as introduced in the Besag model
+in Section 3.1.1. In general, the marginal variances τ −1
+b
+[Q−]ii depend on the graph structure
+reﬂected by the structure matrix Q [12]. This can be illustrated by calculating a generalized
+variance, computed as the geometric mean (or some other typical value) of the marginal variances
+σ2
+GV(u)
+=
+exp
+ 
+1
+n
+n
+X
+i=1
+log
+ 1
+τb
+[Q−]ii
+!
+= 1
+τb
+exp
+ 
+1
+n
+n
+X
+i=1
+log([Q−]ii)
+!
+.
+(6)
+The generalized variance for two diﬀerent graph structures are typically not equal, even when
+the graphs have the same number of regions.
+As an example, Figure 1 shows two administrative regions of Germany, Mittelfranken and
+Arnsberg, that are both fully connected. Assume that we ﬁt models to these two regions sepa-
+rately, including a spatially structured eﬀect in the models. As both regions have 12 districts,
+we may be tempted to use identical priors for the precision τb in these two cases. However, the
+prior will penalise the local deviation from a constant level, diﬀerently. Speciﬁcally, if τb = 1 in
+(6), it follows that σ2
+GV(b) ≈0.29 for Mittelfranken and σ2
+GV(b) ≈0.40 for Arnsberg. If we ﬁt a
+similar model to all the 544 districts in Germany, we obtain σ2
+GV(b) ≈0.56. These diﬀerences,
+reﬂecting a characteristic level for the marginal variances, might be even more striking for other
+applications. We ﬁnd that the value of the generalised variance is larger for more complex neigh-
+bourhood structures, for example for the map of the 3111 counties in the continental United
+States we obtain σ2
+GV(b) ≈4.78. In order to unify the interpretation of a chosen prior for τb
+and make it transferable between applications, the structured eﬀect needs to be scaled so that
+σ2
+GV(b) = 1/τb. This implies that τb represents the precision of the (marginal) deviation from a
+constant level, independently of the underlying graph.
+5
+
+
+<!-- PAGE 6 -->
+Arnsberg
+Mittelfranken
+Figure 1: Map of Germany separated in 544 districts. Marked in gray are the administrative dis-
+tricts Arnsberg in the federal state Nordrhein-Westfalen and Mittelfranken in Bayern.
+Both areas consist of 12 districts.
+This issue of scaling applies to all IGMRFs [12]. In practice, the scaling might be costly, as
+it involves inversion of a singular matrix. The generalised inverse can be used, but the relative
+tolerance threshold to detect zero singular values will be crucial. Knowing the rank deﬁciency
+r of the matrix, the r smallest eigenvalues could be removed. IGMRFs have much in common
+with GMRFs conditional on linear constraints, see [19, Section 3.2]. Hence, if we know the null
+space V of Q, we can use sparse matrix algebra to compute [Q−]ii. The marginal variances can
+be computed based on b | V⊤b = 0. First, Q is made regular by adding a small term ǫ to the
+diagonal and then Diag(Var(b | V⊤b = 0)) is computed according to [19, Section 3.2, Equation
+3.17].
+In this way, we take advantage of the sparse matrix structure of Q.
+Extracting the
+variance components, we compute σ2
+GV and use this as a factor to scale Q. The R-package INLA,
+available from www.r-inla.org, oﬀers a function inla.scale.model which takes as argument
+any singular precision matrix Q and the linear constraints spanning the null-space of Q. The
+scaled precision matrix, where the geometric mean of the marginal variances is equal to one, is
+returned. For the Besag model on a connected graph we have V = 1, so that we can scale the
+matrix in R using
+R> Q = inla.scale.model(Q,
+constr=list(A=matrix(1, nrow=1, ncol=n), e=0))
+We would like to note that scaling is also crucial if the goal is hypothesis testing involving an
+IGMRF, as for example in Dean et al. [6], as otherwise the critical region would be naturally
+dependent on the scale of the random eﬀect. This also applies outside a Bayesian setting.
+6
+
+
+<!-- PAGE 7 -->
+3.3. A modiﬁed BYM model accounting for scaling
+Simpson et al. [13] propose a modiﬁcation of the Dean model which addresses both the identiﬁ-
+ability and scaling issue of the BYM model. The model uses a scaled structured component u⋆,
+where Q⋆is the precision matrix of the Besag model, scaled according to Section 3.2. This gives
+a modiﬁed version of the random eﬀect
+b =
+1
+√τb
+p
+1 −φ v +
+p
+φ u⋆
+
+,
+(7)
+having covariance matrix
+Var(b | τb, φ) = τ −1
+b
+ (1 −φ) I + φQ−
+⋆
+
+.
+(8)
+Breslow et al. [21] criticised the BYM model for obscuring the conditional mean and con-
+ditional variance.
+Using the new parameterisation, Var(b | τb, φ) has a clear and intuitive
+interpretation, and interpretations in terms of the conditional distribution of bi given bj, j ∈δi,
+are avoided.
+Similarly to the Leroux and the Dean model, (7) emphasises the compromise between pure
+overdispersion and spatially structured correlation, where 0 ≤φ ≤1 measures the proportion
+of the marginal variance explained by the structured eﬀect. The model reduces to pure overdis-
+persion for φ = 0 and to the Besag model, i.e. only spatially structured risk, when φ = 1. More
+importantly, using the standardised Q−
+⋆the marginal variances will be approximately equal to
+(1−φ)/τb+φ/τb. Approximation holds since Q−by construction does not give the same marginal
+variances for all regions, so that the standardisation only holds on the overall level of the gen-
+eralised variance σ2
+GV. With the scaled structured eﬀect u⋆, the random eﬀect b is also scaled
+and the prior imposed on τb has the same interpretation, being transferred between graphs.
+Furthermore, the hyperparameters τb and φ are now interpretable and no longer confounded. It
+should be noted that in contrast to the Dean model, the Leroux model cannot be scaled since
+by construction the scaling would depend on the value of φ.
+3.4. Parameterisation preserving sparsity
+A challenge of the new model formulation in (7) and (8) is that the covariance matrix involves
+the generalised inverse Q−
+⋆. The precision matrix, deﬁned as the inverse of (8), is then no longer
+sparse. Sparsity properties are important to gain computational eﬃciency, both implementing
+the model in the INLA framework [14], or using block updating in Markov chain Monte Carlo
+methods. To keep the sparsity of the precision matrix, we propose an augmented parameterisa-
+tion.
+Recall that u⋆∼N(0, Q−
+⋆), where Q⋆is scaled, and v ∼N(0, I) in (7). Let w =
+ w⊤
+1
+w⊤
+2
+⊤,
+where w2 = u⋆and w1 = b. Thus,
+w1 | w2 ∼N
+ s
+φ
+τb
+w2, 1 −φ
+τb
+I
+!
+.
+As π(w) = π(w1 | w2)π(w2), it follows that w is normally distributed with mean 0 and precision
+matrix
+ 
+τb
+1−φI
+−
+√φτb
+1−φ I
+−
+√φτb
+1−φ I
+Q⋆+
+φ
+1−φI
+!
+.
+The marginal of w1 then has the correct distribution.
+Working with this parameterisation,
+sparsity is warranted and the structured component is given directly by w2, i.e. the second half
+of the vector w.
+7
+
+
+<!-- PAGE 8 -->
+4. Hyperprior choice: Penalised-complexity priors
+In applying the original BYM model formulation, priors are usually speciﬁed separately for τu
+and τv and the prior choices are frequently rather ad-hoc [11]. A reasonable alternative, is to
+express prior beliefs in terms of the total variability of the model [8], which also facilitates clear
+interpretation of the hyperparameters.
+Here, we follow Simpson et al. [13] and apply the framework of penalised complexity (PC)
+priors, which allows us to distribute the total variance to the components of the modiﬁed BYM
+model. The construction of PC priors is based on four principles: 1. Occam’s razor — simpler
+models should be preferred until there is enough support for a more complex model. 2. Measure
+of complexity — The Kullback-Leibler distance (KLD) is used to measure increased complexity.
+3.
+Constant-rate penalisation — The deviation from the simpler model is penalised using a
+constant decay rate. 4. User-deﬁned scaling — The user has an idea of a sensible size of the
+parameter (or any transformed variation) of interest. For ease of readability, we provide the
+main ideas and results using the PC framework, and refer to Simpson et al. [13] Section 6,
+Appendices A.2 and A.3 for further mathematical details.
+Hyperpriors are formulated in two levels. First, a prior for τb is deﬁned, which will control the
+marginal variance contribution of the weighted sum of v and u⋆. Second, the marginal variance is
+distributed to the components v and u⋆by deﬁning a suitable prior for the mixing parameter φ.
+Note that testing for the risk decomposition, as proposed in MacNab [9], is implicated using the
+PC-prior framework at this level. The PC prior will automatically shrink towards φ = 0, which
+refers to no spatial smoothing. The modiﬁed BYM model is then seen as a ﬂexible extension of
+two dependent base models, which it will shrink to if not diﬀerently supported by the data.
+4.1. Controlling the spatial variance contribution
+The simplest model, referred to as a ﬁrst-level base model, is to have a constant relative risk
+over all areas, i.e. no spatial variation or equivalently inﬁnite precision. All n regions have the
+same disease burden. Following the principles of the PC prior framework, we penalise model
+complexity in terms of a measure of information-theoretic deviation from the ﬂexible model to
+the base model, which is a function of the Kullback-Leibler divergence
+KLD(τb) = KLD(N(0, Σﬂex(τb)) | N(0, Σbase)).
+(9)
+KLD measures the information lost using the base model to approximate the more ﬂexible model.
+To facilitate interpretation, this divergence is transformed to a unidirectional measure of distance
+deﬁned by
+d(τb) =
+p
+2KLD(τb).
+In our case, Σﬂex(τb) = Var(b | τb, φ) as deﬁned in (8), while the covariance matrix of the base
+model is Σbase = 0, reﬂecting inﬁnite precision. Details regarding the computation of (9) are
+presented in Simpson et al. [13] and for completeness provided in Appendix C. On the distance
+scale the meaning of a prior is much more clear. The prior should have mode at zero, i.e. at
+the base model, and decreasing density with increasing distance. There are diﬀerent priors that
+fulﬁll these properties, but diﬀer in the way they decrease with increasing distance. Since we are
+not in a variable selection setting, we follow the recommendation of Simpson et al. [13] and use
+the exponential distribution, which supports constant-rate penalisation. Applying the ordinary
+change of variable transformation, a type-2 Gumbel distribution[13]
+π(τb) = θ
+2τ −3/2
+b
+exp
+
+−θτ −1/2
+b
+
+is obtained as prior for τb.
+The given prior corresponds to an exponential prior with rate θ for the standard deviation
+1/√τb. Hence, to infer θ we can use the probability statement Prob((1/√τb) > U) = α, which
+8
+
+
+<!-- PAGE 9 -->
+0
+50
+100
+150
+200
+250
+300
+0.000
+0.005
+0.010
+0.015
+0.020
+0.025
+0.030
+τ
+Density
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+0
+2
+4
+6
+8
+10
+φ
+Density
+Figure 2: Left panel: PC prior for τb (solid) with parameters U = 1 and α = 0.01, and two gamma
+priors where for both the shape parameter is equal to one and the rate parameter is
+either 0.01 (dashed, light-gray) or 0.02 (dashed, dark-gray). Right panel: PC prior for
+the mixing parameter φ with U = 0.5 and α = 2/3 (solid), and a uniform prior on
+(0,1) (dashed).
+gives θ = −log(α)/U. It is not obvious how to interpret 1/√τb epidemiologically. However,
+in the BYM2 model, τb represents the marginal precision, and as such, can be related to the
+total residual relative risk for which an intuitive interpretation is available [8]. For example,
+an assumed probability of 0.99 of having residual relative risks smaller than 2, corresponds
+approximately to Prob((1/√τb) > 1) = 0.01. Figure 2 (left panel) shows the resulting prior
+compared to two gamma distributions, which will be used in the simulation study in Section 5.
+Please note that the use of gamma priors is questionable as the base model, i.e. distance equal
+to zero, has no density mass and can therefore never be obtained. We refer to Simpson et al.[13]
+for further discussions about overﬁtting of priors.
+4.2. Distributing the spatial variance contribution
+Assume now that the relative risk has spatial variation. This implies that the disease burden
+over the regions is not constant. Conditioned on a ﬁxed marginal variance, the second-level base
+model is deﬁned as having only unstructured spatial noise and no spatial dependency, i.e. φ = 0.
+By increasing the value of φ, spatial dependency is gradually blended into the model and the
+model component explaining most of the variance shifts from v to u⋆[13].
+To derive the PC prior for φ, we ﬁrst compute the KLD of the base model from the ﬂexible
+model, see Appendix C.2. The covariance matrices for the base and ﬂexible models are Σbase = I
+and Σﬂex(φ) = (1 −φ) I + φQ−
+⋆, respectively. Analogously as for τb, we assign an exponential
+prior with parameter λ to the distance scale d(φ) =
+p
+2KLD(φ).
+For simplicity, this prior
+is transformed to give a prior on logit(φ), as φ is deﬁned on a bounded interval. Reasonable
+values of λ can be inferred in a similar way as in Section 4.1, using a probability statement
+Prob(φ < U) = α.
+In this way it is straightforward to specify both strong or weak prior
+9
+
+
+<!-- PAGE 10 -->
+information. The parameter φ has a more direct interpretation than the precision parameter
+τb, representing a fraction of the total variance which can be attributed to spatial dependency
+structure. A reasonable formulation might be Prob(φ < 0.5) = 2/3, which gives more density
+mass to values of φ smaller than 0.5. This can be seen as a conservative choice, assuming that
+the unstructured random eﬀect accounts for more of the variability than the spatially structured
+eﬀect.
+In contrast to the precision parameter τb, the resulting PC prior for φ is not available in closed
+form. Within INLA, the function INLA:::inla.pc.bym.phi can be used to compute the prior
+for φ (on logit-scale) for a speciﬁc Besag neighbourhood matrix Q. The scaling of the graph is
+implemented by default. Thus, the prior can be obtained in tabulated form and also incorporated
+in other software packages than INLA. Figure 2 (right panel) shows the prior for φ with U = 0.5
+and α = 2/3, generated in R using
+R> log.prior = INLA:::inla.pc.bym.phi(Q = Q, rankdef = 1,
+R>
+u = 0.5, alpha = 2/3)
+R> phis = 1/(1+exp(-seq(-10, 10, len=10000)))
+R> plot(phis, exp(log.prior(phis)), type="l",
+R>
+lwd = 2,
+bty = "l", ylim = c(0,10),
+R>
+xlab = expression(phi), ylab = "Density")
+For comparison, the ﬁgure also displays the commonly used uniform prior for φ.
+5. Applications
+5.1. Does the modiﬁed BYM model shrink to the respective base models?
+Various types of cancer data, observed in the 544 districts of Germany (Figure 1), have been
+widely analysed in the literature, both to study the epidemiology [22] and to test methodological
+developments [23]. Simpson et al. [13] re-analyse a larynx cancer dataset, assigning the PC
+priors shown in Figure 2 to the hyperparameters. The modiﬁed BYM model (7), here referred
+to as the BYM2 model, is clearly seen to learn from the data, leading to a posterior marginal
+concentrated around 1 for φ.
+5.1.1. Results
+Here, we perform a simulation study to investigate whether the BYM2 model shrinks towards
+the two diﬀerent base models described in Section 4. Furthermore, we assess the behaviour under
+a perfectly structured risk surface. The simulations are based on the neighbourhood structure of
+366 districts of Sardinia, for which a real case study will be analysed in Section 5.2. Two hundred
+datasets were simulated under nine diﬀerent scenarios, using three diﬀerent types of risk surfaces
+and three diﬀerent disease prevalences. The model we simulate from assumes that the log relative
+risk is given as log(θi) = µ +
+1
+√τb bi, i = 1, . . . , 366, where b is a zero-mean normal distributed
+random eﬀect controlled by the precision parameter τb. In the simulations, we assume either
+a constant risk over all regions, i.e. 1/√τb = 0, an independent area-speciﬁc risk setting with
+1/√τb = 0.5 and b ∼N(0, I), or a spatially structured area-speciﬁc risk setting with 1/√τb = 0.5
+and b ∼N(0, Q−
+⋆). We alter the expected number of cases Ei to analyse whether the model
+performance changes when applied to diseases with diﬀerent underlying disease prevalence. We
+set all Ei equal to either 15, 60 or 200 and analyse all datasets using the INLA package in R.
+Table 1 shows the posterior mean estimates for the intercept and the two hyperparameters,
+also including the average standard deviations of the estimates in parentheses. The constant risk
+surface scenario corresponds to the ﬁrst-level base model described in Section 4. The resulting
+estimates are reasonable for all parameters. Speciﬁcally, the standard deviation 1/√τb is close
+to zero, and decreases with higher prevalence.
+As these datasets give no information about
+10
+
+
+<!-- PAGE 11 -->
+Table 1: Mean values of the intercept and hyperparameters, for the BYM2 model for varying
+disease prevalence, using either a constant, spatially-varying unstructured risk surfaces
+or spatially-varying structured risk surfaces. PC priors are used for the weighting pa-
+rameter φ and for the precision parameter τb.
+Standard deviations are provided in
+parentheses.
+Results are based on 200 simulations for each setting, where the true
+parameter values are provided in the table.
+µ
+1/√τ
+φ
+Constant risk (1/√τb = 0, φ = 0):
+E = 15
+-3.78E-04 (0.01)
+0.02 (0.02)
+0.26 (0.05)
+E = 60
+-9.15E-04 (0.01)
+0.01 (0.01)
+0.26 (0.05)
+E = 200
+-4.36E-04 (0.004)
+0.01 (0.01)
+0.26 (0.04)
+Area-speciﬁc independent risk (1/√τb = 0.5, φ = 0):
+E = 15
+1.62E-03 (0.03)
+0.50 (0.02)
+0.05 (0.03)
+E = 60
+-1.94E-03 (0.03)
+0.51 (0.03)
+0.04 (0.02)
+E = 200
+1.21E-03 (0.03)
+0.50 (0.02)
+0.04 (0.02)
+Area-speciﬁc correlated risk (1/√τb = 0.5, φ = 1):
+E = 15
+2.14E-03 (0.01)
+0.47 (0.04)
+0.90 (0.06)
+E = 60
+9.11E-06 (0.01)
+0.49 (0.05)
+0.93 (0.04)
+E = 200
+4.70E-05 (0.004)
+0.49 (0.07)
+0.93 (0.04)
+the mixing parameter, the prior will dominate the posterior estimates of φ. The assumption of
+independent, area-speciﬁc spatial variation of the risk surface, corresponds to the second-level
+base model in Section 4. Again, the posterior mean parameter estimates are seen to be close
+to the true values. In particular, the model is seen to shrink towards the base model as the
+estimated mixing parameters are very close to zero, distributing all of the spatial variation to
+the unstructured component. In the case of a spatially structure surface risk, the intercept and
+1/√τb are well estimated. The mixing parameter φ is estimated slightly lower when Ei = 15
+compared to Ei = 60 and Ei = 200, where the estimates are closer to 1. This illustrates the
+learning ability of the model to support a more complex model if indicated by the data.
+We repeated the simulation study using a uniform prior for the mixing parameter φ. The
+obtained results are comparable, see Table 4 in Appendix A. Diﬀerences occur in the case of a
+simulated constant risk surface where the estimates of the mixing parameter are now close to
+0.5, as the estimate is dominated by the new prior. In the case of a spatially unstructured or
+structured risk, the obtained parameter estimates are seen to be robust to the prior choice for
+the mixing parameter.
+5.1.2. Comparison to other spatial latent models
+The main beneﬁt of the BYM2 model is that it allows for an intuitive parameter interpretation
+and facilitates prior assignment.
+Performance in terms of model choice criteria is regarded
+secondary and will be assessed in this section.
+To compare the BYM2 model with existing
+approaches, we ﬁt the spatial latent models presented in Section 3.1 to the simulated data. We
+also include a model having only an unstructured spatial component, referred to as the iid-model.
+For the BYM2 model we use either a PC prior with U = 0.5 and α = 2/3, denoted as BYM2
+(PC), or a uniform prior, denoted as BYM2 (unif), for the mixing parameter.
+Table 2 illustrates the resulting posterior parameter estimates, assuming a constant risk surface
+and E = 60. The table also reports three model choice criteria for this scenario: The root-
+mean squared error (RMSE), computed as the average of
+q
+1
+366
+P366
+i=1(yi/Ei −ˆθi)2 over all 200
+11
+
+
+<!-- PAGE 12 -->
+simulations with ˆθi denoting the posterior mean ﬁtted risk, the average deviance information
+criterion (DIC) [24], and the average proper logarithmic scoring rule (LS) [25]. For all three
+criteria, lower values imply better model properties. Note that the parameter estimates of the
+BYM model are not included here as it is not parameterised in terms of one precision and one
+mixing parameter. However, we will consider it in terms of model choice, see Figure 5 – 6.
+The estimated parameter values in Table 2 have to be interpreted with great care.
+Even
+though the diﬀerent models look comparable and the parameters have the same name, their
+interpretations are not equivalent. A ﬁrst issue is that we use diﬀerent priors for the hyper-
+parameters. Speciﬁcally, we assume that φ ∼Unif(0, 1) for the Leroux and Dean model, as
+this represents a popular non-informative prior choice in the literature [8, 9, 26]. Further, we
+assume a Γ(shape = 1, rate = 0.01) distribution for the precision parameter in the iid-model.
+For the spatially structured term, we took the graph structure of Sardinia into account and use a
+Γ(shape = 1, rate = 0.02) [11] prior. However, also the diﬀerent parameterisation of the Leroux
+and Dean model imply that the parameters are not comparable. It is only when φ = 0 or φ = 1,
+these models reduce to the same model (assuming the same prior for the precision parameter).
+The second issue is that none of the models are properly scaled, except the BYM2 model.
+Speciﬁcally, the precision parameter in the Leroux and Dean model does not represent the
+marginal precision. It is still confounded with φ and hence not comparable to the BYM2 model.
+The only parameter estimates that are comparable are those from the iid-model and the BYM2
+model. The Besag model can be scaled, and so can the Dean model leading to the parameteri-
+sation of the BYM2 model. However, the Leroux model cannot be scaled as any scaling would
+depend on the mixing parameter φ. Hence, the precision parameter cannot be interpreted as
+marginal precision as it depends on the underlying graph structure and is in addition confounded
+with the mixing parameter.
+Even though the parameters of the models have diﬀerent interpretations and priors are chosen
+diﬀerently, the model choice criteria give quite similar average values, for all the models and only
+the DIC values seem to slightly favour the two BYM2 models. This means that the BYM2 per-
+forms at least as well as the other models and changing the prior for the mixing parameters leads
+to the same results. This is also conﬁrmed inspecting the logarithmic scores and DIC values over
+all simulations, in terms of boxplots, see Figures 5 and 6 in Appendix A, respectively. Results for
+these two model choice criteria coincide well and indicate that the Besag model performs worse
+than the other models when simulating an independent area-speciﬁc risk surface, where the iid-
+model is naturally but only marginally favoured. In contrast, the iid model performs worse when
+simulating a spatially-structured surface, where the Besag model is marginally favoured for low
+values of Ei. The other models perform almost identically in both of these simulation settings.
+Simulating a constant-risk surface, all models behave similarly for Ei = 15. For increasing num-
+bers of expected cases, the BYM2 model seems to be slightly beneﬁcial. The ﬁgures only include
+the boxplots obtained by the BYM2 model using a PC prior for φ, as results using a uniform
+prior are visually identical.
+5.2. Analysis of insulin-dependent diabetes mellitus in Sardinia
+We re-analyse insulin-dependent diabetes mellitus (IDDM) counts in Sardinia, see Bernardinelli
+et al. [17] and Knorr-Held and Rue [23] for previous analyses. This dataset has low counts.
+Only 619 cases were registered for n = 366 districts in the period 1989–1992, for the population
+aged 0–29 years and there are no covariates. Spatial smoothing is essential to reduce the large
+variance in the estimates, and to get a realistic picture of the underlying risk surface. Held [27]
+has demonstrated that a constant risk is well supported by the posterior distribution, and based
+on this we would expect shrinkage towards the ﬁrst-level base model.
+We use U = 0.5 and α = 2/3 for the prior of φ. For τb we use U = 0.2/0.31 and α = 0.1 which
+corresponds to a marginal standard deviation of 0.2. The R-code to ﬁt the BYM2 model using
+the INLA-package is explained in Appendix B. The posterior estimates are shown in Table 3
+(ﬁrst quarter).
+We see that the precision estimate is rather high supporting a constant log
+12
+
+
+<!-- PAGE 13 -->
+Table 2: Mean values of the intercept and hyperparameters, root mean square error (RMSE)
+for the ﬁtted risk, DIC and logarithmic score (LS) when using diﬀerent spatial latent
+models. Standard deviations are provided in parentheses. Results are based on 200
+simulations where the true values are µ = 0, 1/√τ = 0, φ = 0, E = 60. Be aware that
+parameter estimates might not be directly comparable between models.
+µ
+1/√τ
+φ
+RMSE
+DIC
+LS
+iid-model
+-1.65E-03 (0.01)
+0.05 (0.004)
+0.00 (-)
+0.11
+2545
+3.47
+Besag
+-1.26E-03 (0.01)
+0.07 (0.004)
+1.00 (-)
+0.12
+2545
+3.48
+Leroux
+-1.51E-03 (0.01)
+0.07 (0.01)
+0.56 (0.08)
+0.11
+2545
+3.48
+Dean
+-1.69E-03 (0.01)
+0.06 (0.004)
+0.60 (0.12)
+0.11
+2547
+3.48
+BYM2 (unif)
+-8.39E-04 (0.01)
+0.01 (0.01)
+0.46 (0.05)
+0.12
+2540
+3.47
+BYM2 (PC)
+-9.15E-04 (0.01)
+0.01 (0.01)
+0.26 (0.05)
+0.12
+2540
+3.47
+relative risk as a zero log relative risk is well within all the posterior credible intervals for {ηi}.
+The posterior marginal is mostly uniform giving essentially no information on which component
+is describing the variance. Figure 3 shows the posterior mean for the relative risk over all 366
+regions.
+MacNab et al. [28] noted considerable sensitivity regarding the prior choice for φ in the Leroux
+model. For the Sardinia data, we empirically check sensitivity by changing the parameters of
+the PC-prior for φ to U = 0.5 and α = 0.5, U = 0.5 and α = 0.1. That means a priori we expect
+that either 50% or 90% of the variation is explained by the spatially structured component,
+respectively. As a fourth alternative we consider a uniform prior for φ. The rest of Table 3
+shows the obtained posterior quantities. The estimates for the intercept stay unchanged. We
+see a slight change in the posterior estimates for τb and φ, whereby the posterior marginal of φ
+still supports almost the whole range for all priors. The posterior precision slightly decreases,
+whereby the 2.5% quantile and the median stay fairly constant. The upper quantile and therefore
+the mean change more clearly. As in MacNab et al. [28], the eﬀect on the posterior risk estimates
+is negligible (Figure 4).
+6. Discussion
+Throughout this paper we have stressed the importance of scaling in Bayesian disease mapping.
+Without proper scaling, hyperparameters have no clear meaning and may be falsely interpreted.
+To be more speciﬁc, the precision parameter of the commonly used Leroux and Dean models
+tends to be falsely interpreted as marginal precision controlling the deviation from a constant
+disease risk over space. However, the parameter depends on the underlying graph structure and
+is confounded with the mixing parameter if the structured spatial component is not appropriately
+scaled. In addition, it is not clear how to choose a prior distribution for this parameter. First,
+due to the lack of scaling, a ﬁxed hyperprior for the precision parameter gives diﬀerent amount of
+smoothing if the graph on which given disease counts are observed is changed. Second, commonly
+used hyperprior distributions induce overﬁtting[13] and will not allow to reduce to simpler models
+such as a constant risk surface or uncorrelated noise over space.
+Simpson et al. [13] proposed a new modiﬁcation of the commonly known BYM model, termed
+BYM2 model, which addresses the aforementioned issues, and applied it to one case study. The
+BYM2 model consists of one precision parameter and one mixing parameter.
+The precision
+parameter represents the marginal precision and controls the variability explained by a spatial
+eﬀect. The mixing parameter distributes existing variability between an unstructured and struc-
+tured component. Importantly, the structured component is scaled [12], which facilitates prior
+assignment. Penalised complexity priors, i.e. principle-based priors, are used to favour simpler
+13
+
+
+<!-- PAGE 14 -->
+ 
+ 
+0.79
+0.82
+0.85
+0.88
+0.91
+0.94
+0.97
+1
+1.03
+1.05
+1.08
+1.11
+1.14
+1.17
+1.2
+1.23
+1.25
+1.28
+1.31
+Figure 3: Posterior mean of the relative risk for IDDM counts in Sardinia using the BYM2 model.
+0.8
+0.9
+1.0
+1.1
+1.2
+1.3
+0.8
+0.9
+1.0
+1.1
+1.2
+1.3
+U=0.5,  alpha =2/3
+U=0.5,  alpha =0.5
+0.8
+0.9
+1.0
+1.1
+1.2
+1.3
+0.7
+0.8
+0.9
+1.0
+1.1
+1.2
+1.3
+U=0.5,  alpha =2/3
+U=0.5,  alpha =0.1
+0.8
+0.9
+1.0
+1.1
+1.2
+1.3
+0.7
+0.8
+0.9
+1.0
+1.1
+1.2
+1.3
+U=0.5,  alpha =2/3
+Unif(0,1)
+Figure 4: Comparison of the posterior mean of the relative risk under four diﬀerent prior distri-
+butions for the mixing parameter φ for IDDM counts in Sardinia.
+14
+
+
+<!-- PAGE 15 -->
+Table 3: Posterior quantities for the intercept and hyperparameters under three diﬀerent PC
+priors or a uniform prior for the mixing parameter φ for IDDM counts in Sardinia.
+Mean
+SD
+2.5% quant.
+Median
+97.5 quant.
+Mode
+Prior for φ: U = 0.5, α = 2/3
+µ
+0.01
+0.05
+-0.09
+0.01
+0.10
+0.01
+τb
+262.79
+751.60
+10.14
+45.36
+2549.91
+17.40
+φ
+0.48
+0.31
+0.01
+0.48
+0.98
+1.00
+Prior for φ: U = 0.5, α = 0.5
+µ
+0.01
+0.05
+-0.09
+0.01
+0.10
+0.01
+τb
+233.51
+686.28
+10.00
+42.78
+2241.48
+17.37
+φ
+0.54
+0.31
+0.02
+0.57
+0.99
+1.00
+Prior for φ: U = 0.5, α = 0.1
+µ
+0.01
+0.05
+-0.08
+0.01
+0.11
+0.01
+τb
+201.56
+616.57
+9.83
+40.11
+1880.89
+17.27
+φ
+0.63
+0.29
+0.03
+0.69
+1.00
+1.00
+Prior for φ: Unif(0, 1)
+µ
+0.01
+0.05
+-0.08
+0.01
+0.11
+0.01
+τb
+189.46
+591.67
+9.77
+39.07
+1734.34
+17.21
+φ
+0.64
+0.26
+0.08
+0.69
+0.99
+1.00
+models until a more complex model is supported. Furthermore, these priors allow epidemiologi-
+cally intuitive speciﬁcation of hyperparameters based on the relative risks.
+In this paper we have systematically assessed the behaviour of the BYM2 model formulation.
+By means of a simulation study based on the neighbourhood structure of 366 regions in Sardinia,
+we have shown that the model is able to shrink towards both a constant risk surface or a spatially
+unstructured risk for diﬀerent disease prevalences. This shows that the model does not overﬁt.
+When the disease risk is spatially structured, the model shows good learning abilities. In contrast
+to other model formulations, the posterior estimates of all hyperparameters can be directly and
+intuitively interpreted. In terms of model comparison, we have found that the BYM2 model
+is slightly favored compared to the Leroux and Dean model in terms of DIC and logarithmic
+score in the case of a constant risk. In the case of an unstructured risk the used model choice
+characteristics are almost indistinguishable. We think that the practical beneﬁts in terms of
+interpretability and prior assignment makes the BYM2 model advantageous compared to existing
+models and we recommend its usage also since its model criteria performance is at least as good
+as for existing methods.
+All models were implemented using INLA [14], which provides eﬃcient Bayesian inference
+without the need of MCMC sampling. This facilitated the simulation study considerably and
+allowed us to investigate diﬀerent simulation settings. The user-friendly implementation is illus-
+trated by the R-code in Appendix B.
+MacNab et al.[28] noted sensitivity in choosing a prior distribution for the mixing parameter.
+Here, we investigated this issue empirically in both the simulation study and an application to
+insulin-dependent diabetes mellitus in Sardinia. However, more eﬀort needs to be placed into a
+detailed prior sensitivity analysis following the theoretical framework of Roos et al. [29].
+The BYM2 model can be naturally combined with covariate information, see Simpson et al[13]
+for an application, or integrated into a space-time context. However, it will require further work
+to distribute the variance not only within the spatial components but over all model parameters
+in the linear predictor. It should be noted that the BYM2 model is not only interesting within
+15
+
+
+<!-- PAGE 16 -->
+disease mapping but also within other ﬁelds, such as genetics, where genes can be regarded as
+regions and the neighbourhood structure represents which genes are linked.
+References
+[1] Lawson AB. Bayesian disease mapping: hierarchical modeling in spatial epidemiology. Chap-
+man and Hall/CRC press, 2013.
+[2] Lee D. A comparison of conditional autoregressive models used in Bayesian disease mapping.
+Spatial and Spatio-temporal Epidemiology 2011; 2(2): 79–89.
+[3] Besag J, York J and Molli´e A. Bayesian image restoration, with two applications in spatial
+statistics. Annals of the Institute of Statistical Mathematics 1991; 43(1): 1–20.
+[4] Leroux BG, Lei X and Breslow N. Estimation of disease rates in small areas: A new mixed
+model for spatial dependence. In Statistical Models in Epidemiology, the Environment, and
+Clinical Trials. Springer, 2000. pp. 179–191.
+[5] Stern HS and Cressie N. Posterior predictive model checks for disease mapping models.
+Statistics in Medicine 2000; 19(17-18): 2377–2397.
+[6] Dean C, Ugarte M and Militino A. Detecting interaction between random region and ﬁxed
+age eﬀects in disease mapping. Biometrics 2001; 57(1): 197–202.
+[7] Best N, Richardson S and Thomson A. A comparison of Bayesian spatial models for disease
+mapping. Statistical Methods in Medical Research 2005; 14(1): 35–59.
+[8] Wakeﬁeld J. Disease mapping and spatial regression with count data. Biostatistics 2007;
+8(2): 158–183.
+[9] MacNab YC. On Gaussian Markov random ﬁelds and Bayesian disease mapping. Statistical
+Methods in Medical Research 2011; 20: 49–68.
+[10] Lee DJ and Durb´an M. Smooth-CAR mixed models for spatial count data. Computational
+Statistics & Data Analysis 2009; 53(8): 2968–2979.
+[11] Bernardinelli L, Clayton D and Montomoli C. Bayesian estimates of disease maps: How
+important are priors? Statistics in Medicine 1995; 14(21-22): 2411–2431.
+[12] Sørbye SH and Rue H. Scaling intrinsic Gaussian Markov random ﬁeld priors in spatial
+modelling. Spatial Statistics 2014; 8: 39–51.
+[13] Simpson DP, Rue H, Martins TG et al. Penalising model component complexity: A princi-
+pled, practical approach to constructing priors. arXiv preprint arXiv:14034630 2015; .
+[14] Rue H, Martino S and Chopin N.
+Approximate Bayesian inference for latent Gaussian
+models by using integrated nested Laplace approximations. Journal of the Royal Statistical
+Society: Series B (Statistical Methodology) 2009; 71(2): 319–392.
+[15] Schr¨odle B and Held L. A primer on disease mapping and ecological regression usin INLA.
+Computational statistics 2011; 26(2): 241–258.
+[16] Schr¨odle B and Held L.
+Spatio-temporal disease mapping using INLA. Environmetrics
+2011; 22(6): 725–734.
+[17] Bernardinelli L, Pascutto C, Best N et al.
+Disease mapping with errors in covariates.
+Statistics in Medicine 1997; 16(7): 741–752.
+16
+
+
+<!-- PAGE 17 -->
+[18] Banerjee S, Carlin BP and Gelfand AE. Hierarchical modeling and analysis for spatial data.
+CRC Press, 2014.
+[19] Rue H and Held L. Gaussian Markov random ﬁelds: theory and applications. CRC Press,
+2005.
+[20] Hodges JS. Richly parameterized linear models: additive, time series, and spatial models
+using random eﬀects. CRC Press, 2013.
+[21] Breslow N, Leroux B and Platt R. Approximate hierarchical modelling of discrete data in
+epidemiology. Statistical Methods in Medical Research 1998; 7(1): 49–62.
+[22] Nat´ario I and Knorr-Held L. Non-parametric ecological regression and spatial variation.
+Biometrical Journal 2003; 45(6): 670–688.
+[23] Knorr-Held L and Rue H. On block updating in Markov random ﬁeld models for disease
+mapping. Scandinavian Journal of Statistics 2002; : 597–614.
+[24] Spiegelhalter DJ, Best NG, Carlin BP et al. Bayesian measures of model complexity and
+ﬁt. Journal of the Royal Statistical Society: Series B (Statistical Methodology) 2002; 64(4):
+583–639.
+[25] Gneiting T and Raftery AE.
+Strictly proper scoring rules, prediction, and estimation.
+Journal of the American Statistical Association 2007; 102(477): 359–378.
+[26] Ugarte MD, Adin A, Goicoa T et al. On ﬁtting spatio-temporal disease mapping models
+using approximate Bayesian inference. Statistical Methods in Medical Research 2014; 23(6):
+507–530.
+[27] Held L. Simultaneous posterior probability statements from Monte Carlo output. Journal
+of Computational and Graphical Statistics 2004; 13(1).
+[28] MacNab YC, Farrell PJ, Gustafson P et al. Estimation in Bayesian disease mapping. Bio-
+metrics 2004; 60(4): 865–873.
+[29] Roos M, Martins TG, Held L et al. Sensitivity analysis for Bayesian hierarchical models.
+Bayesian Analysis 2014; 10(2): 321–349.
+[30] Erisman A and Tinney W. On computing certain elements of the inverse of a sparse matrix.
+Communications of the ACM 1975; 18(3): 177–179.
+17
+
+
+<!-- PAGE 18 -->
+Appendix A. Supplementary tables and ﬁgures
+Table 4: Mean values of the intercept and hyperparameters, for the BYM2 model for varying
+disease prevalence, using either a constant, spatially-varying unstructured risk surfaces
+or spatially-varying structured risk surfaces. A uniform prior is used for the weighting
+parameter φ while a PC-prior is used for τb.
+Standard deviations are provided in
+parentheses.
+Results are based on 200 simulations for each setting, where the true
+parameter values are provided in the table.
+µ
+1/√τ
+φ
+Constant risk (1/√τb = 0, φ = 0):
+E = 15
+-7.50E-05 (0.01)
+0.02 (0.02)
+0.46 (0.05)
+E = 60
+-8.39E-04 (0.01)
+0.01 (0.01)
+0.46 (0.05)
+E = 200
+-4.15E-04 (0.004)
+0.01 (0.004)
+0.46 (0.04)
+Area-speciﬁc independent risk (1/√τb = 0.5, φ = 0):
+E = 15
+1.69E-03 (0.03)
+0.50 (0.03)
+0.07 (0.04)
+E = 60
+-1.91E-03 (0.03)
+0.50 (0.02)
+0.06 (0.03)
+E = 200
+1.21E-03 (0.03)
+0.51 (0.03)
+0.06 (0.03)
+Area-speciﬁc correlated risk (1/√τb = 0.5, φ = 1):
+E = 15
+2.15E-03 (0.01)
+0.47 (0.03)
+0.90 (0.05)
+E = 60
+1.32E-05 (0.01)
+0.49 (0.06)
+0.93 (0.04)
+E = 200
+4.83E-05 (0.004)
+0.49 (0.07)
+0.93 (0.03)
+18
+
+
+<!-- PAGE 19 -->
+2.65
+2.70
+2.75
+2.80
+2.85
+2.90
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+constant risk, E = 15
+3.6
+3.8
+4.0
+4.2
+4.4
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+iid risk, E = 15
+3.00
+3.25
+3.50
+3.75
+4.00
+4.25
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+spatial risk, E = 15
+3.35
+3.40
+3.45
+3.50
+3.55
+3.60
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+constant risk, E = 60
+4.6
+4.8
+5.0
+5.2
+5.4
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+iid risk, E = 60
+4.00
+4.25
+4.50
+4.75
+5.00
+5.25
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+spatial risk, E = 60
+3.95
+4.00
+4.05
+4.10
+4.15
+4.20
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+constant risk, E = 200
+5.25
+5.50
+5.75
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+iid risk, E = 200
+5.00
+5.25
+5.50
+5.75
+6.00
+6.25
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+Logarithmic score
+spatial risk, E = 200
+Figure 5: Boxplot of logarithmic scores for all six models for nine diﬀerent simulation settings.
+For each setting 200 simulations were generated. The left column shows results when
+simulating a constant risk, the middle column those for an iid risk surface and the
+right column those for a spatially structured risk surface. The rows represent varying
+disease prevalence with E = {15, 60, 200}. Please note that the y-axis range width is
+only kept constant column-wise. For ease of visibility, the boxplots of the iid-model
+for E = 15 and E = 60 in the right column are slightly trimmed from the top.
+19
+
+
+<!-- PAGE 20 -->
+1960
+2000
+2040
+2080
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+constant risk, E = 15
+2250
+2275
+2300
+2325
+2350
+2375
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+iid risk, E = 15
+2200
+2250
+2300
+2350
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+spatial risk, E = 15
+2480
+2520
+2560
+2600
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+constant risk, E = 60
+2825
+2850
+2875
+2900
+2925
+2950
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+iid risk, E = 60
+2850
+2900
+2950
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+spatial risk, E = 60
+2900
+2950
+3000
+3050
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+constant risk, E = 200
+3320
+3360
+3400
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+iid risk, E = 200
+3300
+3350
+3400
+3450
+iid
+Besag
+BYM
+Leroux
+Dean
+BYM2
+Model
+DIC value
+spatial risk, E = 200
+Figure 6: Boxplot of DIC values for all six models for nine diﬀerent simulation settings. For
+each setting 200 simulations were generated.
+The left column shows results when
+simulating a constant risk, the middle column those for an iid risk surface and the
+right column those for a spatially structured risk surface. The rows represent varying
+disease prevalence with E = {15, 60, 200}. Please note that the y-axis range width is
+only kept constant column-wise. For ease of visibility, the boxplot of the iid-model for
+E = 15 in the right column is slightly trimmed from the top.
+20
+
+
+<!-- PAGE 21 -->
+Table 5: Root mean square error (RMSE), DIC and logarithmic score (LC) when using diﬀerent
+models for analysing IDDM counts in Sardinia. Four diﬀerent priors for the mixing
+parameter φ are compared: PC 1 - U = 0.5, α = 2/3, PC 2 - U = 0.5, α = 0.5, PC 3 -
+U = 0.5, α = 0.1, uniform on (0, 1).
+Model
+RMSE
+DIC
+LS
+iid-model
+1.35
+838
+1.15
+Besag
+1.35
+831
+1.14
+BYM
+1.34
+832
+1.14
+Leroux
+1.34
+835
+1.14
+Dean
+1.34
+834
+1.14
+BYM2 (PC1)
+1.33
+834
+1.14
+BYM2 (PC2)
+1.34
+833
+1.14
+BYM2 (PC3)
+1.34
+833
+1.14
+BYM2 (Unif)
+1.34
+833
+1.14
+21
+
+
+<!-- PAGE 22 -->
+Appendix B. INLA R-code to implement the BYM2 model
+In the following, we illustrate how the BYM2 model can be implemented within the R-package
+INLA.
+1 # load the R-package
+2 library (INLA)
+3
+4 # provide
+the
+path to the
+file
+storing
+the
+neighbourhood structure
+5 g = "sardinia .graph "
+6 # read the
+data
+7 sardinia
+= read.table("sardinia .dat ", col .names =c("y", "E", "SMR "))
+8
+9 # show the
+first
+lines
+10 head( sardinia )
+11 #
+y
+E
+SMR
+12 #1
+1
+0.5986411
+1.6704500
+13 #2
+0
+0.6055964
+0.0000000
+14 #3 10 13.3658700
+0.7481743
+15 #4
+0
+0.2346664
+0.0000000
+16
+17 # get
+the
+number
+of regions
+18 n = nrow(sardinia )
+19 # define
+a region
+index
+with
+values
+1, 2, ..., n
+20 sardinia $region = 1:n
+21
+22 # specify
+the
+latent
+structure
+using a formula
+object
+23 formula
+= y ~ 1 + f(region ,
+24
+model = "bym2",
+25
+graph=g,
+26
+scale .model = TRUE ,
+27
+constr
+= TRUE ,
+28
+hyper=list(
+29
+phi = list(
+30
+prior = "pc",
+31
+param = c(0.5, 2/3),
+32
+initial
+=
+-3),
+33
+prec = list(
+34
+prior = "pc.prec",
+35
+param = c(0.2/0.31,
+0.01) ,
+36
+initial
+= 5)))
+37
+38 # call the
+inla
+function
+39 result = inla(formula , data = sardinia , family = "poisson ", E=E,
+40
+control .predictor
+= list(compute =TRUE))
+41 # get
+improved
+estimates
+for
+the
+hyperparameters
+42 result = inla.hyperpar (r, dz = 0.2,
+diff.logdens =20)
+First we have to load the INLA package which can be installed by typing
+1 install .packages ("INLA", repos="http://www .math.ntnu.no/inla/R/testing ")
+in the R-terminal. In this paper we used the INLA version 0.0-1445883880. In order to deﬁne the model
+incorporating a spatially structured component we need to provide the neighbourhood structure for the
+regions we analyse. In INLA this is done by providing the path to the ﬁle which stores this information.
+The graph ﬁle for Sardinia is named sardinia.graph and has the following structure:
+366
+0 5 13 61 69 73 81
+1 5 8 16 40 46 94
+2 4 47 59 63 77
+22
+
+
+<!-- PAGE 23 -->
+3 3 11 17 43
+4 5 24 41 51 56 67
+...
+363 5 292 307 324 344 346
+364 5 291 310 317 329 345
+365 3 289 303 308
+The ﬁrst line provides the number of regions, here 366. The following 366 lines, corresponds to each
+of the regions, where the ﬁrst entry always speciﬁes a unique region index. The second entry speciﬁes
+the number of neighbouring regions, and then the corresponding region indices for those neighbours are
+listed. INLA transforms this information into the neighbourhood matrix Q with entries as speciﬁed in
+(2).
+Lines 23–36 specify the model structure in terms of a formula object. Here, we have an intercept and a
+latent Gaussian model given by (7). The f(.) function is used to specify a random eﬀect in INLA. The ﬁrst
+argument is always the variable name to which it applies, here region. We specify the use of the BYM2
+model in line 24. Then, we provide the graph and specify that we want to scale the model in line 26. This
+will scale the graph as described in Section 3.2. To avoid confounding with the intercept a sum-to-zero
+constraint is speciﬁed in line 27. The next lines specify the hyperprior for the two hyperparameters in
+form of a list of length two. The ﬁrst list entry speciﬁes the prior for the mixing parameter φ, named phi
+in the INLA implementation, the second entry for the precision parameter τb, named prec. Each entry is
+itself a list. Using the argument prior we specify the prior we would like to use. The parameters are set
+in the argument param. They coincide with the values used in Section 5.2. Using the argument initial
+a starting value for the numerical optimisation of the INLA algorithm can be provided. This has to be
+given on the log scale for the precision and the logit scale for φ, as these are the scales INLA works on
+internally.
+After deﬁning the model, we call the inla function providing the formula, the data and the likelihood.
+Further, we specify the expected number of counts and specify that we not only would like to get posterior
+estimates for the components of ηi but also ηi and θi (line 40). Improved hyperparameter estimates can
+be obtained by calling inla.hyperpar afterwards. Here, dz and diff.logdens refer to options in the
+numerical integration algorithm, see help page.
+Results can be inspected using summary(result) or plot(result). Posterior marginals for the ﬁxed ef-
+fects and hyperparameters can be consequently accessed via result$summary.fixedor result$summary.hyperpar,
+respectively.
+Appendix C. PC prior derivation
+C.1. Precision parameter τb
+In deriving the PC prior for τb, we start by assuming a large ﬁxed precision τ0 for the base model, where
+τ0 ≫τb. The resulting n −1-dimensional stochastic part of the Kullback-Leibler divergence is
+KLD(τb) = n −1
+2
+τ0
+τb
+
+1 + τb
+τ0
+log
+τb
+τ0
+
+−τb
+τ0
+
+→n −1
+2
+τ0
+τb
+,
+(10)
+which implies d(τb) →
+p
+(n −1)τ0/τb.
+The next step is to assign a prior to the distance d(τb) and transform this by a change of variables. We
+use the exponential prior with decay rate λ, which supports the constant-rate penalisation and apply the
+ordinary change of variable transformation
+π(τb) = λ exp(−λd(τb))
+
+∂d(τb)
+∂τb
+ .
+Formulating this expression out and setting θ = λ
+p
+(n −1)τ0, where λ is chosen so that θ is kept constant
+23
+
+
+<!-- PAGE 24 -->
+in the limit τ0 →∞, we obtain a type-2 Gumbel distribution[13]
+π(τb) = θ
+2τ −3/2
+b
+exp
+
+−θτ −1/2
+b
+
+.
+as prior for τb.
+C.2. Mixing parameter φ
+To derive the PC prior for φ, we assume that Q⋆≥0 and deﬁne the covariance matrices for the base and
+ﬂexible models as Σbase = I and Σﬂex(φ) = (1 −φ) I + φQ−
+⋆, respectively. The resulting Kullback-Leibler
+divergence is
+KLD(N(0, Σﬂex(φ)) | N(0, Σbase)) = 1
+2(trace(Σﬂex(φ)) −n −log |Σﬂex(φ)|)
+= nφ
+ 1
+ntrace(Q−1
+⋆) −log |(1 −φ)I + φQ−1
+⋆|
+
+.
+The computation of the trace is quick when Q⋆is sparse [30]. The determinant can be computed as
+|(1 −φ)I + φQ−1
+⋆| = Qn
+i=1(1 −φ + φ˜γi), where {γi} denote the eigenvalues of Q⋆, and ˜γi = 1/γi [13].
+As the given precision matrix Q⋆is singular with rank deﬁciency 1, one of the eigenvalues is zero. This
+implies that ˜γi = 1/γi if γi > 0, or else ˜γi = 0. We can avoid calculating eigenvalues if the dimension is
+high, see Appendix A3 of Simpson et al. [13] for details.
+24

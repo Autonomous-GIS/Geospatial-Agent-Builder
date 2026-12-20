@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')); x=x[(x.state_fips==53)&(x.county_fips==33)&(pd.to_datetime(x.date_local).dt.year==2024)]; print(x[(x.site_num==57)&(x.date_local=='2024-01-01')][['poc','sample_duration','pm25_daily_mean','observation_count']].to_string(index=False)); print(x[(x.site_num==30)&(x.date_local=='2024-01-01')][['poc','sample_duration','pm25_daily_mean','observation_count']].to_string(index=False))

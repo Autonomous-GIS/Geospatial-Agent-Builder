@@ -1,0 +1,2 @@
+import os,subprocess
+ws=os.environ['AGENT_WORKSPACE']; p=subprocess.run(['python',os.path.join(ws,'analysis.py')],capture_output=True,text=True,timeout=180); print('exit',p.returncode,'stdout',p.stdout,'stderr',p.stderr[-2000:]); note=open(os.path.join(ws,'decision_note.md')).read(); print('words',len(note.split())); print(note[:900])

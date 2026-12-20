@@ -1,0 +1,248 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_gnlv__6t/skills/python-proportional-symbol-mapping_r001/SKILL.md",
+    "skill_sha256": "ef7b3c4c1a3e212d07e57af0b5b7ca52fd70f936226573f34d0822af9d59b204",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "fb47476dc509e4985b9f007592a262169c17ad8231f3a52fe7005818c988e0f0",
+      "proportional.py": "133166cbbcd3ec61bcce6e995cc8ab1d44ed853e7614865dd9d7d11ab6253e62",
+      "proportional_cases.json": "3a5e88f90316ef7d2db4b907ecf0574bdf6a7d740ce28f627fba26000f3b7777"
+    },
+    "goal_sha256": "64487650e9d951fdc9908c37ec8a1b1a93bef1152e4967af55e6ce5aeca79e7b",
+    "rule_sha256": "068ad7b36e3322e804f1fa979a04ac725e7f2230966503a7d10aa0a94d3dc45d",
+    "limitations": [
+      "Executable checks are self-authored arithmetic/boundary cases only; no independently supplied references, external cartographer review, or blinded task evaluation was available.",
+      "No end-to-end map was rendered or visually reviewed in this build; recommendations for CRS, joins, overlap, legends, and exported artifacts require validation with the future task's actual data and installed GIS stack.",
+      "API sources include a GeoPandas 0.11 versioned page and a development snapshot plus Matplotlib stable docs; verify package-version behavior before relying on optional arguments.",
+      "This guide does not validate source data, geographic placement, statistical denominators, projection suitability for a particular region, or accessibility."
+    ],
+    "export_hashes": {
+      "SKILL.md": "ef7b3c4c1a3e212d07e57af0b5b7ca52fd70f936226573f34d0822af9d59b204",
+      "proportional.py": "133166cbbcd3ec61bcce6e995cc8ab1d44ed853e7614865dd9d7d11ab6253e62",
+      "proportional_cases.json": "3a5e88f90316ef7d2db4b907ecf0574bdf6a7d740ce28f627fba26000f3b7777"
+    }
+  },
+  "goal": {
+    "title": "Python proportional-symbol mapping",
+    "purpose": "Create reusable guidance for a Python-based GIS agent to make defensible proportional-symbol maps, choosing symbol semantics, scaling, data handling, and visual/technical verification based on user intent and available data.",
+    "intended_tasks": [
+      "Interpret mapping intent and select proportional versus graduated/normalized symbol methods",
+      "Prepare and validate spatial/tabular inputs and joins",
+      "Choose an area- or radius-proportional point-symbol scale and handle zeros, negatives, skew and outliers",
+      "Implement maps in common Python GIS/plotting stacks",
+      "Assess legibility, uncertainty, geographic context and output correctness"
+    ],
+    "context": "Assume a future GIS agent uses Python, likely GeoPandas with Matplotlib or a web mapping library, but must adapt to actual installed tools and requested output. No hidden input schema or specific example is assumed. This is a reusable cartographic capability, not a demand for one fixed workflow.",
+    "limits": [
+      "Does not replace domain-specific statistical analysis, geocoding validation, projection suitability review, or accessibility/user testing.",
+      "Do not infer causal meaning from symbolized values; map only the measure and geography supplied.",
+      "Do not imply proportional circles are appropriate for signed values, rates, or categorical values without a justified transformation or different method.",
+      "Software APIs and defaults vary by package/version; inspect installed versions and test signatures when necessary.",
+      "Do not impose arbitrary universal symbol-size thresholds, projection, or classification choices; explain tradeoffs and verify against the map's purpose."
+    ],
+    "decisions": [
+      {
+        "id": "method",
+        "question": "Does the data and communicative intent call for proportional symbols, and what geographic mark best represents each observation?",
+        "why_it_matters": "A valid scale cannot rescue a mismatched mapping method, duplicate geography, or ambiguous measure.",
+        "verification": "Confirm value meaning, unit, aggregation, geography, spatial join cardinality and mark placement against source data and map purpose."
+      },
+      {
+        "id": "scale",
+        "question": "How should values map to symbol size, especially area versus radius, zero/negative values, and skew/outliers?",
+        "why_it_matters": "Confusing area and diameter produces materially misleading comparisons; signed or skewed data can be illegible or semantically invalid.",
+        "verification": "Calculate representative symbol areas/diameters from known input values; inspect size ordering, zeros, signs, outliers and legend values."
+      },
+      {
+        "id": "implementation",
+        "question": "How should spatial data, rendering library, layer order, projection and output be handled in Python?",
+        "why_it_matters": "Common GIS failures include bad joins/CRS, obscured or clipped marks, misleading basemaps, and version-specific sizing APIs.",
+        "verification": "Check CRS and join counts, inspect rendered map at target size, confirm output dimensions/resolution and reopen/export artifact."
+      },
+      {
+        "id": "communication",
+        "question": "How should legends, overlap, visual hierarchy, uncertainty, and geographic context be handled?",
+        "why_it_matters": "Readers must compare values accurately without mistaking symbol size, overlap, or context for data patterns.",
+        "verification": "Compare legend symbol areas against actual marks; inspect crowded areas, visibility and boundary conditions; ensure source, units and caveats are stated."
+      }
+    ]
+  },
+  "rules": {
+    "select-mark-method": {
+      "id": "select-mark-method",
+      "decision_id": "method",
+      "trigger": "When selecting a thematic encoding for a single quantitative observation per location or area.",
+      "action": "Use unclassed proportional symbols to emphasize totals/counts or magnitude at point locations; for area-aggregated data, represent each polygon's value at an explicit point (often a representative/interior point) over the polygon context, or use a choropleth if the objective is areal rate/intensity. Prefer graduated symbols only when class comparison is intentionally more important than exact ratios. Check that the measure, unit, aggregation level, geography, and one-record-per-feature relationship are coherent before mapping.",
+      "limits": "A rate/percentage should not be shown as a total-sized bubble without explicit intent; rates generally suit choropleths. Proportional symbol size cannot inherently communicate sign. Do not use symbol size to imply density unless the mapped quantity and denominator support that interpretation. Avoid classing while describing the map as exactly proportional.",
+      "evidence": [
+        {
+          "source_id": "src_fb4dae71ddb35b31",
+          "text_sha256": "2f177605f8cbb3cb6aaa412ea349d153b39a18bbf421a03937bfb49fddcc78b1",
+          "quote": "proportional symbols represent quantitative values as a series of unclassed symbols, sized according to each specific value.",
+          "url": "https://pro.arcgis.com/en/pro-app/3.0/help/mapping/layer-properties/proportional-symbology.htm",
+          "title": "Proportional symbols\u2014ArcGIS Pro | Documentation"
+        },
+        {
+          "source_id": "src_d6ac700d40ae434f",
+          "text_sha256": "ac073cf466056fdbaaba528b1632a3d0ee2fcd34ba808aa1caff1ba9ffd5ec8f",
+          "quote": "Normally, the rule of thumb is: \n\u2013 raw values for discrete point features\n\u2013 derived for data aggregated by discrete areal unit",
+          "url": "https://people.brandonu.ca/wiseman/files/Topic-9-Proportional-Symbol-Mapping-3.pdf",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Audit the attribute definition and units, row/feature key cardinality, aggregation and missingness; compare the stated map purpose with the chosen variable and mark. Confirm joins have no unexpected duplicate keys or dropped features."
+    },
+    "scale-area-not-diameter": {
+      "id": "scale-area-not-diameter",
+      "decision_id": "scale",
+      "trigger": "When converting nonnegative quantitative magnitudes into circular or other similar proportional symbols in a static Matplotlib/GeoPandas plot.",
+      "action": "Make symbol area proportional to value. For circles, radius/diameter is proportional to the square root of value. In Matplotlib scatter use `s = area_factor * value` (points squared) rather than passing a radius-like value directly; for APIs that accept a linear diameter use `diameter = diameter_factor * sqrt(value)`. Choose a transparent scale anchor, `area_factor = max_area_points2 / max_value`, and use one consistent factor for all features and legend symbols.",
+      "limits": "This is relative scaling of a nonnegative ratio-scale quantity, not a conversion to ground dimensions. Exclude or specially encode missing values; zero has zero area and may need a distinct zero marker/annotation. Do not apply to negative values as raw sizes; encode sign separately or use another method. Using fixed maximum area is a deliberate capped visual scale, not the same as unbounded absolute symbol dimensions. Any nonlinear compensation (e.g. Flannery) changes literal area ratios and must be disclosed, justified, and kept consistent with legend.",
+      "evidence": [
+        {
+          "source_id": "src_d6ac700d40ae434f",
+          "text_sha256": "ac073cf466056fdbaaba528b1632a3d0ee2fcd34ba808aa1caff1ba9ffd5ec8f",
+          "quote": "Area1/Area2 = Value1/Value2",
+          "url": "https://people.brandonu.ca/wiseman/files/Topic-9-Proportional-Symbol-Mapping-3.pdf",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_d6ac700d40ae434f",
+          "text_sha256": "ac073cf466056fdbaaba528b1632a3d0ee2fcd34ba808aa1caff1ba9ffd5ec8f",
+          "quote": "R1 / R2 = [(Value1)/(Value2)]1/2",
+          "url": "https://people.brandonu.ca/wiseman/files/Topic-9-Proportional-Symbol-Mapping-3.pdf",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_69e5f1c2b81a0302",
+          "text_sha256": "c1ffb9f272b26497f7dbde4dbaf9e94e3da259d8ecf7841690e1bb08fc577845",
+          "quote": "The marker size in points**2 (typographic points are 1/72 in.).",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "title": "Matplotlib 3.11.1 documentation"
+        }
+      ],
+      "verification": "For test values such as 1 and 4, confirm calculated marker areas have ratio 1:4 while diameters have ratio 1:2. Check nonnegativity, finiteness, monotonic ordering, zero/missing handling, and that the actual/legend marker sizing uses the same scale."
+    },
+    "spatial-join-render-verify": {
+      "id": "spatial-join-render-verify",
+      "decision_id": "implementation",
+      "trigger": "When assembling a Python GIS proportional-symbol map from spatial features and attributes, especially after joins or combining layers.",
+      "action": "Validate geometry types, unique geography key, join cardinality and value missingness before plotting. Ensure every layer has known CRS; use `to_crs()` to transform coordinates to a common map CRS (never use `set_crs()` as a transformation). For polygon observations, choose a representative point that lies within each polygon rather than blindly using centroid where it may fall outside, unless centroid placement is intended. GeoPandas `plot(markersize=...)` applies to point geometries; for precise size and legend control use Matplotlib `scatter(x,y,s=...)` in a projected display coordinate system. Draw base/context layers first and bubbles afterward; control clipping, marker edge width, transparency and draw order. Inspect installed API/version; export then reopen/check the final artifact.",
+      "limits": "Matplotlib scatter `s` is a display area in points squared, not a ground area or map coordinate; setting a projected CRS does not turn those screen markers into real-world circles. If the objective is actual geographic footprint, use a suitable projection and a GIS symbol system with ground-size semantics, not scatter. No universal projection fits all extents; select for the region and use equal-area when comparing actual ground areas. Avoid marker overlap masking small features; use transparency, outlines, offsets/insets, aggregation or interaction only if they preserve positional meaning and disclose alterations.",
+      "evidence": [
+        {
+          "source_id": "src_69f88703749eaa69",
+          "text_sha256": "9af9116f9646cedeed3eea38bc1147c7a361e3a5e63d9c34426a3a19f210a7c3",
+          "quote": "Only applies to point geometries within a frame.",
+          "url": "https://geopandas.org/en/v0.11.0/docs/reference/api/geopandas.GeoDataFrame.plot.html",
+          "title": "GeoPandas 0.11.0+0.g1977b50.dirty documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "re-projected using the\nGeoDataFrame.to_crs()\ncommand:",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "https://geopandas.org/en/stable/docs/user_guide/projections.html"
+        },
+        {
+          "source_id": "src_69e5f1c2b81a0302",
+          "text_sha256": "c1ffb9f272b26497f7dbde4dbaf9e94e3da259d8ecf7841690e1bb08fc577845",
+          "quote": "If the linewidth is greater than 0 and the edgecolor is anything",
+          "url": "https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.scatter.html",
+          "title": "Matplotlib 3.11.1 documentation"
+        }
+      ],
+      "verification": "Assert CRS is defined and equivalent after transformation; compare matched IDs/row counts before and after join and document unmatched/null records. Check sample point-in-polygon semantics when representing polygons. Confirm scatter area vector equals the intended size scale. Inspect PNG/PDF at target output dimensions for shifted layers, clipping, occlusion, border inflation and readable legend."
+    },
+    "legend-overlap-communication": {
+      "id": "legend-overlap-communication",
+      "decision_id": "communication",
+      "trigger": "When designing the map's legend and final symbol appearance, especially with a wide value range, zeros, nulls, or dense locations.",
+      "action": "Include a size legend with a few labeled representative values and the unit; construct circles using the same scaling function as the map. Label the mapped quantity, population/time frame, source, aggregation/geography and any missing or excluded values. Explicitly distinguish zero from unavailable; zero may be invisible at its mathematically correct size. Limit extra visual channels, using color sparingly for a separate meaningful variable or sign. Order drawing so smaller marks remain visible, use restrained transparency/outline, and if overlap prevents comparison consider an inset, aggregation, interaction or a different method while avoiding deceptive displacement. Review at intended display/print scale; a mathematically correct proportional map may still be unreadable.",
+      "limits": "Graduated/range-graded circles improve readability in some cases but break exact proportionality and must be described as classed. Perceptual compensation (including Flannery) alters raw area ratios; not a default, and if used disclose method and make legend consistent. Do not solve overlap by obscuring the mapped measurement, selectively dropping observations, or presenting false position. No universal number of legend values or symbol diameter is assumed.",
+      "evidence": [
+        {
+          "source_id": "src_d6ac700d40ae434f",
+          "text_sha256": "ac073cf466056fdbaaba528b1632a3d0ee2fcd34ba808aa1caff1ba9ffd5ec8f",
+          "quote": "Three representative symbols best",
+          "url": "https://people.brandonu.ca/wiseman/files/Topic-9-Proportional-Symbol-Mapping-3.pdf",
+          "title": "Untitled"
+        },
+        {
+          "source_id": "src_fb4dae71ddb35b31",
+          "text_sha256": "2f177605f8cbb3cb6aaa412ea349d153b39a18bbf421a03937bfb49fddcc78b1",
+          "quote": "map readers to underestimate the size of proportional circles",
+          "url": "https://pro.arcgis.com/en/pro-app/3.0/help/mapping/layer-properties/proportional-symbology.htm",
+          "title": "Proportional symbols\u2014ArcGIS Pro | Documentation"
+        }
+      ],
+      "verification": "Numerically compare each legend marker's s/area to the same scale formula as map symbols; render legend and map together. Inspect dense clusters and largest/smallest symbols at final output size, distinguish zero/null visually and in labels, and ensure no missing/overlapping marks invalidate comparisons."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "ratio_and_order",
+          "reference": "Self-authored arithmetic oracle: s is chosen as max_area * v / max(v), so area ratio 1:4 and output is monotone.",
+          "origin": "builder_authored",
+          "expected": [
+            0,
+            25,
+            100
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0.0,
+            25.0,
+            100.0
+          ]
+        },
+        {
+          "id": "empty_values",
+          "reference": "Self-authored boundary case; empty input yields empty output without max() failure.",
+          "origin": "builder_authored",
+          "expected": [],
+          "passed": true,
+          "execution_ok": true,
+          "actual": []
+        },
+        {
+          "id": "all_zero",
+          "reference": "Self-authored invariant: zero values have zero mathematical marker area.",
+          "origin": "builder_authored",
+          "expected": [
+            0,
+            0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/proportional.py": "133166cbbcd3ec61bcce6e995cc8ab1d44ed853e7614865dd9d7d11ab6253e62"
+      },
+      "suite_sha256": "232fefe5020963621a3846c3e61e1526726458ca0e9439d7dce9f098527e8fdc",
+      "draft_sha256": "fb47476dc509e4985b9f007592a262169c17ad8231f3a52fe7005818c988e0f0",
+      "asset_hashes": {
+        "SKILL.md": "fb47476dc509e4985b9f007592a262169c17ad8231f3a52fe7005818c988e0f0",
+        "proportional.py": "133166cbbcd3ec61bcce6e995cc8ab1d44ed853e7614865dd9d7d11ab6253e62",
+        "proportional_cases.json": "3a5e88f90316ef7d2db4b907ecf0574bdf6a7d740ce28f627fba26000f3b7777"
+      },
+      "goal_sha256": "64487650e9d951fdc9908c37ec8a1b1a93bef1152e4967af55e6ce5aeca79e7b",
+      "rule_sha256": "068ad7b36e3322e804f1fa979a04ac725e7f2230966503a7d10aa0a94d3dc45d"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

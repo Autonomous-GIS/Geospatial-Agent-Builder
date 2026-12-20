@@ -1,0 +1,4 @@
+import os,pandas as pd
+from pathlib import Path
+w=Path(os.environ['AGENT_WORKSPACE']); r=pd.read_csv(w/'results.csv'); note=(w/'decision_note.md').read_text()
+print('files',[(p.name,p.stat().st_size) for p in w.iterdir() if p.name in {'results.csv','decision_note.md','analysis.py'}]);print('rows/cols',r.shape,r.columns.tolist());print('unique ids',r.GEOID.nunique(),'missing',r.isna().sum().to_dict());print('count range',r.open_hospitals_in_tract.min(),r.open_hospitals_in_tract.max(),'nearest range',r.nearest_open_hospital_distance_km.min(),r.nearest_open_hospital_distance_km.max());print('flag consistency',((r.open_hospitals_in_tract.eq(0)&r.nearest_open_hospital_distance_km.le(10))==r.no_internal_hospital_within_10km).all(),'note words',len(note.split()));print('tracts with internal',r.loc[r.open_hospitals_in_tract.gt(0),['GEOID','open_hospitals_in_tract','nearest_open_hospital_distance_km']].to_string(index=False));print('head',r.head(3).to_string(index=False))

@@ -1,0 +1,3 @@
+import os, subprocess,sys,pandas as pd, geopandas as gpd,numpy as np,shapely
+w=os.environ['AGENT_WORKSPACE']; t=subprocess.run([sys.executable,'-m','unittest','-v','test_analysis.py'],cwd=w,text=True,capture_output=True,timeout=300);print(t.returncode,t.stdout,t.stderr)
+d=pd.read_csv(os.path.join(w,'results.csv'));print(d.head().to_string(index=False));print('sum',d[['reported_length_km','spatial_within_county_km','uncovered_allocated_km','independent_reconciled_km','difference_km']].sum().to_dict()); print('diff max',d.loc[d.difference_km.abs().idxmax()].to_dict());print('diff totals abs',d.difference_km.abs().sum())

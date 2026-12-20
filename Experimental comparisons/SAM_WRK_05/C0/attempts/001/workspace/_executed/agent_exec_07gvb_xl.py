@@ -1,0 +1,2 @@
+import pandas as pd,geopandas as gpd,os
+ws=os.environ['AGENT_WORKSPACE']; print(pd.read_csv(ws+'/cluster_summary.csv').to_string(index=False)); x=gpd.read_file(ws+'/clusters.gpkg');print('\nlayer',len(x),x.crs,x.cluster_id.value_counts().to_dict(),'invalid',(~x.geometry.is_valid).sum());print(x.columns.tolist()); print('files',[(f,os.path.getsize(ws+'/'+f)) for f in ['clusters.gpkg','cluster_summary.csv','analysis.py']])

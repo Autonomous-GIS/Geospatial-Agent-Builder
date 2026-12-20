@@ -1,0 +1,276 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_qjzh0_va/skills/python-gis-polygon-representative-locations_r001/SKILL.md",
+    "skill_sha256": "b6af6e27483e137f8a306e6929150f34cfa05ccf8c7b3be4c18235d2596bc4d4",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "c6bd3b0d36d41764f5e51b45fedbf84932d785e2b1873dd08eba87138950536a",
+      "cases.json": "525c9567798a2a9eaa94fcb2871ae11bba2d466583c7237130f463353fe12fa8",
+      "representative_locations.py": "ff2b6f152e877055932f4911f64ef11a97ffd96cf4fdaf3d133e9523f6aa6a5f"
+    },
+    "goal_sha256": "e9d082031002d8e586ae68133c88eca81ca71ac15b427c40a18bd0654dfbc5fd",
+    "rule_sha256": "8fdf802c489912d66521488decbf510c2f181cae76ee0df9c705fceb020c1dfc",
+    "limitations": [
+      "Only self-authored executable checks were available; no independently supplied reference suite or unseen-task comparison was performed.",
+      "Helper was executed under Shapely 2.2.0 only; compatibility across older Shapely/GEOS and GeoPandas versions is not established.",
+      "GeoPandas batch example, CRS selection, projection edge cases, and export/reload behavior were not executed against real data.",
+      "Geometric methods do not establish semantic representativeness, population centers, accessibility, or cartographic label quality."
+    ],
+    "export_hashes": {
+      "SKILL.md": "b6af6e27483e137f8a306e6929150f34cfa05ccf8c7b3be4c18235d2596bc4d4",
+      "cases.json": "525c9567798a2a9eaa94fcb2871ae11bba2d466583c7237130f463353fe12fa8",
+      "representative_locations.py": "ff2b6f152e877055932f4911f64ef11a97ffd96cf4fdaf3d133e9523f6aa6a5f"
+    }
+  },
+  "goal": {
+    "title": "Python GIS: representative locations for polygons",
+    "purpose": "Help a Python-based GIS agent choose, compute, interpret, and validate representative locations for polygon features without conflating geometric centers, interior points, label anchors, or domain-specific sites.",
+    "intended_tasks": [
+      "Select an appropriate representative-location method for polygon data",
+      "Compute points in Python using common GIS libraries or robust geometry algorithms",
+      "Handle multipart polygons, holes, invalid geometry, CRS, and precision concerns",
+      "Validate locations geometrically and interpret results appropriately"
+    ],
+    "context": "Assume the future agent receives polygon geometries and a task objective, but the exact library, dataset, CRS, and meaning of 'representative' are unspecified. Distinguish geometric centroid, guaranteed interior point/point-on-surface, pole of inaccessibility/label point, and semantic representative sites. Aim for reusable guidance and use standard Python GIS tools where applicable.",
+    "limits": [
+      "Do not infer a preferred definition of representative location when task context is absent; explain choices and ask/declare assumption where possible.",
+      "No guarantee a purely geometric method corresponds to a population, access, administrative, or other semantic center.",
+      "Avoid assuming a specific coordinate reference system, geometry validity, or library version.",
+      "Scope is polygon representative locations, not full GIS workflow or cartographic label placement."
+    ],
+    "decisions": [
+      {
+        "id": "method_selection",
+        "question": "Which point method meets the task's meaning of representative, and what tradeoffs matter?",
+        "why_it_matters": "A centroid may lie outside a concave polygon or in a hole, while an interior point, label anchor, and semantic site answer different questions.",
+        "verification": "Compare chosen method's stated guarantees with the objective; test points against source geometries and targeted counterexamples such as concave, holed, and multipart polygons."
+      },
+      {
+        "id": "geometry_crs",
+        "question": "How should geometry validity, multipart structure, CRS, and units be handled before computation?",
+        "why_it_matters": "Invalid coordinates or inappropriate CRS/units can produce errors, misleading measurements, or incorrect interpretations.",
+        "verification": "Inspect CRS and geometry types/validity; verify transformations and units; test empty, invalid, multipart, and geographic-coordinate cases."
+      },
+      {
+        "id": "implementation_validation",
+        "question": "How to implement and verify representative points in Python, including expected outputs and failure cases?",
+        "why_it_matters": "Library APIs differ in guarantees and semantics, and apparently successful outputs may not meet the task's spatial condition.",
+        "verification": "Consult official documentation and test implementations for containment/intersection against source geometry, output type/count, missing values, and edge cases."
+      }
+    ]
+  },
+  "rules": {
+    "choose_geometric_method": {
+      "id": "choose_geometric_method",
+      "decision_id": "method_selection",
+      "trigger": "When a polygon location is requested but the task does not specify a semantic target, or specifies geometric center, interior point, or label anchor.",
+      "action": "Do not call all outputs a centroid. Choose centroid for geometric center of mass; point_on_surface/representative_point for a point that intersects/occupies the polygon; maximum inscribed circle center (pole of inaccessibility) for a compact label anchor. For multipart geometries, centroid is area-weighted across parts; interior point can lie in any component; the pole maximizes distance from boundary, not population or accessibility.",
+      "limits": "Centroid is not guaranteed to lie inside a concave polygon or outside holes. A representative point is not necessarily central or stable between versions. MIC is approximate to tolerance and is a planar shape criterion. None of these provides a semantic/economic/accessibility center.",
+      "evidence": [
+        {
+          "source_id": "src_1eb761217379c45a",
+          "text_sha256": "cefe40192560639bc5abfa3c85275ed0ee8ca758d5598c7b64eb53db7090847b",
+          "quote": "For multipolygons the centroid is weighted by the area of each polygon.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.centroid.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.centroid.html"
+        },
+        {
+          "source_id": "src_0ba6f29acf9127c5",
+          "text_sha256": "fbc5419eb8e0329c04940f7ac37eb58d5beb8e3c813505bfa410d6f3dbf32202",
+          "quote": "Return a point that intersects an input geometry.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.point_on_surface.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.point_on_surface.html"
+        },
+        {
+          "source_id": "src_0836e45facb59b6b",
+          "text_sha256": "151069d05fb27ff5b6b08b78e09653eea53c73f20d08c85c9ffb21e626367e40",
+          "quote": "Find the largest circle that is fully contained within the input geometry.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.maximum_inscribed_circle.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.maximum_inscribed_circle.html"
+        }
+      ],
+      "verification": "Confirm method semantics match the task, then test the point against source geometry (covers for interior/contact), compare centroid containment on concave/holed counterexamples, and for MIC inspect its radius/clearance and tolerance in projected units."
+    },
+    "preflight_polygon_geometry": {
+      "id": "preflight_polygon_geometry",
+      "decision_id": "geometry_crs",
+      "trigger": "Before representative-location computations, particularly for untrusted, geographic, invalid, empty, multipart, or repaired inputs.",
+      "action": "Check CRS metadata, geometry type, emptiness, and validity. Keep original geometries. For invalid polygons, decide repair semantics explicitly (for example shapely.make_valid), then inspect repaired geometry type, component count, area, and whether meaning changed; do not silently buffer(0) or assume a repair preserves intended boundaries. Use a suitable local projected CRS for distance/tolerance-based label-point calculations; transform results back only after computation if output CRS requires it.",
+      "limits": "Shapely operates on planar coordinates and cannot infer a GeoDataFrame CRS. Coordinates in degrees make Euclidean area/distance and MIC tolerance unsuitable as ground distances. Reprojection transforms vertices and treats segments as straight lines in source projection; dateline/projection-boundary cases need special handling. Repair may return non-polygonal or multipart results.",
+      "evidence": [
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "Repair invalid geometries.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html"
+        },
+        {
+          "source_id": "src_61a165a9208fb182",
+          "text_sha256": "ef7c2b30076f483797d9b1382d667b67770e08595c3aff2eb38d46d4263febdb",
+          "quote": "It assumes that holes and shells are correctly categorized in the input geometry.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.make_valid.html"
+        },
+        {
+          "source_id": "src_fa691503e6ccb23f",
+          "text_sha256": "fe93d71c2819fe2bb83efb4524289b069d2662ca296d2c5c5f4fef010c9bed2e",
+          "quote": "All segments joining points are assumed to be lines in the current projection, not geodesics.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.to_crs.html",
+          "title": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.to_crs.html"
+        }
+      ],
+      "verification": "Confirm a known/declared CRS, validate before and after any repair, inspect output geometry type and area/component changes, and test output in original source CRS using covers/intersects. For geographic or dateline-spanning data, check the chosen projection and transformed shape visually or against authoritative geodesic expectations."
+    },
+    "implementation_validation": {
+      "id": "implementation_validation",
+      "decision_id": "implementation_validation",
+      "trigger": "When implementing a batch or single representative point using Shapely/GeoPandas, or when reporting output correctness.",
+      "action": "For GeoPandas, use `gdf.geometry.centroid` for centroid and `.representative_point()` for a cheap intersecting point; keep the feature index/ID and construct a new GeoDataFrame with the same CRS. For Shapely 2.1+, `shapely.maximum_inscribed_circle(poly, tolerance=...)` returns a two-point LineString, so take its first coordinate/point as MIC center (not the LineString as a point). Explicitly handle null/empty and invalid geometries and enforce output one point per source feature if that is the intended cardinality.",
+      "limits": "API availability differs by Shapely/GEOS versions: maximum_inscribed_circle is documented as added in Shapely 2.1.0; avoid assuming it exists in older installs. Geometry operations are planar. Do not silently skip rows, repair invalid data, or convert multipart input into independent output rows unless requested.",
+      "evidence": [
+        {
+          "source_id": "src_0836e45facb59b6b",
+          "text_sha256": "151069d05fb27ff5b6b08b78e09653eea53c73f20d08c85c9ffb21e626367e40",
+          "quote": "Returns a two-point linestring, with the first point at the center of the inscribed circle and the second on the boundary of the inscribed circle.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.maximum_inscribed_circle.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.maximum_inscribed_circle.html"
+        },
+        {
+          "source_id": "src_0836e45facb59b6b",
+          "text_sha256": "151069d05fb27ff5b6b08b78e09653eea53c73f20d08c85c9ffb21e626367e40",
+          "quote": "Added in version 2.1.0.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.maximum_inscribed_circle.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.maximum_inscribed_circle.html"
+        },
+        {
+          "source_id": "src_1eb761217379c45a",
+          "text_sha256": "cefe40192560639bc5abfa3c85275ed0ee8ca758d5598c7b64eb53db7090847b",
+          "quote": "Compute the geometric center (center-of-mass) of a geometry.",
+          "url": "https://shapely.readthedocs.io/en/stable/reference/shapely.centroid.html",
+          "title": "https://shapely.readthedocs.io/en/stable/reference/shapely.centroid.html"
+        }
+      ],
+      "verification": "Check output type, row count and feature IDs; verify expected point geometry and `polygon.covers(point)` (or `intersects` for boundary allowed) against the exact geometry used. For MIC verify it is the first point of the returned line, report tolerance/CRS units, and test `covers` and distance to boundary."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "concave_interior",
+          "reference": "Self-authored invariant: Shapely point_on_surface result must be a covered Point for valid polygon; verified with Shapely 2.2.0.",
+          "origin": "builder_authored",
+          "expected": {
+            "is_point": true,
+            "covered": true,
+            "is_empty": false
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "is_point": true,
+            "covered": true,
+            "is_empty": false
+          }
+        },
+        {
+          "id": "concave_centroid_may_be_outside",
+          "reference": "Self-authored geometric counterexample: this L polygon's area centroid lies in its missing upper-right corner; independently checked with Shapely 2.2.0.",
+          "origin": "builder_authored",
+          "expected": {
+            "is_point": true,
+            "covered": false,
+            "is_empty": false
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "is_point": true,
+            "covered": false,
+            "is_empty": false
+          }
+        },
+        {
+          "id": "hole_interior",
+          "reference": "Self-authored invariant: output on polygon area must be covered, excluding hole; verified with Shapely 2.2.0.",
+          "origin": "builder_authored",
+          "expected": {
+            "is_point": true,
+            "covered": true,
+            "is_empty": false
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "is_point": true,
+            "covered": true,
+            "is_empty": false
+          }
+        },
+        {
+          "id": "empty_geometry",
+          "reference": "Self-authored API contract: helper returns None for empty geometry; verified with Shapely 2.2.0.",
+          "origin": "builder_authored",
+          "expected": {
+            "is_point": false,
+            "covered": false,
+            "is_empty": true
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "is_point": false,
+            "covered": false,
+            "is_empty": true
+          }
+        },
+        {
+          "id": "invalid_not_silently_repaired",
+          "reference": "Self-authored safety contract: invalid bow-tie input raises ValueError rather than being silently repaired; verified with Shapely 2.2.0.",
+          "origin": "builder_authored",
+          "expected": true,
+          "passed": true,
+          "execution_ok": true,
+          "actual": true
+        },
+        {
+          "id": "mic_center_covered",
+          "reference": "Self-authored MIC invariant: first point of Shapely maximum_inscribed_circle line is a covered Point; verified with Shapely 2.2.0.",
+          "origin": "builder_authored",
+          "expected": {
+            "is_point": true,
+            "covered": true,
+            "is_empty": false
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "is_point": true,
+            "covered": true,
+            "is_empty": false
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/representative_locations.py": "ff2b6f152e877055932f4911f64ef11a97ffd96cf4fdaf3d133e9523f6aa6a5f"
+      },
+      "suite_sha256": "81864fc0a641bfd9b3d8cc021f197f2fa6285f95333f1db3169fdcecca935b3d",
+      "draft_sha256": "c6bd3b0d36d41764f5e51b45fedbf84932d785e2b1873dd08eba87138950536a",
+      "asset_hashes": {
+        "SKILL.md": "c6bd3b0d36d41764f5e51b45fedbf84932d785e2b1873dd08eba87138950536a",
+        "cases.json": "525c9567798a2a9eaa94fcb2871ae11bba2d466583c7237130f463353fe12fa8",
+        "representative_locations.py": "ff2b6f152e877055932f4911f64ef11a97ffd96cf4fdaf3d133e9523f6aa6a5f"
+      },
+      "goal_sha256": "e9d082031002d8e586ae68133c88eca81ca71ac15b427c40a18bd0654dfbc5fd",
+      "rule_sha256": "8fdf802c489912d66521488decbf510c2f181cae76ee0df9c705fceb020c1dfc"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

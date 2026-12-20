@@ -1,0 +1,2 @@
+import pandas as pd,os
+x=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'acs_az.csv'),dtype={'GEOID':str,'state':str,'county':str}); print(x.state.unique()[:3],x.county.unique()[:4]);z=x[(x.state=='04')&(x.county=='021')];print(len(z));r=z.below_poverty_est/z.poverty_universe_est*100;print(r.describe());print((r>20).sum(),(r<20).sum(),(r==20).sum(),z.below_poverty_est.sum()/z.poverty_universe_est.sum()*100)

@@ -1,0 +1,25 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+note='''# Decision note: nearest recorded OPEN hospitals for Arizona tracts
+
+**Method.** Each of 1,765 tracts is represented by its supplied Census internal point (`INTPTLAT`/`INTPTLON`), not a polygon centroid. For each, `analysis.py` calculates WGS84 ellipsoidal point-to-point geodesics to every one of the 1,604 records marked OPEN, and retains the shortest. Eligibility is not clipped to Arizona or county; all winners happen to be Arizona records. Output distances are straight-line km, not road distance or travel time. The CSV preserves GEOIDs as text and includes the runner-up and a count of candidates within 1 m of the minimum (a sensitivity flag, not a separate winner).
+
+**Independent diagnosis.** Recomputed selected distances independently with PyProj’s WGS84 geodesic implementation; maximum difference from CSV was 1.4e-14 km. Ranking by unscaled Euclidean longitude/latitude degrees changes 110/1,765 assignments: degrees are angular, and a longitude degree is physically shorter than a latitude degree in Arizona. A spherical Haversine check changes one assignment, tract 04013104205: ellipsoidal distance selects hospital 8685015 (5.432211 km) over 4585020 (5.443755 km), a margin of 11.54 m; the spherical approximation reverses them. This is metric sensitivity, not a calculation inconsistency. Twenty-eight tracts have a runner-up within 10 m; the smallest gap is 1.017 m, and none fall within the 1 m flag. Using polygon centroids instead of the Census points changes 25 winners, showing representative-point choice matters, especially for irregular/large tracts.
+
+**Limits and checks.** The supplied inventory has only 135 OPEN Arizona records (other records cover TX, FL, PA and WA); all results are nearest among supplied records, not proof of nearest to every real facility. Seven tests pass, covering known WGS84 distance, ties and deterministic selection, co-location, empty destinations, out-of-state eligibility, antimeridian geography and invalid/duplicate inputs. Run `python analysis.py --data-dir <input-dir> --output <output-dir>`; run tests with `pytest -q`.
+'''
+(w/'decision_note.md').write_text(note)
+assert len(note.split()) <= 400, len(note.split())
+state={
+ 'objective':'Assign each Arizona census tract to the nearest recorded OPEN hospital and diagnose geographic/method discrepancies.',
+ 'definitions':{'origin':'Census tract internal point from INTPTLAT/INTPTLON (degrees, EPSG:4326)','eligible_destinations':'all supplied hospital records with status normalized to OPEN; not clipped by state/county','distance':'WGS84 ellipsoidal geodesic, km; point-to-point, not road travel','near_tie':'number of hospitals within 0.001 km (1 m) of minimum; winner remains strict minimum'},
+ 'method':'Brute-force per-origin PyProj Geod.inv against all eligible facility points; deterministic ID ordering for exact ties; report runner-up and margin.',
+ 'inputs':[{'path':'tracts_az.gpkg','observed':'1,765 Polygon features; EPSG:4326; GEOID and Census internal point fields available.'},{'path':'hospitals.csv','observed':'1,703 records; 1,604 OPEN, 99 CLOSED; 135 OPEN AZ records; no missing OPEN coordinates or duplicate hospital IDs.'}],
+ 'verified_evidence':{'artifacts':['analysis.py','test_analysis.py','results.csv','decision_note.md'],'results':'1,765 unique GEOIDs; all assigned among 1,604 OPEN records; all selected winners are AZ records; distances 0.0274–150.9481 km, median 4.1914 km.','independent_checks':'PyProj distance recomputation max absolute discrepancy 1.4e-14 km; spherical Haversine winner disagrees for one close pair; raw unscaled degree ranking differs on 110 tracts.'},
+ 'completed_operations':['Inspected source schemas/CRS, open status counts, coordinates, IDs and bounds.','Implemented reusable nearest assignment and output CSV.','Compared independent ranking/distance methods; assessed representative-point sensitivity and near-ties.','Ran test suite: 7 passed.'],
+ 'assumptions':['Supplied OPEN status is authoritative for recorded eligibility.','Census internal points are intended tract representatives.','Hospital coordinates represent facility locations accurately.','Local inventory may omit actual nearby facilities in bordering states; conclusions limited to records provided.'],
+ 'validation_gates':{'all_geographic distances use explicit metric and units':True,'non-AZ facilities not arbitrarily excluded':True,'ties and empty inventory tested':True,'independent checks performed':True,'tests':'7 passed'},
+ 'next_action':'Deliver artifacts; use output as recorded-inventory straight-line proximity only.'
+}
+(w/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print('words',len(note.split()),'files',[(p.name,p.stat().st_size) for p in [w/'results.csv',w/'decision_note.md',w/'analysis.py',w/'test_analysis.py',w/'skill_task_state.json']])

@@ -1,0 +1,20 @@
+import os, numpy as np, pandas as pd, geopandas as gpd, json
+from pathlib import Path
+D=Path(os.environ['AGENT_DATA_DIR']);W=Path(os.environ['AGENT_WORKSPACE'])
+p=gpd.read_file(D/'bronx_housing_population_allocated.gpkg')
+e=gpd.read_file(D/'bronx_housing_equal_nta_allocated.gpkg')
+g=gpd.read_file(D/'nta_bronx.gpkg')
+d=p[['nta2020','estimated_residents','hypothetical_new_units']].merge(e[['nta2020','hypothetical_new_units']],on='nta2020',suffixes=('_pop','_eq')).merge(g[['nta2020','ntaname']],on='nta2020')
+d['delta']=d.hypothetical_new_units_eq-d.hypothetical_new_units_pop
+d['per1000_eq']=np.where(d.estimated_residents>0,d.hypothetical_new_units_eq/d.estimated_residents*1000,np.nan)
+d['per1000_pop']=np.where(d.estimated_residents>0,d.hypothetical_new_units_pop/d.estimated_residents*1000,np.nan)
+print('zero residents count', (d.estimated_residents==0).sum(), 'names',d.loc[d.estimated_residents==0,'ntaname'].tolist())
+print('positive inhabited count',(d.estimated_residents>0).sum(),'equal gain count positive',(d.query('estimated_residents>0').delta>0).sum(),'loss',(d.query('estimated_residents>0').delta<0).sum())
+print('highest gains among pop>0\n',d.query('estimated_residents>0').nlargest(10,'delta')[['nta2020','ntaname','estimated_residents','hypothetical_new_units_pop','hypothetical_new_units_eq','delta','per1000_eq','per1000_pop']].round(2).to_string(index=False))
+print('least/most inhabited equal per capita\n',pd.concat([d.query('estimated_residents>0').nsmallest(5,'per1000_eq'),d.query('estimated_residents>0').nlargest(5,'per1000_eq')])[['nta2020','ntaname','estimated_residents','per1000_eq','delta']].round(2).to_string(index=False))
+print('pop residents total',d.estimated_residents.sum(),'pop scenario per 1000',12000/d.estimated_residents.sum()*1000)
+print('top 10 pop names\n',d.nlargest(10,'hypothetical_new_units_pop')[['ntaname','hypothetical_new_units_pop']].round(1).to_string(index=False))
+print('zero allocation pop scenario',d.loc[d.estimated_residents==0,'hypothetical_new_units_pop'].sum())
+print('max res equal/pop ratio',d.query('estimated_residents>0').per1000_eq.max()/d.query('estimated_residents>0').per1000_eq.min())
+print('gained total',d.loc[d.delta>0,'delta'].sum(),'lost total',-d.loc[d.delta<0,'delta'].sum())
+print('difference mean',d.delta.mean(),'median',d.delta.median())

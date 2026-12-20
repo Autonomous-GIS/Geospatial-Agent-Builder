@@ -1,0 +1,5 @@
+import os, geopandas as gpd, pandas as pd
+w=os.environ['AGENT_WORKSPACE']; gp=gpd.read_file(w+'/validated_tracts.gpkg'); aud=pd.read_csv(w+'/coverage_audit.csv');
+print('gpkg',gp.shape,gp.crs,'cols',gp.columns.tolist()); print('unique',gp.GEOID.nunique(),'usable',gp.usable.sum(),'geometry-valid',gp.geometry.is_valid.all());print(gp[['GEOID','tract_name','acs_name','geo_match','usable','exclusion_reason','poverty_rate_pct_est']].head(3).to_string(index=False));
+print(aud[aud.metric.isin(['Harris tract geometries','Harris ACS records','Harris tract GEOIDs without ACS','Harris ACS GEOIDs without tract geometry','Harris income estimates unavailable','Harris zero poverty-universe estimates','Usable tracts','Usable-record population','Usable-record land area'])].to_string(index=False));
+print('files',[(f,os.path.getsize(w+'/'+f)) for f in ['validated_tracts.gpkg','coverage_audit.csv','decision_note.md','analysis.py']])

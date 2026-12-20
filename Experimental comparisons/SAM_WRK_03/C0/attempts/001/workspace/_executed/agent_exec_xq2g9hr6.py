@@ -1,0 +1,3 @@
+import os,subprocess,pathlib,pandas as pd
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']);p=subprocess.run(['python',str(ws/'analysis.py')],capture_output=True,text=True,env=os.environ.copy());print(p.returncode,p.stdout,p.stderr)
+df=pd.read_csv(ws/'results.csv');print(df.shape,df.groupby('group_id').agg(pop=('group_covered_population_est','first'),n=('GEOID','count'),rate_min=('poverty_rate','min'),rate_max=('poverty_rate','max')).to_string()); print(df[['group_id','GEOID','poverty_rate','recommended_for_field_review']].to_string(index=False))

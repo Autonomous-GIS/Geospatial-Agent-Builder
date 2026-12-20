@@ -1,0 +1,2 @@
+import os,subprocess,sys
+ws=os.environ['AGENT_WORKSPACE']; r=subprocess.run([sys.executable,os.path.join(ws,'analysis.py')],capture_output=True,text=True,timeout=180); print(r.returncode,r.stdout,r.stderr[-1000:]); print([(f,os.path.getsize(os.path.join(ws,f))) for f in os.listdir(ws) if f in ['monitor_map.png','landcover_context_map.png','mapped_values.csv','analysis.py']])

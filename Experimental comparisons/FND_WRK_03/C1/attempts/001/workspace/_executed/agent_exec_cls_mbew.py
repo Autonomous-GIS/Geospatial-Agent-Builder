@@ -1,0 +1,4 @@
+import pandas as pd,os
+r=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'county_reconciliation.csv'))
+print('pop minmax',r.population_difference_pct_of_county.min(),r.population_difference_pct_of_county.max(),'positive',sum(r.population_difference_tract_minus_county>0),'negative',sum(r.population_difference_tract_minus_county<0),'max positive',r.loc[r.population_difference_tract_minus_county.idxmax(),['county_name','population_difference_tract_minus_county','population_difference_pct_of_county']].to_dict(),'max neg',r.loc[r.population_difference_tract_minus_county.idxmin(),['county_name','population_difference_tract_minus_county','population_difference_pct_of_county']].to_dict())
+print('land pct range',r.developed_land_difference_pct_of_county.min(),r.developed_land_difference_pct_of_county.max(),'sum county independent',r.independent_developed_land_km2.sum(),'tract',r.tract_developed_land_km2.sum())

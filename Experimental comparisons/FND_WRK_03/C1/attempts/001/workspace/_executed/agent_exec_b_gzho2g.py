@@ -1,0 +1,3 @@
+import pandas as pd,os
+r=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'county_reconciliation.csv'))
+for i in [r.developed_land_difference_pct_of_county.idxmax(),r.developed_land_difference_pct_of_county.idxmin()]:print(r.loc[i,['county_name','developed_land_difference_km2_tract_minus_county','developed_land_difference_pct_of_county','independent_developed_land_km2','tract_developed_land_km2']].to_dict())

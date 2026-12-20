@@ -1,0 +1,5 @@
+import geopandas as gpd,os,json,shapely,pandas as pd,numpy as np
+from shapely.geometry import shape
+p=os.environ['AGENT_DATA_DIR']; r=gpd.read_file(p+'/roads_wa.gpkg'); f=next(x for x in json.load(open(p+'/counties.geojson'))['features'] if x['properties']['GEOID']=='53033'); c=gpd.GeoSeries([shape(f['geometry'])],crs=4326).to_crs(32610).iloc[0]; k=r[r.county_geoid.eq('53033')].copy().to_crs(32610); k['cl']=shapely.intersection(k.geometry.array,c); k['m']=shapely.length(k.cl.array); k['wkb']=[g.wkb for g in k.cl]
+d=k[k.wkb.duplicated(keep=False)].sort_values('wkb'); print('duplicate records',len(d),'unique geometries',d.wkb.nunique(),'sum lengths rows km',d.m.sum()/1000,'unique km',d.drop_duplicates('wkb').m.sum()/1000,'excess km',d.groupby('wkb').m.sum().sub(d.groupby('wkb').m.first()).sum()/1000)
+print(d[['LINEARID','FULLNAME','RTTYP','MTFCC','m']].head(20).to_string(index=False))

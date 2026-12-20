@@ -1,0 +1,3 @@
+import geopandas as gpd,os
+D=os.environ['AGENT_DATA_DIR']; a=gpd.read_file(D+'/nta_population_brooklyn.gpkg'); b=gpd.read_file(D+'/park_property_area_nta.gpkg'); b=b[b.borocode.astype(str)=='3']; j=a.merge(b[['nta2020','park_property_fraction']],on='nta2020'); print(j.nlargest(10,'age65_count_estimate')[['ntaname','age65_count_estimate','park_property_fraction']].to_string(index=False)); print('5 lowest coverage among non-null population')
+print(j[j.age65_count_estimate.notna()].nsmallest(8,'park_property_fraction')[['ntaname','age65_count_estimate','park_property_fraction']].to_string(index=False))

@@ -1,0 +1,2 @@
+import os,pandas as pd
+D=os.environ['AGENT_DATA_DIR']; a=pd.read_csv(D+'/acs_pa.csv',dtype={'GEOID':str}); print(a[a.county.astype(str).str.zfill(3)=='027'][['GEOID','NAME','poverty_universe_est','below_poverty_est']].head().to_string(index=False));print(a.GEOID.head().tolist())

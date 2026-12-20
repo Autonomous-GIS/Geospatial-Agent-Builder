@@ -1,0 +1,7 @@
+import os,pathlib
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'analysis.py'; t=p.read_text()
+t=t.replace('pooled = site_day.groupby("county_fips").site_day_mean_ug_m3_lc.mean().rename("pooled_site_day_mean_ug_m3_lc")', 'pooled = site_day.groupby("county_fips").site_day_mean_ug_m3_lc.mean().rename("pooled_site_day_mean_ug_m3_lc")\n# Descriptive tail diagnostic across observed physical-site-days; not a countywide percentile.\np95 = site_day.groupby("county_fips").site_day_mean_ug_m3_lc.quantile(0.95).rename("p95_pooled_site_day_ug_m3_lc")')
+t=t.replace('result = county_typ.join(maxima).join(max_ties).join(channel_counts).join(pooled).reset_index()', 'result = county_typ.join(maxima).join(max_ties).join(channel_counts).join(pooled).join(p95).reset_index()')
+t=t.replace('result["county_max_to_typical_ratio"] = result.extreme_max_daily_ug_m3_lc / result.typical_mean_site_year_ug_m3_lc', 'result["county_max_to_typical_ratio"] = result.extreme_max_daily_ug_m3_lc / result.typical_mean_site_year_ug_m3_lc\nresult["county_max_to_p95_site_day_ratio"] = result.extreme_max_daily_ug_m3_lc / result.p95_pooled_site_day_ug_m3_lc')
+t=t.replace('"extreme_site_year_mean_ug_m3_lc", "county_max_to_typical_ratio",\n        "pooled_site_day_mean_ug_m3_lc", "pooled_site_day_rank"]', '"extreme_site_year_mean_ug_m3_lc", "county_max_to_typical_ratio",\n        "p95_pooled_site_day_ug_m3_lc", "county_max_to_p95_site_day_ratio",\n        "pooled_site_day_mean_ug_m3_lc", "pooled_site_day_rank"]')
+p.write_text(t)

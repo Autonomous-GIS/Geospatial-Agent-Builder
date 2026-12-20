@@ -1,0 +1,9 @@
+# Decision note: King County poverty and hospital proximity
+
+**Finding.** No positive descriptive difference: higher-poverty 3.71 km vs lower-poverty 4.66 km (difference -0.95 km). This is a descriptive association check, not evidence of causation or a statistical significance test.
+
+**Method.** Among 494 King County tracts (Washington county FIPS 033), poverty rate is `below_poverty_est / poverty_universe_est`. One uninhabited tract (zero population and zero poverty denominator) was excluded because its poverty rate is undefined and it has no population weight. The county median among 494 valid, populated tracts was 6.9055%; tracts at or above it form the higher-poverty group, and those below it form the lower-poverty group. Each tract is represented by its polygon representative point. Its nearest distance is the WGS84 ellipsoidal straight-line (geodesic) distance to any facility recorded `state=WA` and `status=OPEN` in `hospitals.csv` (124 facilities). Group means weight each tract distance by `total_population_est`. The CSV includes group tract counts, population-weight sums and distance ranges.
+
+**Interpretation and limits.** This measures geometric proximity, not road distance/time or realized healthcare access. A tract point is a spatial proxy, not a population-weighted residential location. The facility list includes all recorded OPEN types, without checking a particular service, capacity, entrance, completeness, or operational date. Input dates/version metadata were not provided. No inference beyond this supplied-data comparison is warranted.
+
+**Validation.** One-to-one GEOID join; valid EPSG:4326 tract geometries; 124 eligible WA OPEN facilities; finite nonnegative distances for every included King tract; distance calculation spot-checked independently with the same geodesic solver.

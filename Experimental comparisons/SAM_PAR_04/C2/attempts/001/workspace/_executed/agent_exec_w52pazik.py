@@ -1,0 +1,14 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); w.mkdir(parents=True,exist_ok=True)
+state={
+ 'objective':'Compare mapped road length and length concentration within 500 m and 1,000 m of recorded OPEN hospitals in Centre County, Pennsylvania; assess changes in rankings.',
+ 'definitions':{'population':'hospitals.csv rows with state=PA, county=Centre, status=OPEN','support':'independent Euclidean circular buffers around recorded lon/lat points','numerator':'sum of clipped mapped road-line lengths, MTFCC vehicular road classes S1100,S1200,S1400,S1500,S1630,S1640,S1730,S1740,S1780; preserve source line representation including exact-coincident records','denominator':'nominal full-circle area pi*r^2','concentration':'road km per buffer km^2','ranking':'descending value, rank 1 highest; tied values use minimum rank','boundary':'line intersection with buffer boundary; count length once per facility buffer; no overlaps between buffers'},
+ 'selected_method':'Projected vector intersection, EPSG:32618 (UTM zone 18N); buffer and intersect all eligible lines; aggregate line fragment lengths by hospital and radius.',
+ 'inputs':[{'path':'hospitals.csv','date':'not provided','units':'latitude/longitude in decimal degrees; status and facility attributes','provenance':'local supplied input'},{'path':'roads_pa.gpkg','date':'not provided','units':'EPSG:4326 coordinates; source road attributes LINEARID, FULLNAME, RTTYP, MTFCC, state_code, county_geoid','provenance':'local supplied input'}],
+ 'evidence_paths':['/tmp/gis_run_2w3s9u6x/input/hospitals.csv','/tmp/gis_run_2w3s9u6x/input/roads_pa.gpkg'],
+ 'completed_operations':['Inspected hospital and road schemas and CRS. Identified 3 OPEN Centre County records (IDs 19316823, 20116828, 22916803). Road file has 595,975 PA features; EPSG:4326; lines. County subset has multiple MTFCC categories and exact-coincident duplicate geometries; duplicates are not silently removed.'],
+ 'unresolved_assumptions':['Input vintages/completeness are not supplied. Hospital CSV name field is the state string, not a facility name; report IDs and facility types. MTFCC class policy includes vehicular tracks/private/alley/parking lot roads, excludes pedestrian walkways and stairs. Source coincident records may inflate mapped length.'],
+ 'validation_gates':['Confirm all candidates and line geometry types; preserve length across line-buffer intersections; synthetic known-length crossing test; verify projected metre units and density conversion; check nonnegative finite results; tie ranks to density; report unfiltered/excluded-class sensitivity.'],
+ 'next_action':'Run analysis.py, inspect results and validation/sensitivity outputs, update state with artifact paths and computed values.'
+}
+(w/'skill_task_state.json').write_text(json.dumps(state,indent=2))

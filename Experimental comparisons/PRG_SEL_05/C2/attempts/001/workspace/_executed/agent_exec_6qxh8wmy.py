@@ -1,0 +1,6 @@
+from pathlib import Path
+import os,json
+ws=Path(os.environ['AGENT_WORKSPACE'])
+p=ws/'decision_note.md'; s=p.read_text(); s=s.replace('Inputs were the supplied Washington tract and road GeoPackages; all 374,761 usable Washington road lines were retained, so a road just across a county boundary can be selected. No road-class filtering was applied.','Inputs were the supplied Washington tract and road GeoPackages; all 374,761 usable Washington road lines were retained, so a road just across a county boundary can be selected. No road-class filtering was applied. UTM point scale across the tract extent is approximately 0.999619–0.999774 (under 0.04% linear scale distortion).')
+p.write_text(s)
+st=ws/'skill_task_state.json'; data=json.loads(st.read_text()); data['verified_evidence']['EPSG32610_linear_point_scale_range']=[0.9996189,0.99977359]; data['verified_evidence']['projection_scale_distortion_max_fraction']=0.0003811; data['unresolved_assumptions'].append('Source data dates and positional accuracy are not given in the supplied inputs.'); st.write_text(json.dumps(data,indent=2)); print('words',len(s.split()))

@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Compare clipped county road inventory with tract-to-OPEN-hospital proximity.
+
+Run: python analysis.py [input_dir] [output_dir]
+Inputs are read-only. Outputs results.csv and QA summary to output directory.
+"""
+from pathlib import Path
+import sys, json, os
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+
+COUNTIES = {"53033": "King", "53053": "Pierce"}
+ROAD_CRS = "EPSG:5070"       # equal-area projection for county length/area
+DISTANCE_CRS = "EPSG:32610"  # local UTM for western Washington distances
+
+
+def weighted_median(values, weights):
+    v = np.asarray(values, dtype=float); w = np.asarray(weights, dtype=float)
+    ok = np.isfinite(v) & np.isfinite(w) & (w > 0)
+    if not ok.any(): return np.nan
+    v, w = v[ok], w[ok]
+    order = np.argsort(v); v, w = v[order], w[order]
+    return float(v[np.searchsorted(np.cumsum(w), .5*w.sum(), side="left")])
+
+
+def main(indir: Path, outdir: Path):
+    outdir.mkdir(parents=True, exist_ok=True)
+    # County boundaries; retain only target county geometries.
+    county_all = gpd.read_file(indir / "counties.geojson")
+    county_all["GEOID"] = county_all["GEOID"].astype(str).str.zfill(5)
+    counties = county_all[county_all.GEOID.isin(COUNTIES)].copy()
+    if set(counties.GEOID) != set(COUNTIES):
+        raise ValueError("King/Pierce county boundaries not found")
+    if counties.crs is None: raise ValueError("County CRS missing")
+    # CENSUSAREA is the supplied Census land-area field in square miles;
+    # avoid treating water area in polygon geometries as land area.
+    counties["area_km2"] = pd.to_numeric(counties.CENSUSAREA) * 2.589988110336
+
+    # Read source linework and intersect with actual county polygon, so no full
+    # cross-border feature length is allocated to multiple counties.
+    roads = gpd.read_file(indir / "roads_wa.gpkg")
+    if roads.crs is None: raise ValueError("Road CRS missing")
+    if roads.geometry.isna().any() or roads.geometry.is_empty.any():
+        raise ValueError("Null/empty road geometries need resolution")
+    roads_proj = roads.to_crs(ROAD_CRS)
+    sindex = roads_proj.sindex
+    county_road_km = {}
+    road_qa = {}
+    for _, crow in counties.iterrows():
+        boundary = gpd.GeoSeries([crow.geometry], crs=counties.crs).to_crs(ROAD_CRS).iloc[0]
+        idx = sindex.query(boundary, predicate="intersects")
+        candidate = roads_proj.iloc[idx]
+        clipped = candidate.geometry.intersection(boundary)
+        length_m = clipped.length
+        county_road_km[crow.GEOID] = float(length_m.sum() / 1000)
+        candidate_len = float(candidate.geometry.length.sum())
+        road_qa[crow.GEOID] = {"candidate_features": int(len(candidate)),
+            "clipped_features_nonzero": int((length_m > 0).sum()),
+            "candidate_length_km": candidate_len/1000,
+            "clipped_length_km": float(length_m.sum()/1000),
+            "length_not_exceed_candidate": bool(length_m.sum() <= candidate_len + 1e-5)}
+
+    # Population denominators and ACS population for tract weighting/reconciliation.
+    cp = pd.read_csv(indir / "county_population.csv", dtype={"GEOID": str})
+    cp["GEOID"] = cp.GEOID.str.zfill(5)
+    cp = cp[(cp.GEOID.isin(COUNTIES)) & (cp.state_name == "Washington")].set_index("GEOID")
+    acs = pd.read_csv(indir / "acs_wa.csv", dtype={"GEOID": str})
+    acs["GEOID"] = acs.GEOID.str.zfill(11)
+    acs["total_population_est"] = pd.to_numeric(acs.total_population_est, errors="coerce")
+
+    # All valid-coordinate recorded OPEN hospitals nationally, regardless of
+    # facility type. Geodesic calculations allow cross-state candidates and
+    # avoid projection distortion for the nationwide inventory.
+    hosp = pd.read_csv(indir / "hospitals.csv")
+    hosp = hosp[hosp.status.astype(str).str.strip().str.upper() == "OPEN"].copy()
+    hosp["latitude"] = pd.to_numeric(hosp.latitude, errors="coerce")
+    hosp["longitude"] = pd.to_numeric(hosp.longitude, errors="coerce")
+    hosp = hosp.dropna(subset=["latitude", "longitude"])
+    hosp = hosp[hosp.latitude.between(-90, 90) & hosp.longitude.between(-180, 180)].reset_index(drop=True)
+    if hosp.empty: raise ValueError("No valid-coordinate OPEN hospital records")
+    from pyproj import Geod
+    geod = Geod(ellps="WGS84")
+
+    tracts = gpd.read_file(indir / "tracts_wa.gpkg")
+    if tracts.crs is None: raise ValueError("Tract CRS missing")
+    tracts["GEOID"] = tracts.GEOID.astype(str).str.zfill(11)
+    tracts = tracts[tracts.GEOID.str[:5].isin(COUNTIES)].copy()
+    if tracts.geometry.isna().any() or tracts.geometry.is_empty.any(): raise ValueError("Invalid tract geometry")
+    rep = tracts.geometry.representative_point()
+    # Exact nearest geodesic distance over every OPEN record. The full national
+    # inventory is retained; nearest-state QA reveals whether border providers matter.
+    lon = np.asarray([p.x for p in rep], dtype=float)
+    lat = np.asarray([p.y for p in rep], dtype=float)
+    h_lon = hosp.longitude.to_numpy(dtype=float); h_lat = hosp.latitude.to_numpy(dtype=float)
+    nearest_m_values = np.empty(len(tracts), dtype=float)
+    nearest_states = []
+    for i, (x, y) in enumerate(zip(lon, lat)):
+        _, _, dist = geod.inv(np.full(len(hosp), x), np.full(len(hosp), y), h_lon, h_lat)
+        j = int(np.argmin(dist))

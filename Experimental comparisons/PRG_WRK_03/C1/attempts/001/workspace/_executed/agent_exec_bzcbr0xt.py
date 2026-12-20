@@ -1,0 +1,4 @@
+import os,pandas as pd,py_compile
+w=os.environ['AGENT_WORKSPACE']; py_compile.compile(w+'/analysis.py',doraise=True)
+df=pd.read_csv(w+'/results.csv',dtype={'county_fips':'string'}); s=df.iloc[-1]; c=df.iloc[:-1]
+print('files',[(f,os.path.getsize(w+'/'+f)) for f in ['results.csv','decision_note.md','analysis.py']]); print('rows',len(c),'statewide',s[['hospital_records_all_statuses','open_hospital_count','closed_hospital_count','open_hospitals_with_known_beds','open_hospitals_with_unknown_beds','open_known_beds','open_known_beds_per_1000_residents']].to_dict());print('reconcile',c.open_hospital_count.sum(),c.open_hospitals_with_unknown_beds.sum(),c.open_known_beds.sum(),'fips unique',c.county_fips.nunique(),'county',c.county_name.tolist())

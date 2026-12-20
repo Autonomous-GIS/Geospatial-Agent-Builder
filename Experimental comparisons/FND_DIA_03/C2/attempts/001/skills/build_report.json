@@ -1,0 +1,310 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_yqd5fi_o/skills/python-gis-socioeconomic-aggregation_r001/SKILL.md",
+    "skill_sha256": "853f39f470ff263eb2b7a5ba871f648ee996ad3cf563c5f5f9c6fd4af9943c6e",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "c9a1161ba5af71d43213153707545d3ae1408d84d87db5a65d34d784b91d8d37",
+      "aggregation.py": "7f58a8de905b52471785669181512b725915a682fc0d6fe8d2d4c4b84e0165da",
+      "cases.json": "5c04e8ef9fffb56573f2ddbb51a06d440597bdd9952478039b6cee50766e3db3"
+    },
+    "goal_sha256": "9f5680cdd44f41bcae1aa7931e649994c033fcc149b7ea0f24dd9ca9f2d15003",
+    "rule_sha256": "e333e19c3ce3d6ac7cd96841deda661e0ddc27d5ac351c0b833b6fcabb9cfb29",
+    "limitations": [
+      "Executable checks are self-authored and cover only a small pure-Python ratio aggregation helper; they do not validate GIS workflows or statistical suitability for any particular dataset.",
+      "No independently supplied reference suite or unseen-task evaluation was available. Source interpretation and the guidance require domain review for the chosen indicator, geography, survey design, and official disclosure requirements.",
+      "Areal interpolation and survey-uncertainty guidance is conceptual; examples are sketches and were not executed end-to-end against user data. Verify current installed GeoPandas/pandas APIs and projection suitability in the deployment environment."
+    ],
+    "export_hashes": {
+      "SKILL.md": "853f39f470ff263eb2b7a5ba871f648ee996ad3cf563c5f5f9c6fd4af9943c6e",
+      "aggregation.py": "7f58a8de905b52471785669181512b725915a682fc0d6fe8d2d4c4b84e0165da",
+      "cases.json": "5c04e8ef9fffb56573f2ddbb51a06d440597bdd9952478039b6cee50766e3db3"
+    }
+  },
+  "goal": {
+    "title": "Python GIS socioeconomic statistic aggregation",
+    "purpose": "Equip a Python-based GIS agent to aggregate socioeconomic statistics across geographic units or zones while preserving statistical meaning, spatial validity, provenance, and reproducibility.",
+    "intended_tasks": [
+      "Plan and execute descriptive aggregation of tabular socioeconomic indicators into geographic zones using Python GIS/data tools.",
+      "Choose appropriate statistical summaries, denominators, weighting, spatial assignment or overlay methods, and missing-data treatment based on data semantics.",
+      "Validate output counts, totals, rates, geometry, join coverage, and uncertainty before delivery."
+    ],
+    "context": "Assume a general-purpose GIS agent receives user-supplied vector/raster geographies and socioeconomic records, with possibly incomplete metadata. No particular country, dataset, indicator, boundary vintage, or aggregation objective is specified; guide the agent to identify those before selecting a method, and support bounded descriptive results where possible.",
+    "limits": [
+      "Do not silently infer survey design, population denominators, geographic equivalence, or causal meaning from column names.",
+      "Not a substitute for official statistical disclosure-control rules, legal mandates, or domain-specific methodological documentation.",
+      "Do not imply area-weighting produces precise small-area estimates; suppress or qualify results when spatial crosswalk assumptions are consequential.",
+      "Prioritize Python vector/tabular workflows (GeoPandas, pandas, Shapely, PyProj); mention raster or specialized statistical methods only as needed.",
+      "No fixed output schema; recommend documenting choices and diagnostics appropriate to the task."
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "What does each statistic represent (count, rate, average, median, index, categorical share), and which summaries or transformations are mathematically valid?",
+        "why_it_matters": "Sums of nonadditive statistics and unweighted averages of rates can be misleading or invalid.",
+        "verification": "Inspect source metadata and units; reconcile proposed transformations with definitions; test identities such as numerator/denominator aggregation and sum conservation."
+      },
+      {
+        "id": "spatial_method",
+        "question": "How should source observations be assigned or apportioned to target zones (exact key, point-in-polygon, areal overlay/crosswalk, raster extraction, or no valid spatial mapping)?",
+        "why_it_matters": "Boundary mismatch, overlap, projection, and spatial interpolation assumptions can change results substantially.",
+        "verification": "Check CRS, geometry validity, uniqueness/overlap, unmatched and multiply matched records, conservation, and sensitivity to alternative plausible assignments."
+      },
+      {
+        "id": "weights_missing",
+        "question": "Which weights, denominators, and missing/zero-value rules are justified, and how should incomplete coverage be represented?",
+        "why_it_matters": "Population-weighted summaries and rates require appropriate weights; missing and zero are not interchangeable.",
+        "verification": "Trace weights to source definitions, compare eligible coverage with target totals, retain missingness indicators, and recalculate on clearly defined valid populations."
+      },
+      {
+        "id": "implementation",
+        "question": "What Python workflow and data-quality checks are necessary to produce reliable, reproducible aggregate outputs?",
+        "why_it_matters": "Joins, duplicates, geometry, numeric coercion, CRS, and aggregation bugs can yield plausible but wrong maps/tables.",
+        "verification": "Run assertions and conservation/reconciliation tests, inspect representative records, document software/data versions and parameters, and export with units, method, provenance, and diagnostics."
+      }
+    ]
+  },
+  "rules": {
+    "rebuild_rates_from_components": {
+      "id": "rebuild_rates_from_components",
+      "decision_id": "semantics",
+      "trigger": "Aggregating a rate, proportion, percentage, or other ratio across areas where compatible underlying numerators and denominators are available.",
+      "action": "Sum eligible numerators and denominators separately, then recompute the ratio; use a denominator-weighted mean of local ratios only when the weight is exactly that compatible denominator. Preserve units/scale and report denominator.",
+      "limits": "Components must have same concept, reference period, eligibility, and compatible coverage. A composite/standardized rate or mean with different weighting/design cannot be reconstructed by this rule. Never sum rates; an unweighted mean answers equal-area rather than population-weighted question.",
+      "evidence": [
+        {
+          "source_id": "src_5c53e0236d4db8ef",
+          "text_sha256": "9aef186d0686955e8aca81cd716f1389d891c165350588a519f37b7e803cdc3d",
+          "quote": "the advantage of this is that the final aggregate corresponds to the ratio between the sums (i.e. ratio between the sum of values of the variable at the numerator and the sum of values of the variables at the denominator of the ratio",
+          "url": "https://openknowledge.fao.org/server/api/core/bitstreams/9965d142-f4da-40d8-bc3e-e45d417a91cc/content",
+          "title": "Data aggregation"
+        }
+      ],
+      "verification": "Compare the resulting aggregate to sum(numerator)/sum(denominator) on complete compatible test data; validate numerator/denominator eligibility and denominator totals against source metadata."
+    },
+    "avoid_imputing_missing_as_zero": {
+      "id": "avoid_imputing_missing_as_zero",
+      "decision_id": "weights_missing",
+      "trigger": "Some areas lack an indicator value, numerator, denominator, or weight during aggregation.",
+      "action": "Represent missing separately from genuine zero; identify missingness mechanism/coverage, include only valid compatible components for the calculation, and report observed/eligible coverage and omitted-unit counts. If defensible, provide bounds or sensitivity variants rather than silently imputing.",
+      "limits": "Do not claim complete regional totals or representative rates when component coverage is incomplete. Missing-data assumptions such as zero contribution or response representativeness require source-specific justification; follow official survey estimation and disclosure guidance where applicable.",
+      "evidence": [
+        {
+          "source_id": "src_5c53e0236d4db8ef",
+          "text_sha256": "9aef186d0686955e8aca81cd716f1389d891c165350588a519f37b7e803cdc3d",
+          "quote": "Care should however be exercised when discarding missing values during the compilation of aggregates using means. The practice of considering just the observed units in the calculation",
+          "url": "https://openknowledge.fao.org/server/api/core/bitstreams/9965d142-f4da-40d8-bc3e-e45d417a91cc/content",
+          "title": "Data aggregation"
+        }
+      ],
+      "verification": "Retain source-row status and explicit nulls; reconcile expected versus observed IDs and denominators, then test how results vary under plausible missing-data treatments."
+    },
+    "choose_spatial_transfer_by_support": {
+      "id": "choose_spatial_transfer_by_support",
+      "decision_id": "spatial_method",
+      "trigger": "Source statistics and target areas are not directly keyed to identical, same-vintage geographies.",
+      "action": "Prefer an authoritative geographic crosswalk/official allocation. Otherwise use point-in-polygon only for genuinely point-supported records, or overlay plus explicitly labeled areal interpolation for polygon totals. For area weighting, reproject to an appropriate area-measuring projected CRS, calculate intersection fractions, and allocate each source total by source-area fraction; consider population/dasymetric weights if validated ancillary data better represent the variable distribution.",
+      "limits": "Area weighting assumes uniform within-source density; it is a model, not observed target counts. Rates and averages should not be allocated as if additive: transfer numerator and denominator/components separately when support allows. Point boundary ties need a documented policy. Do not rely on nearest assignment without an accepted distance rationale.",
+      "evidence": [
+        {
+          "source_id": "src_a8813850b3a883ad",
+          "text_sha256": "d736e454f3acdba0f131ad43160e322daeed28f766270fb6b293afae1d06082f",
+          "quote": "Areal weighted interpolation makes a single, albeit significant, assumption about your data - that populations are evenly distributed within the source data.",
+          "url": "https://mirror.las.iastate.edu/CRAN/web/packages/areal/vignettes/areal.html",
+          "title": "Areal Interpolation in R"
+        },
+        {
+          "source_id": "src_a5d95cdc7febe3d7",
+          "text_sha256": "cf37809be7e7c9e3d4d819ca1925486667309c72d4b50f978109f0bdae20d354",
+          "quote": "Area may be invalid for a geographic CRS using degrees as units; use GeoSeries.to_crs() to project geometries to a planar",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html"
+        }
+      ],
+      "verification": "Check source-target intersection coverage and overlap, geometry validity and CRS, sum of allocation fractions per source (within declared tolerance), unallocated/out-of-study-area totals, and compare estimates against a plausible alternative crosswalk or weighting model."
+    },
+    "audit_joins_and_spatial_ops": {
+      "id": "audit_joins_and_spatial_ops",
+      "decision_id": "implementation",
+      "trigger": "Implementing tabular or spatial aggregation with GeoPandas/pandas where plausible errors may arise from duplicate keys, join multiplicity, CRS mismatch, or accidental group collapse.",
+      "action": "Validate key uniqueness and expected cardinality before joins; use explicit merge validation where possible, retain diagnostics on unmatched IDs, and treat spatial joins as potentially one-to-many. Specify spatial predicate and join type deliberately, preserve target-zone rows with a left join when appropriate, aggregate to one row per target ID, and run geometry/CRS/coverage and conservation checks before export.",
+      "limits": "Spatial predicates can legitimately match boundaries to multiple polygons; do not arbitrarily drop duplicate matches without a documented assignment policy. GeoPandas operations are planar and do not account for Z; results depend on valid geometries and appropriate CRS. Strict numeric equality may need tolerance for floating-point allocation.",
+      "evidence": [
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "\u2018left\u2019: use keys from left_df; retain only left_df geometry column",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_bf60b88c60a143bc",
+          "text_sha256": "8a1d1df5ebaec51ca6063a5d2fa7969f3c610709ab2a523bb5b34e3a44bb701e",
+          "quote": "Every operation in GeoPandas is planar, i.e. the potential third dimension is not taken into account.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoDataFrame.sjoin.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Assert intended key cardinality, output target IDs unique, inspect anti-joins/multiply matched features, confirm geometries valid and CRS known, and compare additive totals before/after transformation within numeric tolerance."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "weighted_ratio_not_mean_of_rates",
+          "reference": "Self-authored arithmetic: (1+50)/(10+100)*100; exercises denominator aggregation rather than simple mean of 10% and 50%.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "zone": "A",
+              "numerator": 51.0,
+              "denominator": 110.0,
+              "rows": 2,
+              "complete_rows": 2,
+              "complete": true,
+              "rate": 46.36363636363637
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "zone": "A",
+              "numerator": 51.0,
+              "denominator": 110.0,
+              "rows": 2,
+              "complete_rows": 2,
+              "complete": true,
+              "rate": 46.36363636363636
+            }
+          ]
+        },
+        {
+          "id": "zero_denominator",
+          "reference": "Self-authored boundary case; a ratio with zero denominator is undefined, not zero.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "z": "A",
+              "numerator": 0.0,
+              "denominator": 0.0,
+              "rows": 1,
+              "complete_rows": 1,
+              "complete": true,
+              "rate": null
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "z": "A",
+              "numerator": 0.0,
+              "denominator": 0.0,
+              "rows": 1,
+              "complete_rows": 1,
+              "complete": true,
+              "rate": null
+            }
+          ]
+        },
+        {
+          "id": "missing_component_withholds_rate",
+          "reference": "Self-authored missingness case; partial component sums are exposed but not represented as a complete ratio.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "z": "A",
+              "numerator": 2.0,
+              "denominator": 4.0,
+              "rows": 2,
+              "complete_rows": 1,
+              "complete": false,
+              "rate": null
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "z": "A",
+              "numerator": 2.0,
+              "denominator": 4.0,
+              "rows": 2,
+              "complete_rows": 1,
+              "complete": false,
+              "rate": null
+            }
+          ]
+        },
+        {
+          "id": "groups_preserved",
+          "reference": "Self-authored grouping/true-zero distinction case.",
+          "origin": "builder_authored",
+          "expected": [
+            {
+              "z": "A",
+              "numerator": 1.0,
+              "denominator": 2.0,
+              "rows": 1,
+              "complete_rows": 1,
+              "complete": true,
+              "rate": 0.5
+            },
+            {
+              "z": "B",
+              "numerator": 0.0,
+              "denominator": 5.0,
+              "rows": 1,
+              "complete_rows": 1,
+              "complete": true,
+              "rate": 0.0
+            }
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            {
+              "z": "A",
+              "numerator": 1.0,
+              "denominator": 2.0,
+              "rows": 1,
+              "complete_rows": 1,
+              "complete": true,
+              "rate": 0.5
+            },
+            {
+              "z": "B",
+              "numerator": 0.0,
+              "denominator": 5.0,
+              "rows": 1,
+              "complete_rows": 1,
+              "complete": true,
+              "rate": 0.0
+            }
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/aggregation.py": "7f58a8de905b52471785669181512b725915a682fc0d6fe8d2d4c4b84e0165da"
+      },
+      "suite_sha256": "4963cd21c1cf885afac716dbd8d6d7562a62ed4cb0a270aa4dc7787c5911d736",
+      "draft_sha256": "c9a1161ba5af71d43213153707545d3ae1408d84d87db5a65d34d784b91d8d37",
+      "asset_hashes": {
+        "SKILL.md": "c9a1161ba5af71d43213153707545d3ae1408d84d87db5a65d34d784b91d8d37",
+        "aggregation.py": "7f58a8de905b52471785669181512b725915a682fc0d6fe8d2d4c4b84e0165da",
+        "cases.json": "5c04e8ef9fffb56573f2ddbb51a06d440597bdd9952478039b6cee50766e3db3"
+      },
+      "goal_sha256": "9f5680cdd44f41bcae1aa7931e649994c033fcc149b7ea0f24dd9ca9f2d15003",
+      "rule_sha256": "e333e19c3ce3d6ac7cd96841deda661e0ddc27d5ac351c0b833b6fcabb9cfb29"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+r=gpd.read_file(os.environ['AGENT_DATA_DIR']+'/roads_wa.gpkg');r['wkb']=r.geometry.to_wkb();g=r.groupby('wkb').county_geoid.nunique();print('duplicate geoms spanning county codes',int((g>1).sum()),int(g.max()))

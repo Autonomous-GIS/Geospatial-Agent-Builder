@@ -1,0 +1,2 @@
+import geopandas as gpd,os
+b=os.environ['AGENT_DATA_DIR']; c=gpd.read_file(b+'/counties.geojson'); county=c[c.GEOID=='42027'].to_crs(26918); r=gpd.read_file(b+'/roads_pa.gpkg',where="county_geoid='42027'").to_crs(26918); print(county.geometry.iloc[0].area/1e6, r.geometry.intersects(county.geometry.iloc[0]).sum(),len(r), (~r.geometry.within(county.geometry.iloc[0])).sum()); print('outside length',r.loc[~r.geometry.within(county.geometry.iloc[0]),'geometry'].length.sum()/1000)

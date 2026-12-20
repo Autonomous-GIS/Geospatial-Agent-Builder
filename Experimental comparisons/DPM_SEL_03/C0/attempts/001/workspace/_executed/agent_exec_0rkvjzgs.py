@@ -1,0 +1,4 @@
+import os,pandas as pd,pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); d=pd.read_csv(w/'results.csv'); detail=d[d.row_type=='disagreement']; assert len(detail)==415; assert (detail.disagreement_type=='code_only').sum()==193; assert (detail.disagreement_type=='mapped_only').sum()==222
+assert detail.loc[detail.disagreement_type=='code_only','recorded_code_selected'].all(); assert (~detail.loc[detail.disagreement_type=='code_only','mapped_intersects']).all(); assert (~detail.loc[detail.disagreement_type=='mapped_only','recorded_code_selected']).all(); assert detail.loc[detail.disagreement_type=='mapped_only','mapped_intersects'].all()
+print('validated deliverables:',[(f.name,f.stat().st_size) for f in [w/'results.csv',w/'decision_note.md',w/'analysis.py']]); print('summary lengths:'); print(d[d.row_type=='summary'][['method','selected_feature_count','county_clipped_length_km']].to_string(index=False))

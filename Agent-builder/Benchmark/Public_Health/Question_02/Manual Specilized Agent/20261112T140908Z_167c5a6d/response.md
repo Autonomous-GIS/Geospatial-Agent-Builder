@@ -1,0 +1,9 @@
+## Result: blocked pending provenance and priority definition
+
+I found a local tract file with **2,231 rows** and fields named `casthma_crudeprev` and `diabetes_crudeprev`, plus corresponding confidence-interval fields. But its source is marked **unverified**; the catalog provides no release, estimate period, tract-boundary vintage, or measure definition. A second local file contains the two indicators but has the same missing provenance. A geography validation check did not pass, reporting unrelated fields that are entirely missing; it therefore does not establish that the tract data are analysis-ready.
+
+I can’t reliably say how often the indicators identify the same high-priority tracts—or where their priorities differ—without validating the source and matching geography vintage. “High priority” also needs a rule: for example, the top quartile of NYC tracts for each indicator. Choosing a cutoff without agreement could change the overlap and map.
+
+**What’s needed to proceed:** the CDC PLACES release and tract geography vintage (or source documentation sufficient to verify them), and a priority cutoff. Once confirmed, I can compare the two tract rankings or threshold-based priority sets, summarize their overlap and differences, and map the areas prioritized by one or both. Any such output would be a **DRAFT**, not approved for public release or consequential action.
+
+If these fields are verified as CDC PLACES modeled prevalence estimates, they should be interpreted as **modeled indicators, not observed counts of asthma or diabetes cases**. Neither measure is an overall score of community health need: each captures one health indicator and does not, by itself, represent disease severity, access to care, service capacity, other health conditions, or broader social and environmental needs. A high estimate on either measure should not be treated as an individual-level risk or as evidence of cause.

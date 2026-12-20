@@ -1,0 +1,3 @@
+import geopandas as gpd,os
+D=os.environ['AGENT_DATA_DIR'];c=gpd.read_file(os.path.join(D,'counties.geojson'));c=c[c.GEOID=='42027'];t=gpd.read_file(os.path.join(D,'tracts_pa.gpkg'),where="COUNTYFP = '027'");print('county bounds',c.total_bounds, 'area',c.to_crs(26918).geometry.area.sum()/1e6,'geoid',c.GEOID.values,'name',c.NAME.values)
+print('tract count',len(t),'bounds',t.total_bounds,'geometry area',t.to_crs(26918).geometry.area.sum()/1e6,'ALAND km2',t.ALAND.sum()/1e6,'IDs',t.STATEFP.unique(),t.COUNTYFP.unique())

@@ -1,0 +1,2 @@
+import os, geopandas as gpd
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'tracts_az.gpkg'); g=gpd.read_file(p).to_crs(26912); pima=g[g.COUNTYFP=='019']; print(pima.total_bounds, pima.total_bounds[2]-pima.total_bounds[0],pima.total_bounds[3]-pima.total_bounds[1]); print('gpkgs layers?', gpd.list_layers(p))

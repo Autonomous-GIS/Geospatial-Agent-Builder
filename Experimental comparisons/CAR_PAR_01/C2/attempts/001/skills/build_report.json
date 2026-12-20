@@ -1,0 +1,198 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_9wz7w_5t/skills/python-terrain-cartography_r001/SKILL.md",
+    "skill_sha256": "e2e81696ea3d19d4ca4d75f764a970a9d1be9e70b749771ebf0383ad667e2285",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "e8934fa5592b1486e8f25c096f89cd6c511bb2e761b82138f7d6cddbc4122f8f"
+    },
+    "goal_sha256": "50c76c8832284ffc3d00b588d3af28138f05ec606018d8a2309978042551ece0",
+    "rule_sha256": "92be726a0b28c3dcca3c85ee26cf2d432263ea5d43aedc1ece2f1a8532882b20",
+    "limitations": [
+      "Provisional: no runnable helper or executable/self-authored check suite is included; no independently supplied check suite was configured.",
+      "Sources are official documentation passages relevant to Rasterio metadata/masks and GDAL hillshade/aspect behavior, but the broader cartographic guidance has not undergone external expert review.",
+      "No tests on actual DEMs, GIS software environments, or user-specific CRS/vertical datum assumptions were possible; commands and defaults must be checked against installed versions.",
+      "No independent benchmark or skill-versus-baseline evaluation was run; publication is not evidence of universal correctness."
+    ],
+    "export_hashes": {
+      "SKILL.md": "e2e81696ea3d19d4ca4d75f764a970a9d1be9e70b749771ebf0383ad667e2285"
+    }
+  },
+  "goal": {
+    "title": "Python terrain cartography",
+    "purpose": "Build reusable guidance for a Python-based GIS agent to select, implement, and verify terrain-analysis and terrain-cartography workflows without assuming one fixed project or dataset.",
+    "intended_tasks": [
+      "Inspect raster terrain inputs and metadata before analysis",
+      "Choose and implement suitable terrain derivatives and visual encodings",
+      "Create readable, reproducible terrain maps using Python GIS tools",
+      "Validate outputs, diagnose artifacts, and report limitations"
+    ],
+    "context": "Assume tasks involve georeferenced elevation rasters and Python GIS libraries such as rasterio, NumPy, GDAL, and matplotlib, possibly with projected vector context. The agent may be asked for analytical derivatives or an aesthetically effective terrain map; these are related but not interchangeable goals.",
+    "limits": [
+      "No particular study area, CRS, DEM resolution, vertical datum, software version, or output format is specified",
+      "Do not imply that a visually plausible hillshade is quantitatively accurate terrain analysis",
+      "Do not prescribe universal illumination, stretch, scale, or resampling settings; decisions depend on terrain, scale, data quality, and purpose",
+      "When inputs or requirements are missing, state assumptions and retain useful descriptive outputs where defensible rather than inventing metadata"
+    ],
+    "decisions": [
+      {
+        "id": "inspect_inputs",
+        "question": "What must be checked about the DEM and spatial context before computing terrain products?",
+        "why_it_matters": "CRS, units, vertical datum, nodata, resolution, band semantics and raster alignment affect derivatives, symbolization and location accuracy.",
+        "verification": "Inspect dataset/profile metadata, representative pixel values and nodata masks; compare CRS/units and bounds with reference layers; distinguish known metadata from assumptions."
+      },
+      {
+        "id": "choose_derivatives",
+        "question": "Which terrain derivatives and illumination methods fit the analytical or cartographic objective?",
+        "why_it_matters": "Slope, aspect, curvature, hillshade and multiscale relief answer different questions and have distinct assumptions, artifacts and units.",
+        "verification": "Check formulas and units, use suitable horizontal/vertical scaling, inspect representative values and edge/nodata behavior, and compare against a known simple surface or independent implementation when feasible."
+      },
+      {
+        "id": "render_map",
+        "question": "How should terrain products be rendered and combined to communicate relief without obscuring data or misleading readers?",
+        "why_it_matters": "Lighting, color ramps, blending, scale, projection, and context determine both legibility and the perceived landform.",
+        "verification": "Inspect rendered map at intended output size; test illumination alternatives and overlays; confirm legend, north/orientation, scale and data attribution communicate the intended meaning."
+      },
+      {
+        "id": "implement_workflow",
+        "question": "How can a Python terrain workflow be implemented reproducibly and safely across raster inputs?",
+        "why_it_matters": "Raster shape, transforms, masks, nodata, CRS, memory and library conventions can silently corrupt derivatives or exports.",
+        "verification": "Use explicit CRS/transform/nodata handling, retain georeferencing in outputs, test on small synthetic surfaces and edge cases, and reopen exported files to verify metadata and values."
+      },
+      {
+        "id": "diagnose_limits",
+        "question": "What artifacts and missing information constrain terrain conclusions, and how should the agent respond?",
+        "why_it_matters": "DEM artifacts, unknown units/datum, resolution limits, interpolation and edge effects can make confident-looking terrain maps misleading.",
+        "verification": "Record provenance and assumptions; inspect seams, voids, spikes, directional artifacts and borders; distinguish robust visual observations from unsupported quantitative claims."
+      }
+    ]
+  },
+  "rules": {
+    "inspect_dem_metadata_and_masks": {
+      "id": "inspect_dem_metadata_and_masks",
+      "decision_id": "inspect_inputs",
+      "trigger": "Before deriving terrain or combining the DEM with other layers, especially when metadata provenance or validity is unclear.",
+      "action": "Inspect CRS and coordinate units, affine transform and pixel spacing, dimensions, band/dtype, nodata and dataset mask, elevation units/vertical datum and source/resolution; compare bounds and CRS with overlays. Treat missing metadata as unknown, not a guessed unit or datum.",
+      "limits": "A valid-looking CRS or pixel range does not establish vertical units or datum. If elevation units or geographic-coordinate scale are unknown, retain descriptive visualization only with an explicit caveat; do not claim physical slope or vertical accuracy.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "True values in a masked array\u2019s mask indicate that the corresponding data elements are invalid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        },
+        {
+          "source_id": "src_185a36f43c9bc68f",
+          "text_sha256": "d694c1fddf81ca3d2ff37369ec1777fe50ffe28f201a2c90a7bf74c04af47c0d",
+          "quote": "driver width, height count dtype crs transform",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/profiles.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/profiles.html"
+        }
+      ],
+      "verification": "Check Rasterio profile, CRS, transform, bounds, nodata, read_masks() and representative elevations; confirm mask polarity and layer alignment. Record which metadata came from the file versus accompanying provenance."
+    },
+    "choose_derivative_by_question": {
+      "id": "choose_derivative_by_question",
+      "decision_id": "choose_derivatives",
+      "trigger": "When deciding whether to compute slope/aspect/hillshade or use elevation-only depiction.",
+      "action": "Use slope for steepness and aspect for downslope direction (categorical/circular symbolization); use hillshade to communicate form, not as an elevation measurement. For slope and illumination, harmonize horizontal and vertical units and choose a projected or otherwise appropriately scaled grid. Pick and document a gradient algorithm; test alternatives if local form/detail changes materially.",
+      "limits": "Derivative outputs depend on DEM resolution, interpolation, algorithm, units, scale and nodata neighborhoods. Aspect is undefined on flats and its angular convention varies. Avoid treating a relief image or heavily exaggerated shading as quantitative.",
+      "evidence": [
+        {
+          "source_id": "src_d377c8b725a99f19",
+          "text_sha256": "0af7ff3f0e380705db6c302bf4c08b626dd89429c8ca4476bc8c9dd4db92a437",
+          "quote": "In general, it assumes that x, y and z units are identical.",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_hillshade.html",
+          "title": "gdal raster hillshade \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_c5e21039236a590a",
+          "text_sha256": "5ad3ba3dc57cfb47fd28b693b12a42736c1e67962e8c6941737e807db5ebe28d",
+          "quote": "0\u00b0 means that the slope is facing the North,",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_aspect.html",
+          "title": "https://gdal.org/en/latest/programs/gdal_raster_aspect.html"
+        }
+      ],
+      "verification": "Inspect derivative units and ranges; validate aspect convention with a simple inclined plane facing known directions; verify a planar DEM gives near-constant slope and expected illumination; compare map output for relevant algorithms if choice is consequential."
+    },
+    "render_for_readability_without_false_authority": {
+      "id": "render_for_readability_without_false_authority",
+      "decision_id": "render_map",
+      "trigger": "When making a relief map for print, screen, or exploratory analysis.",
+      "action": "Treat hillshade as one visual layer, not ground truth. Compare one directional illumination (clear directional form, but directional bias) with multi-directional/composite shading when detail in opposing slopes matters; test light direction, altitude, restrained vertical exaggeration, and blend with a hypsometric tint. Choose a color ramp and contrast stretch appropriate to terrain and audience; add contextual features only when legible at intended map scale.",
+      "limits": "No universal lighting, stretch, exaggeration, or blend mode suits all terrain. Multidirectional shading can reduce illumination bias but may reduce directional cues. Do not infer absolute elevation from brightness; do not let shade bury thematic overlays or imply precision absent from the DEM.",
+      "evidence": [
+        {
+          "source_id": "src_d377c8b725a99f19",
+          "text_sha256": "0af7ff3f0e380705db6c302bf4c08b626dd89429c8ca4476bc8c9dd4db92a437",
+          "quote": "It generates an 8-bit raster with a nice shaded relief effect. It is very useful for visualizing the terrain.",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_hillshade.html",
+          "title": "gdal raster hillshade \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_d377c8b725a99f19",
+          "text_sha256": "0af7ff3f0e380705db6c302bf4c08b626dd89429c8ca4476bc8c9dd4db92a437",
+          "quote": "--azimuth <AZIMUTH>                                  Azimuth of the light, in degrees (default: 315)",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_hillshade.html",
+          "title": "gdal raster hillshade \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Inspect final export at intended pixel dimensions and print scale; confirm relief remains plausible under a second illumination, meaningful variation is visible on shadowed slopes, nodata is transparent/intentional, overlay hierarchy is clear, and legend/scale/CRS/provenance match the intended claims."
+    },
+    "preserve_grid_and_mask_semantics": {
+      "id": "preserve_grid_and_mask_semantics",
+      "decision_id": "implement_workflow",
+      "trigger": "When preparing raster inputs, deriving products, warping/resampling, or writing output rasters.",
+      "action": "Use Rasterio masked reads or an explicit validity mask; remember NumPy masked-array True means invalid, while GDAL valid-data masks use nonzero for valid. Preserve or deliberately update CRS, affine transform, width/height, dtype and band count through profile-based output; write nodata/mask and units explicitly. Resample elevation with a suitable continuous method and categorical products with nearest neighbor; align grids before cellwise operations.",
+      "limits": "Copying a profile blindly can preserve unsuitable dtype, nodata, compression or band count for a derivative. Resampling changes surface detail; any warp changes sampled values. Large rasters may require windowed processing, and neighborhood filters require halos at window boundaries.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "non-zero elements (typically 255) indicate that the corresponding data elements are valid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        },
+        {
+          "source_id": "src_185a36f43c9bc68f",
+          "text_sha256": "d694c1fddf81ca3d2ff37369ec1777fe50ffe28f201a2c90a7bf74c04af47c0d",
+          "quote": "These same parameters surface in a dataset\u2019s profile property.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/profiles.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/profiles.html"
+        }
+      ],
+      "verification": "Reopen every written raster; compare shape, bounds, CRS, transform, resolution, nodata/mask and dtype with the intended grid. Check valid data fraction, min/max and sample values; verify alignment against source and overlays, and test a small synthetic or cropped case before scaling up."
+    },
+    "diagnose_dem_limits_and_edges": {
+      "id": "diagnose_dem_limits_and_edges",
+      "decision_id": "diagnose_limits",
+      "trigger": "When source quality is uncertain, results show seams/artifacts, or requested interpretation exceeds available metadata and resolution.",
+      "action": "Inspect DEM provenance, resolution, acquisition method, voids, spikes, seams, striping, smoothing and edge effects. Use hillshade as an effective artifact detector as well as a visualization; compare suspect features with source data or independent layers. State limitations and separate robust relative landform depiction from uncertain quantitative slope/elevation claims.",
+      "limits": "Visual inspection cannot establish vertical accuracy or datum. Nodata interpolation and edge handling can generate synthetic-looking values; avoid inventing or hiding them. Unknown provenance does not automatically invalidate basic descriptive visualization, but it limits precision claims.",
+      "evidence": [
+        {
+          "source_id": "src_d377c8b725a99f19",
+          "text_sha256": "0af7ff3f0e380705db6c302bf4c08b626dd89429c8ca4476bc8c9dd4db92a437",
+          "quote": "by interpolating missing values, unless --no-edges is specified",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_hillshade.html",
+          "title": "gdal raster hillshade \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_c5e21039236a590a",
+          "text_sha256": "5ad3ba3dc57cfb47fd28b693b12a42736c1e67962e8c6941737e807db5ebe28d",
+          "quote": "flat areas where the slope is null will be assigned a nodata value (-9999).",
+          "url": "https://gdal.org/en/latest/programs/gdal_raster_aspect.html",
+          "title": "https://gdal.org/en/latest/programs/gdal_raster_aspect.html"
+        }
+      ],
+      "verification": "Review raw DEM and derivatives with consistent scale; map nodata and seam boundaries, inspect profiles/cross sections through anomalies, compare independent elevation/reference sources if available, and report unresolved issues and data lineage."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

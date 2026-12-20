@@ -1,0 +1,2 @@
+import os,pandas as pd,numpy as np
+D=pd.read_csv(os.path.join(os.environ['AGENT_DATA_DIR'],'acs_az.csv'),dtype={'state':str,'county':str});x=D[(D.state=='04')&(D.county=='019')].below_poverty_est; print(np.quantile(x,[0,.2,.4,.6,.8,1])); print(x.quantile([.2,.4,.6,.8]).tolist())

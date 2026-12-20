@@ -1,0 +1,2 @@
+import os, pathlib
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']);print((w/'results.csv').read_text().splitlines()[:5]);print(sorted(p.name for p in w.iterdir() if p.name in {'results.csv','decision_note.md','analysis.py'}))

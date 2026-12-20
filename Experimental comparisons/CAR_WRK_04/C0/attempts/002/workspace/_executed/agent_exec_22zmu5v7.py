@@ -1,0 +1,2 @@
+import geopandas as gpd,pandas as pd,os
+D=os.environ['AGENT_DATA_DIR']; g=gpd.read_file(D+'/tracts_pa.gpkg');print(g.dtypes[['GEOID','COUNTYFP','STATEFP']]); c=g[(g.STATEFP.astype(str)=='42')&(g.COUNTYFP.astype(str).str.zfill(3)=='027')].copy();print(c.GEOID.head().tolist(),len(c));a=pd.read_csv(D+'/acs_pa.csv',dtype={'GEOID':str});a.GEOID=a.GEOID.str.replace(r'\.0$','',regex=True).str.zfill(11);print(a[a.county==27].GEOID.head().tolist(),a.GEOID.dtype);print(c.GEOID.astype(str).isin(a.GEOID).sum());print(c.GEOID.astype(str).head())

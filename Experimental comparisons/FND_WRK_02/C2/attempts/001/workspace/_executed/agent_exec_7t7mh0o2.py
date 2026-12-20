@@ -1,0 +1,8 @@
+import os, geopandas as gpd,pandas as pd,numpy as np,rasterio
+from rasterio.mask import mask
+from pathlib import Path
+D=Path(os.environ['AGENT_DATA_DIR']); g=gpd.read_file(D/'tracts_pa.gpkg'); g=g[(g.STATEFP=='42')&(g.COUNTYFP=='027')].to_crs(5070).copy(); d=pd.read_csv(D/'acs_pa.csv',dtype={'GEOID':str}); d=d[d.GEOID.str.startswith('42027')].copy(); m=g.merge(d,on='GEOID',validate='one_to_one',suffixes=('_geo','_acs')); m['poverty_rate_pct']=100*m.below_poverty_est/m.poverty_universe_est.replace(0,np.nan)
+for ix,row in m.iterrows():
+ with rasterio.open(D/'landcover_pa.tif') as r: z,_=mask(r,[row.geometry.__geo_interface__],crop=True,all_touched=False,filled=False)
+ a=z[0].compressed(); v=a[a!=0]; land=v[v!=11]; m.loc[ix,'dev_share_land']=np.isin(land,[21,22,23,24]).sum()/len(land); m.loc[ix,'dev_share_valid']=np.isin(v,[21,22,23,24]).sum()/len(v)
+pmed=m.poverty_rate_pct.median(); lmed=m.dev_share_land.median(); print('missing',m.loc[m.poverty_rate_pct.isna(),['GEOID','NAME_acs','poverty_universe_est','below_poverty_est']].to_dict('records')); print('medians',pmed,lmed); sel=m[(m.poverty_rate_pct>pmed)&(m.dev_share_land>lmed)]; print('selected',len(sel)); print(sel[['GEOID','NAME_acs','poverty_rate_pct','dev_share_land','dev_share_valid']].sort_values('GEOID').to_string(index=False)); print('alt med',m.dev_share_valid.median(),'alt joint',((m.poverty_rate_pct>pmed)&(m.dev_share_valid>m.dev_share_valid.median())).sum())

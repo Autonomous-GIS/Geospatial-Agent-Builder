@@ -1,0 +1,2 @@
+import os,subprocess,sys,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']); r=subprocess.run([sys.executable,w/'analysis.py'],capture_output=True,text=True,timeout=180); print('exit',r.returncode, r.stderr[-1000:]); d=json.loads((w/'analysis_diagnostics.json').read_text()); print('diag key',d.get('selected_linework_not_deduplicated'),len(d['records']),'result rows',sum(1 for _ in open(w/'results.csv'))-1,'note words',len((w/'decision_note.md').read_text().split()))

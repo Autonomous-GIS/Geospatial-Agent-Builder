@@ -1,0 +1,3 @@
+import geopandas as gpd,os
+D=os.environ['AGENT_DATA_DIR'];r=gpd.read_file(D+'/roads_az.gpkg',layer='roads',columns=['LINEARID','FULLNAME','RTTYP','MTFCC','county_geoid']);c=gpd.read_file(D+'/counties.geojson');p=c[c.GEOID.astype(str).eq('04013')].geometry.iloc[0];x=gpd.clip(r.iloc[r.sindex.query(p,predicate='intersects')],gpd.GeoDataFrame(geometry=[p],crs=c.crs));x['wkb']=x.geometry.to_wkb(); v=x.wkb.value_counts(); keys=v[v>1].index
+for key in keys[:8]: print(x[x.wkb.eq(key)][['LINEARID','FULLNAME','RTTYP','MTFCC','county_geoid']].to_dict('records'))

@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=pd.read_csv(os.path.join(os.environ['AGENT_WORKSPACE'],'results.csv')); t=p[p.record_type=='tract']; print(t.eligible.dtype,t.eligible.value_counts(dropna=False).to_dict()); print(t.iloc[0].to_dict())

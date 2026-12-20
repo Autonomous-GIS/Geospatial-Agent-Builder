@@ -1,0 +1,391 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_7mh7lovt/skills/python-gis-raster-aggregation-reconciliation_r001/SKILL.md",
+    "skill_sha256": "ffc677c4a068df0116177024508e687c020d1adc4550766a0269ac5f97eddc41",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "e3a6071e653084c2c79c1717cf67242a779e0a7c5ef9237de8edc7893ea8c9df",
+      "cases.json": "cee4a0e21fcafd36a525ea6d4cacceab80443ffe575899a970e98a8f3e1551c0",
+      "raster_helpers.py": "c7eb368ee979400aafa950427761b89f11e2ce0fb69295deb44f8af43ff6fa43"
+    },
+    "goal_sha256": "5a8bbc8f82c94c35bf427ff84dfa690e11943ac975d3563bf46dd65e5122d73f",
+    "rule_sha256": "e28c72b1e6de0895f1dfdc92078765559756c4817892459169f1807483a67782",
+    "limitations": [
+      "No supplied raster dataset or domain-specific workflow was tested; guidance must be adapted to cell semantics, target estimand, CRS, area model, and source provenance.",
+      "Executable helper checks are self-authored and cover a small NumPy masked/weighted mean only; they do not validate GDAL/Rasterio warping, zonal aggregation, geospatial area weighting, or real raster I/O.",
+      "No independently supplied reference suite or external/unseen-task validation was available; publication does not establish general correctness or improvement over a baseline.",
+      "Official documentation inspected includes Rasterio 1.4.4 stable docs and Rasterio 1.6.0 development windowed-I/O docs, plus GDAL gdalwarp docs; confirm behavior/API against installed versions."
+    ],
+    "export_hashes": {
+      "SKILL.md": "ffc677c4a068df0116177024508e687c020d1adc4550766a0269ac5f97eddc41",
+      "cases.json": "cee4a0e21fcafd36a525ea6d4cacceab80443ffe575899a970e98a8f3e1551c0",
+      "raster_helpers.py": "c7eb368ee979400aafa950427761b89f11e2ce0fb69295deb44f8af43ff6fa43"
+    }
+  },
+  "goal": {
+    "title": "Python GIS raster aggregation and reconciliation",
+    "purpose": "Equip a Python-based GIS agent to aggregate raster data across space or time and reconcile multiple rasters or aggregated outputs while preserving clear semantics, spatial alignment, units, and auditable validation.",
+    "intended_tasks": [
+      "Inspect raster metadata and determine whether inputs can be combined directly",
+      "Aggregate raster values to coarser spatial grids, zones, or temporal periods using a statistic appropriate to the variable",
+      "Align and reconcile rasters with differing grids, extents, resolutions, nodata masks, units, or vintages",
+      "Implement workflows in Python using established GIS and array libraries",
+      "Validate outputs with metadata, invariants, independent calculations, and uncertainty reporting"
+    ],
+    "context": "Assume common geospatial raster formats and Python tooling such as rasterio, GDAL, NumPy, xarray/rioxarray, and optionally geopandas. The user requests a reusable broad capability, not a particular dataset or target output. Advise the future agent to inspect actual metadata and semantics rather than assume CRS, resolution, units, pixel meaning, or a preferred aggregation method.",
+    "limits": [
+      "No specific raster files, CRS, variables, resolution, aggregation scale, zones, time intervals, or software versions were supplied; do not prescribe universal settings.",
+      "Do not imply resampling makes misaligned rasters analytically equivalent; transformations may alter values and uncertainty.",
+      "Do not provide domain-specific thresholds or claim a single reconciliation method suits all quantities.",
+      "Treat categorical, intensive, extensive, density, ratio, and probabilistic variables differently; avoid summing or averaging without establishing pixel meaning and units.",
+      "If source data are inadequate or metadata are ambiguous, distinguish a defensible descriptive result from unsupported quantitative claims."
+    ],
+    "decisions": [
+      {
+        "id": "semantics",
+        "question": "What does each raster cell represent (categorical class, intensive measure, extensive total, density/rate, ratio, probability, count, or estimate), and which aggregation/reconciliation operation preserves that meaning?",
+        "why_it_matters": "The same mean, sum, or mode can be valid for one pixel meaning and misleading for another; changing support can require area-weighted or denominator-aware calculation.",
+        "verification": "Inspect authoritative metadata and provenance, units, pixel interpretation and intended statistic; test aggregation on a small hand-computable example and check dimensional/total invariants."
+      },
+      {
+        "id": "grid",
+        "question": "Are raster grids genuinely compatible, and if not, what target grid, transform, resampling, and spatial-overlap treatment are defensible?",
+        "why_it_matters": "Equal CRS or nominal resolution does not ensure matching pixel boundaries; unintended shifts and inappropriate interpolation produce spatial artifacts and incorrect sums.",
+        "verification": "Compare CRS, affine transform, dimensions, bounds, resolution, orientation, and masks; inspect alignment after warping and validate a synthetic shifted-grid example or known control cells."
+      },
+      {
+        "id": "missingness",
+        "question": "How should nodata, masked cells, partial coverage, NaN, and valid zero be distinguished and propagated?",
+        "why_it_matters": "Treating missing as zero biases aggregates and reconciliation, while all-valid assumptions can hide gaps or produce misleading coverage.",
+        "verification": "Check nodata metadata and masks per band, count valid contributors and coverage fraction, test missing/zero cases, and confirm output validity matches the declared policy."
+      },
+      {
+        "id": "reconciliation",
+        "question": "Which reconciliation operation is appropriate for overlapping, conflicting, or differently supported sources, and how should uncertainty and provenance be retained?",
+        "why_it_matters": "Averaging, priority selection, mosaicking, constrained adjustment, or preserving disagreement encode different assumptions; reconciliation can conceal genuine variation.",
+        "verification": "Specify source precedence/weighting or mathematical constraints; compare overlaps, residuals, coverage and conservation before/after, and retain source/version/method records."
+      },
+      {
+        "id": "implementation",
+        "question": "How can the selected operation be implemented efficiently and reproducibly without changing raster semantics?",
+        "why_it_matters": "Large rasters exceed memory and GIS API defaults can silently change dtype, masks, transform, or resampling behavior.",
+        "verification": "Check library versions and explicit arguments; process windows/chunks or use an appropriate warp/aggregation API; reopen output and independently verify metadata, values on sampled windows, and whole-raster summary invariants."
+      }
+    ]
+  },
+  "rules": {
+    "choose-aggregation-by-meaning": {
+      "id": "choose-aggregation-by-meaning",
+      "decision_id": "semantics",
+      "trigger": "Before any spatial aggregation, resampling, zonal reduction, or combining of rasters, when cell meaning, units, and target statistic are established or can be established.",
+      "action": "Select an operation consistent with the variable: use nearest/mode or class-area proportions for categories; area-weighted means for intensive values when the estimand is area mean; sum only when cell values are additive totals or are converted to totals using appropriate cell area; aggregate rates/ratios from their component numerator and denominator where possible; keep uncertainty and class proportions when a single summary loses important variation. Treat GDAL average and sum resampling as specific grid-transfer operators, not as universal replacements for a scientifically specified aggregation.",
+      "limits": "No resampling or statistic is universally correct. GDAL weighted average/sum may not implement geodesic area weights or boundary allocation required by a domain analysis. Extensive totals and density values have different units; converting them requires pixel areas in appropriate units. Reconciliation across differing temporal or spatial support requires an explicit estimand and assumptions.",
+      "evidence": [
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "There is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html"
+        },
+        {
+          "source_id": "src_20a0599d728dc42b",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "average\n: average resampling, computes the weighted average of all non-NODATA contributing pixels.",
+          "url": "https://gdal.org/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_20a0599d728dc42b",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "sum\n: compute the weighted sum of all non-NODATA contributing pixels",
+          "url": "https://gdal.org/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Write down cell semantics, units, output estimand, and weighting formula before coding; use a tiny hand-computable case including unequal areas or partial overlap; test conservation only when theory predicts it, and compare against an independent implementation or direct calculation."
+    },
+    "align-explicit-grid": {
+      "id": "align-explicit-grid",
+      "decision_id": "grid",
+      "trigger": "When inputs differ in CRS, affine transform, bounds, shape, pixel orientation, resolution, or destination cells must be explicitly specified.",
+      "action": "Define the destination CRS, affine transform, dimensions, extent, and resolution once from the analysis objective; reproject/warp each input to that same grid with an explicit resampling method appropriate to data semantics. Do not infer compatibility from matching CRS or nominal resolution alone. Prefer direct zonal/overlap calculations when precise fractional cell contribution or boundary geometry is material.",
+      "limits": "Warping changes values and can introduce interpolation, especially with reprojection or continuous kernels. Nearest is not a generic continuous-data method; bilinear/cubic are not appropriate for class labels, and may overshoot depending on method/data. GDAL average/sum weights and approximations are implementation-specific, not necessarily equal-area or exact geometry overlays.",
+      "evidence": [
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "Resampling\nrefers to changing the cell values due to changes in the raster\ncell grid.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html"
+        },
+        {
+          "source_id": "src_c7281f988c020ad5",
+          "text_sha256": "3827425c622c1732058f55aa8f3a9d08c16fb1973f3862d8ccbe584755c754e7",
+          "quote": "There is no \u201ccorrect\u201d way to do this as all methods involve some interpolation.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/resampling.html"
+        },
+        {
+          "source_id": "src_20a0599d728dc42b",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "average\n: average resampling, computes the weighted average of all non-NODATA contributing pixels.",
+          "url": "https://gdal.org/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Compare CRS, transform, width/height, bounds and resolution before and after; assert exact grid equality after alignment, inspect output masks and sampled control cells, and quantify differences from any transformation using a synthetic raster with known alignment/value behavior."
+    },
+    "preserve-nodata-validity": {
+      "id": "preserve-nodata-validity",
+      "decision_id": "missingness",
+      "trigger": "Whenever raster inputs contain nodata metadata, masks, NaN, sentinel values, different coverage footprints, or valid zero values.",
+      "action": "Read the valid-data mask explicitly (for Rasterio, use masked=True or read_masks); retain separate validity from numeric values; exclude invalid contributors rather than interpreting them as zero. Track contributor count or valid-area fraction and define whether partial support is accepted, thresholded, or left missing. Propagate the selected mask policy into output nodata/mask rather than relying on an accidental sentinel.",
+      "limits": "A mask indicates validity, not why a cell is invalid; per-band masks and dataset-wide masks may differ. A numeric sentinel can overlap a legitimate value. Averages among valid contributors may conceal incomplete coverage, and treating any valid overlap as full support may overstate confidence.",
+      "evidence": [
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "Nodata masks allow you to identify regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        },
+        {
+          "source_id": "src_1f08fc851a14c3ff",
+          "text_sha256": "7979a383b20e6d6f0af4e052f1d44ee6a32ddfd383cf83e0370c2e91f0a8860a",
+          "quote": "non-zero elements (typically 255) indicate that the\ncorresponding data elements are valid. Other elements are invalid, or\nnodata\nelements.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/masks.html",
+          "title": "https://rasterio.readthedocs.io/en/stable/topics/masks.html"
+        },
+        {
+          "source_id": "src_20a0599d728dc42b",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "average\n: average resampling, computes the weighted average of all non-NODATA contributing pixels.",
+          "url": "https://gdal.org/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Construct tests where zero is valid and another cell is masked; ensure expected means/sums and output mask, then inspect valid counts/fractions and compare nodata fractions across sources/output. Reopen output and test masks, not just sentinel values."
+    },
+    "reconcile-with-explicit-policy": {
+      "id": "reconcile-with-explicit-policy",
+      "decision_id": "reconciliation",
+      "trigger": "When multiple rasters overlap, disagree, have different vintages/support, or must be combined into a single product.",
+      "action": "First harmonize units, temporal reference, grid and validity policy. Then state an explicit source precedence, quality/uncertainty weighting, compositing rule, or constraint-based adjustment. Use average only when averaging comparable values is the intended estimator; use mode only for categorical majority and document its tie behavior; if no defensible reconciliation exists, preserve source-specific values and an overlap/difference/uncertainty layer rather than suppressing disagreement. Record provenance and retain diagnostics.",
+      "limits": "A mathematical merge operator cannot decide which source is authoritative or whether differences are errors. Naive mean across sources is not justified by equal weighting alone; source values may have different support, calibration, dependence, or quality. Sum is generally not a reconciliation rule for alternative estimates of the same quantity.",
+      "evidence": [
+        {
+          "source_id": "src_20a0599d728dc42b",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "average\n: average resampling, computes the weighted average of all non-NODATA contributing pixels.",
+          "url": "https://gdal.org/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_20a0599d728dc42b",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "mode\n: mode resampling, selects the value which appears most often of all the sampled points. In the case of ties, the first value identified as the mode will be selected.",
+          "url": "https://gdal.org/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Produce overlap-only difference/residual and source-contribution summaries before and after; inspect seam patterns and masks; test known synthetic disagreements where priority/weights should produce known outputs; check stated constraints/conservation and preserve source identifiers."
+    },
+    "reproducible-efficient-implementation": {
+      "id": "reproducible-efficient-implementation",
+      "decision_id": "implementation",
+      "trigger": "When implementing raster workflows in Python, especially with large datasets or chained reprojection/aggregation.",
+      "action": "Use Rasterio/GDAL for explicit geospatial grid and warp operations and NumPy/xarray for array reductions where grid semantics are understood. Pass destination CRS/transform/shape and resampling explicitly; set output dtype, nodata/mask, compression and metadata deliberately. For larger-than-memory rasters, process block-aligned windows or chunks, maintaining corresponding output window transforms. Preserve units, descriptions, timestamps, method/version/source metadata. Reopen outputs and compare with independent calculations on windows.",
+      "limits": "APIs and algorithm availability differ by GDAL/Rasterio versions and drivers. Windowing does not automatically make neighborhood operations safe at chunk boundaries; implement halos or global state as required. Floating reductions may vary slightly with ordering; categorical class codes must not be interpolated. Never assume copying source metadata gives correct output grid/dtype/nodata.",
+      "evidence": [
+        {
+          "source_id": "src_10c0fc62dbd6132f",
+          "text_sha256": "70f6efd78c458b9de254d9653781b7d65c3e5007a7efe587cc343dd99eb69318",
+          "quote": "This feature allows you to work on rasters that are larger than your\ncomputers RAM or process chunks of large rasters in parallel.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_10c0fc62dbd6132f",
+          "text_sha256": "70f6efd78c458b9de254d9653781b7d65c3e5007a7efe587cc343dd99eb69318",
+          "quote": "A\nWindow\nis a view onto a rectangular subset of a raster dataset and is\ndescribed in rasterio by column and row offsets and width and height\nin pixels.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/windowed-rw.html",
+          "title": "Windowed reading and writing \u2014 rasterio 1.6.0.dev0 documentation"
+        },
+        {
+          "source_id": "src_20a0599d728dc42b",
+          "text_sha256": "021391f05c5c82074cc385a0af43351928741745f2cda051ea211ef25fdf50af",
+          "quote": "Resampling method to use. Available methods are:\nnear\n: nearest neighbour resampling (default for non-COG drivers, fastest algorithm, worst interpolation quality).",
+          "url": "https://gdal.org/gdalwarp.html",
+          "title": "gdalwarp \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Check installed Rasterio/GDAL versions and chosen enums; reopen the written raster and compare CRS, transform, dimensions, band count, dtype, nodata/masks, units and tags with intended specs; validate pixel samples and full-raster valid count/sum/min/max or domain-specific conservation against an independent small-case computation."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "ordinary_and_masked_zero",
+          "reference": "Direct means: column 1 averages valid 0 and 4; column 2 averages valid 2 and 10. Zero remains valid; masked values excluded.",
+          "origin": "builder_authored",
+          "expected": {
+            "mean": [
+              2.0,
+              6.0
+            ],
+            "count": [
+              2,
+              2
+            ],
+            "weight_sum": [
+              2.0,
+              2.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "mean": [
+              2.0,
+              6.0
+            ],
+            "count": [
+              2,
+              2
+            ],
+            "weight_sum": [
+              2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "id": "weighted",
+          "reference": "Weighted mean (1*1+3*3)/4=2.5 and (10*1+30*3)/4=25.",
+          "origin": "builder_authored",
+          "expected": {
+            "mean": [
+              2.5,
+              25.0
+            ],
+            "count": [
+              2,
+              2
+            ],
+            "weight_sum": [
+              4.0,
+              4.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "mean": [
+              2.5,
+              25.0
+            ],
+            "count": [
+              2,
+              2
+            ],
+            "weight_sum": [
+              4.0,
+              4.0
+            ]
+          }
+        },
+        {
+          "id": "empty_output",
+          "reference": "No valid contributor yields missing mean and zero count/weight.",
+          "origin": "builder_authored",
+          "expected": {
+            "mean": [
+              null,
+              null
+            ],
+            "count": [
+              0,
+              0
+            ],
+            "weight_sum": [
+              0.0,
+              0.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "mean": [
+              null,
+              null
+            ],
+            "count": [
+              0,
+              0
+            ],
+            "weight_sum": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "axis_and_zero_weight",
+          "reference": "Along axis 1 only first entries have positive weight; second entries excluded.",
+          "origin": "builder_authored",
+          "expected": {
+            "mean": [
+              1.0,
+              3.0
+            ],
+            "count": [
+              1,
+              1
+            ],
+            "weight_sum": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "mean": [
+              1.0,
+              3.0
+            ],
+            "count": [
+              1,
+              1
+            ],
+            "weight_sum": [
+              1.0,
+              1.0
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/raster_helpers.py": "c7eb368ee979400aafa950427761b89f11e2ce0fb69295deb44f8af43ff6fa43"
+      },
+      "suite_sha256": "6f8055515e7435bacb8b6396c4c9b4c645601d2326734cd1a5081a257adbb017",
+      "draft_sha256": "e3a6071e653084c2c79c1717cf67242a779e0a7c5ef9237de8edc7893ea8c9df",
+      "asset_hashes": {
+        "SKILL.md": "e3a6071e653084c2c79c1717cf67242a779e0a7c5ef9237de8edc7893ea8c9df",
+        "cases.json": "cee4a0e21fcafd36a525ea6d4cacceab80443ffe575899a970e98a8f3e1551c0",
+        "raster_helpers.py": "c7eb368ee979400aafa950427761b89f11e2ce0fb69295deb44f8af43ff6fa43"
+      },
+      "goal_sha256": "5a8bbc8f82c94c35bf427ff84dfa690e11943ac975d3563bf46dd65e5122d73f",
+      "rule_sha256": "e28c72b1e6de0895f1dfdc92078765559756c4817892459169f1807483a67782"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

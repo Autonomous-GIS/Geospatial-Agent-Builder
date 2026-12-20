@@ -1,0 +1,3 @@
+import os,pandas as pd,geopandas as gpd
+from pathlib import Path
+r=Path(os.environ['AGENT_DATA_DIR']); p=gpd.read_file(r/'tracts_wa.gpkg'); s=pd.read_csv(r/'acs_wa.csv',dtype='string',keep_default_na=False); p=p[(p.STATEFP=='53')&(p.COUNTYFP=='033')].copy(); s=s[(s.state=='53')&(s.county=='033')].copy(); print(p.columns.tolist()); print(p.merge(s[['GEOID','NAME']],on='GEOID',how='left').columns.tolist())

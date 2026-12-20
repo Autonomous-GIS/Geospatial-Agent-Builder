@@ -1,0 +1,15 @@
+import pandas as pd, os, numpy as np
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv')
+d=pd.read_csv(p)
+print('rows',len(d),'columns',d.columns.tolist())
+print('date range',d.date_local.min(),d.date_local.max())
+print('states',d.state_fips.value_counts().to_dict())
+print('units',d.units.value_counts(dropna=False).to_dict(),'duration',d.sample_duration.value_counts(dropna=False).to_dict())
+print('nulls',d.isna().sum().to_dict())
+print('distinct dates',d.date_local.nunique())
+print('annual rows',pd.to_datetime(d.date_local).dt.year.value_counts().sort_index().to_dict())
+print('value describe',d.pm25_daily_mean.describe(percentiles=[.01,.05,.5,.95,.99]).to_dict())
+print('obs counts',d.observation_count.describe().to_dict(),d.observation_count.value_counts().head(10).to_dict())
+print('sites',d[['state_fips','county_fips','site_num','poc']].drop_duplicates().shape[0]);
+print('site keys distinct coords per key', d.groupby(['state_fips','county_fips','site_num','poc']).agg(nlat=('latitude','nunique'), nlon=('longitude','nunique')).query('nlat>1 or nlon>1').shape[0])
+print('sample rows geographic',d.groupby('state_fips').agg(n=('date_local','size'), counties=('county_fips','nunique'), stations=('site_num','nunique'), minlat=('latitude','min'),maxlat=('latitude','max'),minlon=('longitude','min'),maxlon=('longitude','max')).to_string())

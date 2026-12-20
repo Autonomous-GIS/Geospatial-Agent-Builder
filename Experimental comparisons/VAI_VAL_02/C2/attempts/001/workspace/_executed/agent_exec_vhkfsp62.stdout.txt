@@ -1,0 +1,33 @@
+75 
+76 ## Data and operational definition
+77 
+78 - Unit: Texas census tracts in Travis County (county FIPS 48453), joined by 11-digit GEOID; input includes {len(allm)} tracts. All {len(allm)} geometries matched one-to-one to the ACS estimates.
+79 - Response: `below_poverty_est / poverty_universe_est`, a tract poverty rate among the ACS poverty universe (not a count and not divided by total population). One tract, GEOID 48453980000, has a zero poverty-universe denominator, so its rate is undefined; it is excluded from both graphs and the Moran analyses and retained in the CSV with an explicit exclusion flag. Analysis n = {len(valid)}.
+80 - The supplied files do not identify the ACS estimate vintage or tract-boundary vintage. No external vintage or source verification was available. ACS sampling uncertainty was not modeled.
+81 - Target: local and global spatial autocorrelation of tract rates. HH/LL are local same-direction associations; LH/HL are local spatial outliers. This is not a test of causal mechanisms, individual poverty, or population-adjusted risk.
+82 
+83 ## Neighborhood definitions and analysis
+84 
+85 1. **Queen contiguity:** polygons are neighbors if they share an edge or vertex. County-only polygons were used; the resulting graph has {stats['queen']['graph_nodes']} nodes, {stats['queen']['undirected_edges']} undirected edges, no isolates, one connected component, and degree range {stats['queen']['degree_min_median_max'][0]}–{stats['queen']['degree_min_median_max'][2]} (median {stats['queen']['degree_min_median_max'][1]:g}).
+86 2. **Symmetric 4-nearest-centroid union:** centroid distances computed after projection to EPSG:26914 (metres); every tract connects to its four closest centroids, with the neighbor links symmetrized by taking the union. Edge lengths in this undirected graph range from {qdist[0]/1000:.2f} to {qdist[-1]/1000:.2f} km (median {qdist[2]/1000:.2f} km). The graph has {stats['knn4_union']['graph_nodes']} nodes, {stats['knn4_union']['undirected_edges']} edges, no isolates, one component, and degree range {stats['knn4_union']['degree_min_median_max'][0]}–{stats['knn4_union']['degree_min_median_max'][2]} (median {stats['knn4_union']['degree_min_median_max'][1]:g}). This is straight-line centroid proximity, not road/network or barrier-aware distance.
+87 
+88 Weights are row-standardized for both analyses. Global Moran permutation tests use 9,999 permutations; Local Moran uses 9,999 conditional permutations with fixed seeds (711 and 712). Local p-values are PySAL permutation pseudo-p-values, adjusted separately for each graph over all {len(valid)} tracts using Benjamini–Hochberg FDR at q = 0.05. Quadrants are HH/LH/LL/HL. The overall test and local tests answer different questions; global association does not establish that each local tract is a cluster. Local Moran identifies spatial association, not a Gi* hot spot.
+89 
+90 ## Results
+91 
+92 | Nearby definition | Global Moran’s I | Permutation p | FDR-significant local tracts (q < 0.05) | By quadrant |
+93 |---|---:|---:|---:|---|
+94 | Queen contiguity | {stats['queen']['global_moran_I']:.4f} | ≤ 0.0001 | {stats['queen']['local_significant_fdr05']} | {', '.join(f'{v} {k}' for k,v in stats['queen']['local_significant_counts'].items())} |
+95 | Symmetric 4-nearest-centroid union | {stats['knn4_union']['global_moran_I']:.4f} | ≤ 0.0001 | {stats['knn4_union']['local_significant_fdr05']} | {', '.join(f'{v} {k}' for k,v in stats['knn4_union']['local_significant_counts'].items())} |
+96 
+97 Of the {both} tracts significant in both graphs, all {common} retain the same quadrant ({sum(wide.loc[wide.same_significant_type_both,'queen_quadrant']=='HH')} HH, {sum(wide.loc[wide.same_significant_type_both,'queen_quadrant']=='LL')} LL, {sum(wide.loc[wide.same_significant_type_both,'queen_quadrant']=='LH'} LH; no tract was significant in both as HL). Queen-only FDR-significant cases: {queen_only}; KNN-union-only: {knn_only}. The larger Queen LL count ({stats['queen']['local_significant_counts'].get('LL',0)} versus {stats['knn4_union']['local_significant_counts'].get('LL',0)}) is the clearest scale/graph sensitivity. This supports robust overall clustering and several persistent local groupings, not an invariant boundary or complete map of poverty clusters.
+98 
+99 ## Limitations and artifacts
+100 
+101 Poverty rates are estimates with differing denominators; the analysis treats the supplied point estimates equally, without ACS margins of error or denominator-based rate modeling. Centroid KNN can link tracts across barriers and its effective distances vary; Queen and KNN encode different geographic concepts. County-edge truncation and tract scale (MAUP) remain, and no alternative county buffer, distance threshold, or time vintage was supplied. No causal or individual-level inference follows. The tract-by-tract results and exact statistics for both graphs are in `travis_clustering_robustness.csv`.
+102 '''
+103 (out/'interpretation.md').write_text(report)
+104 # Update inspectable task record.
+105 state={
+106 'objective':'Assess robustness of the reported spatial clustering pattern of census-tract poverty rates in Travis County, Texas, across two nearby-tract definitions.',
+107 'definitions':{'unit':'290 Travis County, Texas census tracts; stable ID GEOID.','response':'below_poverty_est / poverty_universe_est. One zero-denominator tract excluded from analysis, retained in deliverable.','cluster_construct':'Global/local Moran spatial autocorrelation; HH/LL same-direction association, HL/LH outlier.'},

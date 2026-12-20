@@ -1,0 +1,2 @@
+import os, pandas as pd, geopandas as gpd, importlib.util
+base=os.environ['AGENT_DATA_DIR']; d=pd.read_csv(base+'/acs_pa.csv',dtype={'GEOID':str}); g=gpd.read_file(base+'/tracts_pa.gpkg'); print(d[d.county==27][['NAME','GEOID','poverty_universe_est','below_poverty_est']].to_string(index=False)); print('counts',len(d[d.county==27]),'geo',sum(g.COUNTYFP=='027')); print('libs',[(x,bool(importlib.util.find_spec(x))) for x in ['libpysal','esda','scipy','shapely']])

@@ -1,0 +1,3 @@
+import os,pathlib,json
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'; s=json.loads(p.read_text()); s['verified_evidence']['spatial_assignment_audit']='All 22 unique physical-site coordinates intersected the supplied polygon for their reported Washington county (Shapely point-in-polygon). This validates reported assignment, not geographic representativeness.'; s['completed_operations'].append('Audited unique monitor coordinates against supplied Washington county polygons; all 22 fell within their reported county.'); s['validation']['reported_site_coordinates_within_reported_county']=True; p.write_text(json.dumps(s,indent=2)+'\n')
+print('updated state')

@@ -1,0 +1,10 @@
+import os, sqlite3, pandas as pd, json
+from pathlib import Path
+D=os.environ['AGENT_DATA_DIR']; W=Path(os.environ['AGENT_WORKSPACE'])
+c=sqlite3.connect(os.path.join(D,'H02_regional.gpkg'))
+print(pd.read_sql_query('pragma table_info(H02_regional)',c).to_string(index=False))
+print('count',pd.read_sql_query('select count(*) n from H02_regional',c))
+print(pd.read_sql_query('select * from H02_regional limit 5',c).drop(columns=['geom'],errors='ignore').to_string(index=False))
+print(pd.read_sql_query('select * from gpkg_geometry_columns',c).to_string(index=False))
+state={"objective":"Estimate total direct runoff under supplied hypothetical storm for Headwaters Pequea Creek hydrologic unit; clarify spatial scope and event limitations.","definitions":{"storm_input":"76.2 mm rainfall; CN 78; initial abstraction ratio 0.2 (scenario CSV)","target":"Hydrologic unit named Headwaters Pequea Creek, identify within supplied regional GeoPackage","output":"runoff depth and total volume, with method clearly labeled screening estimate"},"selected_method":"SCS/NRCS Curve Number event runoff equation; polygon area from supplied H02_regional.gpkg; volume = runoff depth × polygon area.","required_inputs":[{"name":"hydrology_storm_scenario.csv","provenance":"provided project data","date":"hypothetical illustrative_2021_style_event","units":"mm, dimensionless CN and Ia/S"},{"name":"H02_regional.gpkg","provenance":"provided project data","date":"not specified","units":"geometry EPSG:4326; polygon area to be computed geodesically/projected"}],"verified_evidence":[],"completed_operations":["Inventoried provided scenario and GeoPackage"],"unresolved_assumptions":["Need identify exact HU feature, geometry validity, area calculation method; whether scenario Ia ratio denotes Ia/S assumed."],"validation_gates":["verify exact polygon identity and geometry","confirm area calculation and units","calculate runoff with stated CN equation","state event and spatial limitations"],"next_action":"Inspect polygon attributes and calculate target area and runoff volume"}
+(W/'skill_task_state.json').write_text(json.dumps(state,indent=2))

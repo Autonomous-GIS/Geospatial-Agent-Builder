@@ -1,0 +1,5 @@
+from pathlib import Path
+import os
+p=Path(os.environ['AGENT_WORKSPACE'])/'decision_note.md';s=p.read_text()
+s=s.replace('EPSG:5070 planar distance selects a different facility in 4 tracts; geodesic nearest/runner-up gaps there are only about 11–20 m. Spherical Haversine also changes the winner for GEOID `04013104205` (geodesic distances 5.432 and 5.444 km). The ellipsoidal WGS84 geodesic is the retained measure.', 'EPSG:5070 planar distance selects a different facility in 4 tracts (`04013612600`, `04019003400`, `04013040532`, `04013104205`); geodesic nearest/runner-up gaps there are only about 11–20 m. For the geodesic-selected facility, planar distances differ from geodesic by a median 0.016 km and a maximum 1.278 km; spherical Haversine differs by a median 0.006 km and maximum 0.311 km. Haversine also changes the winner for `04013104205` (geodesic distances 5.432 and 5.444 km). These are expected distance-model differences, especially consequential for close competitors. The ellipsoidal WGS84 geodesic is retained.')
+p.write_text(s); print('words',len(s.split()))

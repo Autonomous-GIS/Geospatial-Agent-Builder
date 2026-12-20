@@ -1,0 +1,2 @@
+import os,subprocess,sys,pandas as pd
+w=os.environ['AGENT_WORKSPACE']; p=subprocess.run([sys.executable,w+'/analysis.py'],capture_output=True,text=True); print(p.returncode,p.stdout,p.stderr[:2000]); df=pd.read_csv(w+'/results.csv'); print(df.shape,df.record_type.value_counts().to_dict()); print(df[df.record_type=='county_summary'][['metric','value']].tail(5).to_string(index=False)); print('note words',len(open(w+'/decision_note.md').read().split())); print(open(w+'/decision_note.md').read())

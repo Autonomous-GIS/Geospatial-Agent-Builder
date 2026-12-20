@@ -1,0 +1,4 @@
+import os,subprocess,sys,pandas as pd,struct
+ws=os.environ['AGENT_WORKSPACE']; r=subprocess.run([sys.executable,os.path.join(ws,'analysis.py')],capture_output=True,text=True,timeout=180); print('run',r.returncode,r.stdout,r.stderr[-500:]); note=open(os.path.join(ws,'decision_note.md')).read(); print('note words',len(note.split())); print(pd.read_csv(os.path.join(ws,'mapped_values.csv'))[['site_num','annual_site_day_mean','display_value_1dp','valid_days','source_duration_types','value_method']].to_string(index=False));
+for f in ['monitor_map.png','landcover_context_map.png','mapped_values.csv','decision_note.md','analysis.py']:
+ p=os.path.join(ws,f); print(f,os.path.getsize(p),open(p,'rb').read(8) if f.endswith('.png') else '')

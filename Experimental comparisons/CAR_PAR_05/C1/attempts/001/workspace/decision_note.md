@@ -1,0 +1,9 @@
+# King County tract poverty rates — decision note
+
+**Recommendation: use map A (five quantiles) as the primary planning-screening map; retain map B as a companion for locating the most extreme concentrations.** Both map the unrounded point estimate `100 × below_poverty_est / poverty_universe_est` for King County tracts, with identical colors, darker = higher, and five classes. They differ only in classification: A assigns approximately equal tract counts (quantile); B uses Fisher–Jenks natural breaks to minimize within-class variation. Legend bounds are rounded for display only.
+
+The choice materially changes the apparent priority set. Of 494 available tract rates, map A places 99 tracts in its highest class (12.9–60.7%); map B places only 9 there (39.9–60.7%). All 9 natural-break top-class tracts are among A's top quintile, while the other 90 tracts in A's top class fall below B's top class. Thus B sharply highlights a small extreme group, while A provides a broader relative-priority screen. For planning triage, A is less likely to visually suppress moderately but comparatively high-rate areas; it is not a fixed poverty threshold and should not determine eligibility. Use the rates and underlying context for follow-up.
+
+One unavailable estimate remains visible as a gray hatched tract (Census Tract 9901; GEOID 53033990100): the supplied poverty universe and below-poverty estimates are both zero, so a rate is undefined—not zero. The maps include all 495 tracts.
+
+**Limitations:** the supplied ACS table lacks vintage and margins of error. These are point-estimate patterns, not evidence of statistically meaningful differences; rates within a class are not identical. The rate denominator is the poverty universe, not total population. Source inputs: supplied `acs_wa.csv` and `tracts_wa.gpkg`. `map_data.csv` retains estimates, computed rate, status and both class assignments; `analysis.py` reproduces the maps and comparison.

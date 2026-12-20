@@ -1,0 +1,3 @@
+import pandas as pd,os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'pm25_daily.csv'); d=pd.read_csv(p); d=d[(d.state_fips==53)&(d.county_fips==33)&(pd.to_datetime(d.date_local).dt.year==2024)];
+daily=d.groupby(['site_num','latitude','longitude','date_local'],as_index=False).pm25_daily_mean.mean(); print(daily.groupby('site_num').agg(n=('pm25_daily_mean','size'),avg=('pm25_daily_mean','mean'),first=('date_local','min'),last=('date_local','max')).to_string()); print('dates/poc count',d.groupby('site_num').poc.nunique())

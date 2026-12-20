@@ -1,0 +1,20 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+note='''# Decision note: Pima County tract poverty rates
+
+**Measure and map.** Each of the 270 Pima County census tracts is mapped using below-poverty estimate ÷ poverty-universe estimate × 100. The four requested policy-threshold classes are applied to unrounded rates: <10%, 10–<20%, 20–<30%, and ≥30%. The denominator is the poverty universe, not total population. Six tracts have a zero denominator and are shown as hatched no-data, not zero poverty. Exact-rate class counts are 122, 71, 45, and 26, respectively (264 mappable; 6 no-data).
+
+**Rounding sensitivity.** I tested nearest-whole-percentage rounding (half-up) *before* applying the same cutoffs. Ten of 264 valid tracts (3.8%) change class: three just below 10% round to 10%, and seven just below 20% round to 20%. No tract changes at 30%; the closest rate below that cutoff is 29.01%, which rounds to 29%. Rounded-rate counts become 119, 67, 52, and 26. Thus whole-percent rounding modestly shifts classifications upward at the 10% and 20% boundaries; use unrounded ratios for this map. See `map_data.csv` for tract-level values and both assignments.
+
+**Interpretation and limits.** The map shows tract-level variation, including higher rates in some large outlying western/southern tracts and in parts of the Tucson urban area; lower-rate tracts are also evident, particularly toward the east. Large rural polygons occupy substantial map area, so visual prominence is not population-weighted. A tract rate does not describe every resident or location within that tract, and color classes do not establish statistical clusters. Input files identify the tabular values as ACS estimates, but do not specify ACS reference period, boundary vintage, or margins of error. Small-denominator uncertainty and survey error therefore cannot be assessed; apparent contrasts, especially for smaller tracts, warrant caution. The zero-denominator tracts are explicitly missing from rate classification.
+
+**Validation.** All 270 Pima tract GEOIDs matched one-to-one across the supplied files. The exported map was visually checked for extent, ordered colors, legend, and no-data hatching. Fixed thresholds (not data-derived breaks) are used, so the rounding comparison is the relevant classification sensitivity check.
+'''
+(w/'decision_note.md').write_text(note)
+state=json.loads((w/'skill_task_state.json').read_text())
+state['verified_evidence']=['All 270 Pima tract GEOIDs matched one-to-one; 264 finite rates and six zero-denominator no-data tracts.','Exact class counts: 122, 71, 45, 26; rounded-rate class counts: 119, 67, 52, 26; ten category changes (3.8% of valid tracts).','Rendered PNG visually inspected: ordered sequential classes, readable legend and title, no-data hatching visible, extent not clipped.']
+state['completed_operations']=['Calculated tract rate from below-poverty estimate / poverty-universe estimate × 100.','Compared exact classes with half-up rounded-to-whole-percent classes using the same policy thresholds.','Created map.png, map_data.csv, decision_note.md, and reproducible analysis.py.','Checked exported PNG format/dimensions and CSV outputs; visually inspected final map.']
+state['validation_gates']=['PASS: unique keys, one-to-one GEOID reconciliation, 270 map features.','PASS: 264 finite rates; six zero denominators retained as no-data; exact and rounded class assignment checks passed.','PASS: fixed bins cover all finite values; class transition counts reconcile to ten changes.','PASS: rendered PNG inspected for fill order, legend, no-data, extent and layout.','CONDITIONAL: ACS period/boundary vintage and estimate margins of error unavailable; omitted from interpretive certainty.']
+state['next_action']='Deliver four requested artifacts and state source-period/uncertainty limitations.'
+(w/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print('note words',len(note.split()),'files',[(p.name,p.stat().st_size) for p in [w/'map.png',w/'map_data.csv',w/'decision_note.md',w/'analysis.py',w/'skill_task_state.json']])

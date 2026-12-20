@@ -1,0 +1,15 @@
+import os,pathlib,json
+w=pathlib.Path(os.environ['AGENT_WORKSPACE']);p=w/'decision_note.md';s=p.read_text()
+s=s.replace('median nearest distance 3.24 vs 5.09 km; tract 90th percentile 7.97 vs 12.36 km','median nearest distance 3.24 vs 5.10 km; tract 90th percentile 7.97 vs 12.37 km')
+s=s.replace('Distances span 0.21–33.55 km among King’s 495 tracts and 0.25–34.60 km among Pierce’s 193.','Distances span 0.21–33.56 km among King’s 495 tracts and 0.25–34.61 km among Pierce’s 193.')
+s=s.replace('Hospital distance is planar straight-line distance from a tract representative point to the nearest Washington CSV record marked OPEN (all listed types), not a routed journey, operating-capacity measure, or guarantee of treatment.','Hospital distance is WGS84 geodesic straight-line distance from a tract representative point to the nearest valid-coordinate CSV record marked OPEN (all listed types). We assessed all 1,604 valid-coordinate OPEN records nationally; nearest records for all 688 target tracts are in Washington. This is not a routed journey, operating-capacity measure, or guarantee of treatment.')
+s=s.replace('Distances span 0.21–33.56 km','Distances span 0.21–33.56 km')
+p.write_text(s)
+# update state values/evidence and method summary
+stp=w/'skill_task_state.json'; st=json.loads(stp.read_text()); st['method']='Clip linework to King/Pierce county polygons in EPSG:5070; county and Census CENSUSAREA land-area metrics. Compute WGS84 geodesic distances from tract representative points to every valid-coordinate OPEN hospital record nationally; summarize by county. All nearest records for the 688 target tracts were WA records. No causal inference or statistical tests with two counties.'
+st['verified_evidence'].update({'hospital_open_valid_coordinates_national':1604,'nearest_facility_state_for_target_tracts':{'WA':688},'tract_nearest_km_median_p90_max':{'King':[3.240312,7.972016,33.563587],'Pierce':[5.095450,12.365286,34.610962]}})
+st['assumptions']=["Hospital CSV represents the intended recorded-facility inventory; all valid-coordinate records with OPEN status and any type were included.","Tract representative point is a proxy for where tract residents live; population-weighting cannot make this point population-weighted.","County population denominators are 2024; road inventory date is unspecified.","Geodesic straight-line proximity is not routing, travel time, capacity, eligibility, or treatment access."]
+st['unresolved_assumptions']=st['assumptions'][1:]
+st['completed_operations'][-2]='Computed nearest WGS84 geodesic distance from each of 688 target tract representative points to all 1,604 valid-coordinate OPEN hospital records nationally; verified all 688 nearest records are in Washington.'
+stp.write_text(json.dumps(st,indent=2))
+print('words',len(s.split()));print(json.load(open(w/'qa_summary.json'))['nearest_hospital_states'])

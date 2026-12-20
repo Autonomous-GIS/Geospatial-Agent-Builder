@@ -1,0 +1,2 @@
+import pandas as pd, os
+p=os.path.join(os.environ['AGENT_DATA_DIR'],'conestoga_gauge_daily_2021.csv'); d=pd.read_csv(p); print(d.columns.tolist(),len(d)); print(d[(d.date>='2021-08-25')&(d.date<='2021-09-10')].to_string(index=False)); print('max',d.loc[d.discharge_cfs.idxmax()].to_dict())

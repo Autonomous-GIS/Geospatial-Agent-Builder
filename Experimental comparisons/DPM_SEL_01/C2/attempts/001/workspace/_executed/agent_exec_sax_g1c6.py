@@ -1,0 +1,14 @@
+import os, pathlib, json, platform, importlib.metadata as im
+state={
+ 'objective':'Create an Arizona-only hospital point layer plus Arizona county summary polygons from supplied hospitals.csv and counties.geojson; emit import_checks.csv and methods.md.',
+ 'definitions':{'row_unit':'one supplied hospital inventory record; hospital_id treated as stable source key (unique in source)','scope':'rows whose state field is AZ; closed facilities retained and status attributed','county_summary':'county polygon counts assigned by point-within-polygon; beds are sums of reported non-null bed values, not imputed'},
+ 'method':'Parse supplied table without editing source; filter AZ; build lon/lat points in EPSG:4326 as an explicit working assumption; spatial join to Arizona county polygons; retain raw county attributes and flag disagreements; aggregate counts/beds by spatially matched county; write GeoPackage with points and county summary layers; produce row-level audit ledger; reopen and validate.',
+ 'inputs':[{'path':str(pathlib.Path(os.environ['AGENT_DATA_DIR'])/'hospitals.csv'),'date':'not supplied','units':'coordinates decimal degrees by field naming/range; datum not documented','provenance':'provided local CSV; source column contains mixed references'}, {'path':str(pathlib.Path(os.environ['AGENT_DATA_DIR'])/'counties.geojson'),'date':'not supplied','crs':'EPSG:4326 / GeoJSON CRS84; declared in file','provenance':'provided local GeoJSON; US county polygons; filtered by STATEFP=04'}],
+ 'evidence':{'hospital_rows':1703,'AZ_rows':144,'Arizona_county_polygons':15,'source_crs_status':'input point datum not documented; EPSG:4326 used conditionally based on lon/lat schema, Arizona ranges, and county overlay; not independently authenticated'},
+ 'operations_completed':['Inspected schemas and sample records','Checked AZ inclusion, coordinates, IDs, duplicates, county attribution and polygon validity','Found two source county-name/FIPS disagreements with spatial county assignment','Found one Arizona county with no hospital records (Greenlee)'],
+ 'assumptions_unresolved':['Coordinate datum/precision and source vintage are undocumented','Source records are not externally verified; supplied inventory may be incomplete/out of date','Two county attribution discrepancies require source-level review','Beds missing for some records and staff absent for all records'],
+ 'validation_gates':['Reconcile input rows to scope/exclusion ledger','Check point location support/CRS caveat and within-county join','Verify summary counts reconcile to point layer','Write and read back GeoPackage, inspect counts/schema/CRS/geometries'],
+ 'next_action':'Build outputs; perform GeoPackage read-back validation; update task state with results.'}
+out=pathlib.Path(os.environ['AGENT_WORKSPACE']); out.mkdir(exist_ok=True)
+(out/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print('Task record created',out/'skill_task_state.json')

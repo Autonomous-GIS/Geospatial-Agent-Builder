@@ -1,0 +1,1 @@
+import shapely, geopandas as gpd; print(shapely.__version__,gpd.__version__); print(hasattr(shapely,'intersection'), hasattr(shapely,'STRtree'))

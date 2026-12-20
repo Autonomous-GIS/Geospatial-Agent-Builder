@@ -1,0 +1,12 @@
+import os,geopandas as gpd,pandas as pd,numpy as np
+from pathlib import Path
+D=Path(os.environ['AGENT_DATA_DIR']);W=Path(os.environ['AGENT_WORKSPACE'])
+src=gpd.read_file(D/'bronx_housing_population_allocated.gpkg');draft=gpd.read_file(D/'bronx_housing_allocation_draft.gpkg');out=gpd.read_file(W/'bronx_housing_population_allocation_corrected.gpkg')
+# Independent arithmetic and joins
+j=src[['nta2020','estimated_residents','hypothetical_new_units']].merge(draft[['nta2020','hypothetical_new_units']],on='nta2020',suffixes=('_ref','_draft'),validate='one_to_one')
+pos=j.hypothetical_new_units_ref>0
+print('totals',{'scenario':12000,'reference':j.hypothetical_new_units_ref.sum(),'draft':j.hypothetical_new_units_draft.sum(),'excess':j.hypothetical_new_units_draft.sum()-12000,'positive ratios min/max':(j.loc[pos,'hypothetical_new_units_draft']/j.loc[pos,'hypothetical_new_units_ref']).min(),(j.loc[pos,'hypothetical_new_units_draft']/j.loc[pos,'hypothetical_new_units_ref']).max(),'source IDs':len(src),'source unique':src.nta2020.is_unique,'draft IDs match':set(src.nta2020)==set(draft.nta2020),'geometry match':all(src.set_index('nta2020').loc[x].geometry.equals(draft.set_index('nta2020').loc[x].geometry) for x in src.nta2020)})
+print('geography rows',src.nta2020.str[:2].value_counts().to_dict(),'QN row',src.loc[src.nta2020.eq('QN0151'),['nta2020','estimated_residents','hypothetical_new_units']].to_dict('records'))
+print('outputs',{'N':len(out),'keys correct':set(out.nta2020)==set(src.loc[src.nta2020.str.startswith('BX'),'nta2020']),'geom valid':out.geometry.is_valid.all(),'crs':str(out.crs),'sum raw':out.hypothetical_new_units.sum(),'sum integer':out.corrected_integer_units.sum(),'population denominator':out.estimated_residents.sum(),'raw proportional formula max abs err':np.max(np.abs(out.hypothetical_new_units-12000*out.estimated_residents/out.estimated_residents.sum())),'integer vs raw rounding remainder':int((out.corrected_integer_units-np.floor(out.hypothetical_new_units)).sum()),'integer correction sum check':out.corrected_integer_units.sum()==12000})
+print('cross-check csv',pd.read_csv(W/'bronx_housing_population_allocation_corrected.csv').shape)
+print('QN representative coords',src.loc[src.nta2020.eq('QN0151'),'geometry'].iloc[0].representative_point().coords[:])

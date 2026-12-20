@@ -1,0 +1,12 @@
+import pandas as pd, numpy as np, os
+x=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/pm25_daily.csv')
+w=x[(x.state_fips==53)&x.date_local.str.startswith('2024')&(x.sample_duration=='24-HR BLK AVG')].copy()
+sd=w.groupby(['county_fips','site_num','date_local'],as_index=False).agg(v=('pm25_daily_mean','mean'))
+sy=sd.groupby(['county_fips','site_num']).v.mean().rename('siteavg').reset_index()
+c=sy.groupby('county_fips').siteavg.mean().rename('typ').to_frame()
+c['mx']=sd.groupby('county_fips').v.max()
+c['rt']=c.typ.rank(ascending=False,method='min');c['rx']=c.mx.rank(ascending=False,method='min')
+print('spearman',c[['rt','rx']].corr(method='spearman').iloc[0,1], 'kendall',c[['rt','rx']].corr(method='kendall').iloc[0,1], 'mean abs', (c.rt-c.rx).abs().mean(),'maxabs',(c.rt-c.rx).abs().max(),'changed >2',((c.rt-c.rx).abs()>2).sum(),'top3intersection',set(c.nsmallest(3,'rt').index)&set(c.nsmallest(3,'rx').index))
+print('observed fraction',len(c)/39,'sites',sy.groupby('county_fips').size().sum(),'coverage',sd.groupby('county_fips').date_local.nunique().describe().to_dict())
+print(c.assign(diff=c.rx-c.rt).sort_values('rt').to_string())
+print('county typical rounded 3')

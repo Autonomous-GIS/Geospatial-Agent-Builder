@@ -1,0 +1,2 @@
+import os,pandas as pd, geopandas as gpd
+r=os.environ['AGENT_DATA_DIR']; t=gpd.read_file(r+'/tracts_pa.gpkg'); c=t[t.COUNTYFP=='027'].to_crs(32618); u=c.geometry.union_all(); h=pd.read_csv(r+'/hospitals.csv'); h=h[h.status.eq('OPEN')].dropna(subset=['latitude','longitude']); g=gpd.GeoDataFrame(h,geometry=gpd.points_from_xy(h.longitude,h.latitude),crs=4326).to_crs(32618); g['d']=g.geometry.distance(u); print(g.nsmallest(10,'d')[['name','state','county','d','latitude','longitude']].to_string(index=False)); print('within 5', (g.d<=5000).sum())

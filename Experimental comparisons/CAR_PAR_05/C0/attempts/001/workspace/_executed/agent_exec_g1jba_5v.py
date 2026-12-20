@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=os.environ['AGENT_WORKSPACE']; d=pd.read_csv(p+'/map_data.csv'); print(d[d.poverty_rate_pct.isna()].to_string(index=False)); print('count classes',d.class_quantile.value_counts(dropna=False).sort_index().to_dict(),d.class_jenks.value_counts(dropna=False).sort_index().to_dict()); print('upper quant threshold',d.loc[d.class_quantile==5,'poverty_rate_pct'].min());print('jenks top range',d.loc[d.class_jenks==5,'poverty_rate_pct'].min(), d.loc[d.class_jenks==5,'poverty_rate_pct'].max());

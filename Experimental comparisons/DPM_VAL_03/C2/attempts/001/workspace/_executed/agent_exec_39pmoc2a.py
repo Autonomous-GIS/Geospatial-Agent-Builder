@@ -1,0 +1,6 @@
+from pathlib import Path
+import os
+p=Path(os.environ['AGENT_WORKSPACE'])/'analysis.py'; s=p.read_text()
+s=s.replace('''This establishes structural and source-record preservation against the supplied files, not real-world facility existence/status, positional accuracy, completeness of the source inventory, or authoritative legal/administrative location. Hospital subtype was not further filtered; every row meeting the explicit status/county fields was preserved.''','''The CSV does not declare a CRS. Latitude/longitude were interpreted as WGS84 based on the field names, plausible ranges, and alignment with the supplied EPSG:4326 county polygon (20/21 points covered); this remains an assumption, not independent CRS confirmation. This establishes structural and source-record preservation against the supplied files, not real-world facility existence/status, positional accuracy, completeness of the source inventory, or authoritative legal/administrative location. Hospital subtype was not further filtered; every row meeting the explicit status/county fields was preserved.''')
+p.write_text(s)
+print('updated note template')

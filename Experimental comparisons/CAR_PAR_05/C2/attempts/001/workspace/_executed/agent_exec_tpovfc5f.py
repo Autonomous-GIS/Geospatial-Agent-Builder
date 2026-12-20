@@ -1,0 +1,3 @@
+import mapclassify,numpy as np, geopandas as gpd,pandas as pd,os
+from pathlib import Path
+b=Path(os.environ['AGENT_DATA_DIR']);g=gpd.read_file(b/'tracts_wa.gpkg');a=pd.read_csv(b/'acs_wa.csv',dtype={'GEOID':'string'});g['GEOID']=g.GEOID.astype(str); x=g[g.COUNTYFP=='033'].merge(a,on='GEOID');r=x.below_poverty_est/x.poverty_universe_est;r=r[np.isfinite(r)].to_numpy(); c=mapclassify.FisherJenks(r,k=5);print(c.bins,c.counts);print('classes',c.yb.min(),c.yb.max())

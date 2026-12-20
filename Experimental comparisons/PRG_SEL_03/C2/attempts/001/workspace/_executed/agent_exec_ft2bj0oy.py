@@ -1,0 +1,27 @@
+import os,pathlib,json
+W=pathlib.Path(os.environ['AGENT_WORKSPACE'])
+note='''# Centre County road extraction — decision note
+
+**Decision and semantics.** Centre County is identified by Census GEOID `42027` in `counties.geojson`; it is the reporting mask, not a road-selection attribute. Select each road source record whose geometry `intersects` the county polygon, including any boundary contact. For each selected record, intersect its line with the county and measure only that in-county portion. Output remains one row per source record; no per-county splitting or dissolve. `LINEARID` is the source identifier. `state_code` and `county_geoid` are preserved as recorded, not used to filter or rewritten. Thus roads with recorded county GEOIDs other than 42027 remain when their geometries enter Centre County.
+
+**Inputs and method.** Used `roads_pa.gpkg` layer `roads` (595,975 records) and `counties.geojson` (442 features); both declare EPSG:4326. A county-bounds read filter produced 21,297 road candidates, followed by an exact geometry predicate. Boundary/intersection and clipping operations were performed in the source coordinate system; clipped linework was transformed to NAD83 / UTM zone 18N (EPSG:26918) for metre lengths. This is a planar projected length, not geodesic measurement.
+
+**Results and checks.** `results.csv` has 8,152 records and 8,152 distinct `LINEARID`s, with identifier, recorded codes, name/type fields, and lengths in metres and kilometres. Total clipped length is **6,696.453 km**. None of the selected clipped geometries was empty or zero-length. Recorded `county_geoid` values include 222 records not coded 42027; all are retained because spatial intersection defines membership. County and candidate road geometries were nonempty and valid. CSV round-trip schema, row count, IDs, and nonnegative lengths were checked; an independent recomputation matched IDs and lengths to floating-point tolerance.
+
+**Limits.** Input positional accuracy/completeness and source vintage are not stated by these files. Lengths depend on the supplied centerlines, county boundary, projection, and planar operations; they do not establish legal boundary status or network mileage after deduplication. Run `python analysis.py` (defaults use `AGENT_DATA_DIR` and `AGENT_WORKSPACE`) or supply `--roads`, `--counties`, and `--output`.
+'''
+(W/'decision_note.md').write_text(note)
+state={
+ 'objective':'Extract roads intersecting Centre County, Pennsylvania; preserve source identifiers and recorded county codes; report within-county road lengths.',
+ 'definitions':{'AOI':'County feature GEOID 42027 (Centre County, PA).','membership':'Exact intersects predicate; boundary contact qualifies.','geometry_semantics':'One output record per source road; intersection geometry used only to measure in-AOI portion.','length':'Planar length of clipped geometry in EPSG:26918 metres; km also reported.'},
+ 'inputs':[{'path':'roads_pa.gpkg','layer':'roads','features':595975,'crs':'EPSG:4326','fields':['LINEARID','state_code','county_geoid','FULLNAME','RTTYP','MTFCC'],'source':'AGENT_DATA_DIR; source date/vintage unavailable in supplied metadata.'},{'path':'counties.geojson','features':442,'crs':'EPSG:4326','target_GEOID':'42027','target_name':'Centre'}],
+ 'method':'Read county AOI; bbox-prefilter roads; exact intersects in source CRS; intersect selected line geometries with AOI; transform clipped lines to EPSG:26918 and compute lengths; export one CSV row per road.',
+ 'artifacts':{'script':'analysis.py','csv':'results.csv','decision_note':'decision_note.md'},
+ 'verified_evidence':{'candidate_records':21297,'intersecting_records':8152,'distinct_LINEARID':8152,'zero_length_clips':0,'within_county_total_km':6696.4525987999,'county_geoid_counts':{'42027':7930,'42033':100,'42035':63,'42061':31,'42013':13,'42087':10,'42119':5},'crs':{'roads':'EPSG:4326','county':'EPSG:4326','length':'EPSG:26918'},'input_aoi_valid':True,'candidate_road_geometries_valid_and_nonempty':True,'csv_round_trip_checked':True,'independent_id_length_recomputation':'IDs matched; lengths differed by at most ~7.3e-12 m.'},
+ 'completed_operations':['Inspected source layers, counts, CRS, fields, bounds and target county.','Applied bbox prefilter and exact source-coordinate intersects predicate.','Created clipped-length CSV and reusable CLI Python script.','Reopened CSV and checked columns, count, IDs and nonnegative lengths.','Independently recomputed selection and lengths.'],
+ 'unresolved_assumptions':['Source vintage, positional accuracy and completeness are not documented in the supplied files.','Metric lengths are projected planar measurements; no geodesic correction or source geometry deduplication was applied.'],
+ 'validation_gates':['One Centre County AOI found by GEOID.','CRS present and identical across source inputs; no CRS assignment guessed.','No null, empty, or invalid target/candidate geometries encountered.','Exact predicate and geometry intersection used; boundary contact included.','Distinct output source IDs and CSV round-trip verified.'],
+ 'next_action':'Deliver artifacts; run analysis.py with input paths if inputs are moved.'
+}
+(W/'skill_task_state.json').write_text(json.dumps(state,indent=2)+'\n')
+print('note words',len(note.split()), 'files',[(p.name,p.stat().st_size) for p in W.iterdir() if p.name in ['results.csv','analysis.py','decision_note.md','skill_task_state.json']])

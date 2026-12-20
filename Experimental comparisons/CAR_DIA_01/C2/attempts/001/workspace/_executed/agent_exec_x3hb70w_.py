@@ -1,0 +1,10 @@
+import pandas as pd, geopandas as gpd, pathlib, os, json
+root=pathlib.Path(os.environ['AGENT_DATA_DIR'])
+df=pd.read_csv(root/'hospitals.csv')
+g=gpd.read_file(root/'counties.geojson')
+print('rows/cols',df.shape, list(df.columns))
+print(df.head(5).to_string(index=False))
+print('county geom',len(g),g.crs, list(g.columns))
+print(g.head(8).to_string(index=False))
+print('bounds',g.total_bounds)
+print(df.dtypes.to_string())

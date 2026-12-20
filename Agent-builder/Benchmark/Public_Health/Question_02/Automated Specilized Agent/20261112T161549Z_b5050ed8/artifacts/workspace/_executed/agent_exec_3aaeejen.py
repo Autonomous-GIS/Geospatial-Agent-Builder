@@ -1,0 +1,13 @@
+import os,json
+state={
+ 'objective':'Compare spatial agreement and divergence of supplied NYC tract modeled current-asthma and diabetes prevalence indicators as relative high-priority flags; explain construct limits.',
+ 'definitions':{'unit':'census tract (tractfips); 2,231 unique records, one per tract','outcomes':'casthma_crudeprev and diabetes_crudeprev, supplied as percentages; crude/model-based prevalence indicators per column names, not counts','priority_rule':'provisional citywide relative high priority = at or above each indicator’s 80th percentile (top quintile); test robustness at top quartile and top decile','geography':'NYC borough inferred from countyname; supplied geolocation is tract point, not polygon geometry','time_support':'not stated in supplied CSVs; no estimate year/period or full source metadata'} ,
+ 'selected_method':'Compare tract-level ranking (Spearman), Pearson association, binary top-tail overlap/Jaccard and sensitivity, and borough distribution of concordant/discordant flags. Equal weighting by tract; do not reinterpret high prevalence as total burden.',
+ 'inputs':[{'path':'health_indicator_options.csv','date_units_provenance':'no date or provenance metadata supplied; 2,231 rows x 4; tractfips plus selected crude prevalence fields'}, {'path':'places_nyc_tracts.csv','date_units_provenance':'no date or provenance metadata supplied; 2,231 rows x 88; tract population fields, crude prevalence/CI fields, borough county names and point geolocation'}],
+ 'verified_evidence':[],'completed_operations':['Inspected schemas, missingness, tract uniqueness, borough coverage, and geolocation format.'],
+ 'unresolved_assumptions':['Top-tail high-priority threshold is an analyst-selected relative screen, not an official NYC resource-allocation threshold.','Year, detailed model methodology, case definitions and denominator specifications are absent from supplied files.','Geo points are not tract polygons; geography can be summarized by borough and listed by tract FIPS, but neighborhood/boundary overlays are unavailable.'],
+ 'validation_gates':['Reconcile tract count and unique FIPS across supplied tables','Verify selected prevalences agree across files','Calculate alternative priority cutoffs','Reconcile overlap/conflict counts by borough to citywide totals','Check geographic assignment and avoid interpreting indicator as overall need.'],
+ 'next_action':'Compute relative high-priority agreement, sensitivity thresholds and borough differences; save auditable outputs.'}
+p=os.path.join(os.environ['AGENT_WORKSPACE'],'skill_task_state.json')
+json.dump(state,open(p,'w'),indent=2)
+print(p)

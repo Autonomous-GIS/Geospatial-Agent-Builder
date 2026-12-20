@@ -1,0 +1,2 @@
+import subprocess,os,pathlib
+W=pathlib.Path(os.environ['AGENT_WORKSPACE']);r=subprocess.run(['/usr/bin/gjs',str(W/'_harness_tmp.js'),str(W)],capture_output=True,text=True,timeout=120);print(r.stdout);print(r.stderr)

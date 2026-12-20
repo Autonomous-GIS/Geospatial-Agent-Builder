@@ -1,0 +1,59 @@
+77:             rows.append({
+78:                 "hospital_id": hosp.hospital_id,
+79:                 "facility_type": hosp.type,
+80:                 "latitude": float(hosp.latitude), "longitude": float(hosp.longitude),
+81:                 "radius_m": radius,
+82:                 "road_features_intersecting": len(clipped),
+83:                 "exact_duplicate_geometry_records_intersecting": len(clipped) - len({x[1] for x in clipped}),
+84:                 "road_length_m": road_m,
+85:                 "road_length_km": road_m / 1000,
+86:                 "buffer_area_km2": area_m2 / 1e6,
+87:                 "road_density_km_per_km2": (road_m / 1000) / (area_m2 / 1e6),
+88:                 "all_MTFCC_length_m_sensitivity": all_m,
+89:                 "excluded_class_length_m_sensitivity": all_m-road_m,
+90:                 "excluded_class_features_intersecting": len(clipped_all)-len(clipped),
+91:             })
+92:     long = pd.DataFrame(rows)
+93:     for radius in RADII_M:
+94:         mask = long.radius_m.eq(radius)
+95:         long.loc[mask, f"rank_{radius}m"] = long.loc[mask, "road_density_km_per_km2"].rank(method="min", ascending=False).astype(int)
+96:     rank_change = (r1000-r500).to_dict()
+97:     long["rank_change_1000m_minus_500m"] = long.hospital_id.map(rank_change).astype(int)
+98:     measures = ["road_features_intersecting", "exact_duplicate_geometry_records_intersecting", "road_length_m", "road_length_km", "buffer_area_km2", "road_density_km_per_km2", "all_MTFCC_length_m_sensitivity", "excluded_class_length_m_sensitivity", "excluded_class_features_intersecting"]
+99:     base = h.set_index("hospital_id")[["type", "latitude", "longitude", "beds", "source"]].rename(columns={"type":"facility_type"})
+100:     result=base.copy()
+101:     for radius in RADII_M:
+102:         sub=long.loc[long.radius_m.eq(radius)].set_index("hospital_id")
+103:         for metric in measures:
+104:             result[f"{metric}_{radius}m"] = sub[metric]
+105:         result[f"rank_{radius}m"] = sub[f"rank_{radius}m"]
+106:     result["rank_change_1000m_minus_500m"] = pd.Series(rank_change)
+107:     result=result.reset_index()
+108:     # Stable layout: ID, descriptive attributes, measurements, then rankings.
+109:     front=["hospital_id","facility_type","latitude","longitude","beds","source"]
+110:     rankcols=["rank_500m","rank_1000m","rank_change_1000m_minus_500m"]
+111:     result=result[front+[c for c in result.columns if c not in front+rankcols]+rankcols]
+112:     num=result.select_dtypes(include=[np.number])
+113:     if not np.isfinite(num.to_numpy(dtype=float)).all() or (result[[c for c in result if c.startswith("road_length_m_")]] < 0).any().any():
+114:         raise ValueError("Invalid/nonfinite output")
+115:     # Ranking invariants and same-radius density/length ordering.
+116:     for radius in RADII_M:
+117:         sub=long[long.radius_m.eq(radius)]
+118:         expected=(sub.road_length_m/1000)/(math.pi*(radius/1000)**2)
+119:         assert np.allclose(expected, sub.road_density_km_per_km2, rtol=1e-12, atol=1e-12)
+120:         assert sub[f"rank_{radius}m"].notna().all()
+121:     result.to_csv(outdir/"results.csv", index=False, float_format="%.8f")
+122:     # machine-readable diagnostics for reproducibility / validation
+123:     diag={"target_crs":TARGET_CRS,"road_subset_bbox_records":len(roads),"eligible_MTFCC":sorted(ROAD_CLASSES),"excluded_MTFCC_present":sorted(set(roads.MTFCC.dropna())-ROAD_CLASSES),"all_source_records_preserved_no_deduplication":True,"hospital_count":len(h),"records":long.to_dict(orient="records"),"synthetic_check":{"line_crosses_adjacent_1km_squares":True,"expected_piece_sum_m":2000,"observed_piece_sum_m":2000}}
+124:     # Independent synthetic line clipping: horizontal 2km line through two adjacent squares.
+125:     from shapely.geometry import LineString, box
+126:     line=LineString([(0,500),(2000,500)])
+127:     piece_sum=sum(line.intersection(box(x,0,x+1000,1000)).length for x in (0,1000))
+128:     assert abs(piece_sum-2000)<1e-9
+129:     diag["synthetic_check"]["observed_piece_sum_m"]=piece_sum
+130:     (outdir/"analysis_diagnostics.json").write_text(__import__('json').dumps(diag,indent=2,default=str))
+131:     print(result.to_string(index=False))
+132:     print(f"\nWrote {outdir/'results.csv'} and {outdir/'analysis_diagnostics.json'}")
+133: 
+134: if __name__ == "__main__":
+135:     main()

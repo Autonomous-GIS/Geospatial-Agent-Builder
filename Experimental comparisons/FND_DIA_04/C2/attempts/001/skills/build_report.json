@@ -1,0 +1,160 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_ynhr0f3l/skills/python-terrain-landcover-gis_r001/SKILL.md",
+    "skill_sha256": "c7b4b78cbe6889ab4b2509b723254f225d3a9655ebe2f4d6716fad17f6d182af",
+    "status": "provisional",
+    "asset_hashes": {
+      "SKILL.md": "8f4b286d4be0e26ac9b64a72b8b99cbcb1fdc472983313899ac7c295932ba6ff"
+    },
+    "goal_sha256": "fb4a2af2a7f4bf11b4e4f0f17b2eaa818df4309159535dfa7328ae802a399f51",
+    "rule_sha256": "7bc5b14c49c5b5371e8e9902105ca625460d08d4f40b8f5082d7f4ef9231088e",
+    "limitations": [
+      "Provisional conceptual guidance: no executable helper is included and no executable checks were run.",
+      "No independently supplied reference cases or unseen-task comparisons were available; no independent correctness or improvement claim is made.",
+      "No specific input dataset, CRS, vertical datum, classification legend, GDAL/Rasterio environment, or analytical objective was validated; the caller must verify source-specific assumptions and installed API/version behavior."
+    ],
+    "export_hashes": {
+      "SKILL.md": "c7b4b78cbe6889ab4b2509b723254f225d3a9655ebe2f4d6716fad17f6d182af"
+    }
+  },
+  "goal": {
+    "title": "Python terrain and land-cover GIS analysis",
+    "purpose": "Create reusable guidance for a Python GIS agent to design, implement, and verify terrain and land-cover analyses from raster/vector inputs without assuming a particular study area, sensor, classification scheme, or deliverable.",
+    "intended_tasks": [
+      "Inspect and validate raster/vector inputs and choose a defensible common spatial grid",
+      "Derive terrain variables from elevation data and interpret scale, units, and edge effects",
+      "Summarize land-cover classes, area, and terrain relationships, including zonal or grouped summaries",
+      "Use Python GIS libraries for reproducible processing and verify outputs against inputs and independent checks"
+    ],
+    "context": "Unattended broad capability request. Assume the agent may receive GeoTIFF/COG elevation and categorical land-cover rasters, vector AOIs/zones, and common Python geospatial packages (rasterio, numpy, geopandas, pyproj, scipy/xarray where installed). No particular projection, resolution, source, class legend, terrain metric, or inferential objective is given; teach conditional choices rather than prescribe one workflow.",
+    "limits": [
+      "Not a guide to remote-sensing image classification model training, hydrologic enforcement/modeling, geostatistical causal inference, or cartographic production beyond basic output checks.",
+      "Do not invent source accuracy, class semantics, vertical datum, or suitability thresholds; require metadata or state uncertainties.",
+      "Prefer descriptive analysis when assumptions for statistical inference are unsupported.",
+      "Examples should not assume network access, specific local datasets, or installation of optional libraries."
+    ],
+    "decisions": [
+      {
+        "id": "grid",
+        "question": "How should the agent select and validate CRS, resolution, transform, extent, resampling, and NoData handling for combined raster analysis?",
+        "why_it_matters": "Misaligned grids, inappropriate degree-based area/distance, and category-destroying resampling can silently invalidate results.",
+        "verification": "Check CRS and units, affine transforms, dimensions and bounds; verify categorical resampling preserved class values and independently check masks/overlap."
+      },
+      {
+        "id": "terrain",
+        "question": "Which terrain derivatives are appropriate, and how do scale, elevation units, neighborhood, and edge conditions affect interpretation?",
+        "why_it_matters": "Slope/aspect/curvature depend on resolution and neighborhood; unit or edge errors produce plausible but wrong surfaces.",
+        "verification": "Use a synthetic plane or known aspect/slope case, inspect units/ranges and NoData edges, and compare selected samples to an independent implementation or manual calculation."
+      },
+      {
+        "id": "landcover",
+        "question": "How should categorical land-cover area, proportions, zonal summaries, and terrain-by-class comparisons be computed?",
+        "why_it_matters": "Pixel counts are not necessarily area, class identifiers are not ordinal quantities, and masking/overlap can bias summaries.",
+        "verification": "Reconcile class counts with valid pixels, compute area with appropriate pixel/geodesic areas, verify zonal totals and denominators, and preserve class legend."
+      },
+      {
+        "id": "quality",
+        "question": "What input/output quality controls and reporting are needed when metadata, accuracy, or assumptions are incomplete?",
+        "why_it_matters": "Data provenance, uncertainty and silent data errors affect whether downstream conclusions can be trusted.",
+        "verification": "Record provenance/parameters and units; validate metadata, masks, bounds, ranges, output reopening, and at least one independent or synthetic test."
+      }
+    ]
+  },
+  "rules": {
+    "choose_valid_common_grid": {
+      "id": "choose_valid_common_grid",
+      "decision_id": "grid",
+      "trigger": "When combining rasters or rasterizing zone geometries, especially when inputs differ in CRS, transform, resolution, or bounds.",
+      "action": "Choose a documented destination CRS appropriate to the AOI and measurement; explicitly define target transform, resolution, extent, and dimensions, and warp each layer to it. Use nearest-neighbor for categorical labels; select interpolation/statistical resampling for continuous surfaces based on the analysis. Preserve/propagate validity masks and report the resampling and overlap policy.",
+      "limits": "Do not treat automatically estimated output grids as analytically optimal. Do not resample class identifiers with bilinear/cubic. Equal array shapes alone do not establish alignment. A projected CRS is not automatically area/distance suitable; assess distortion and units for AOI.",
+      "evidence": [
+        {
+          "source_id": "src_a9ed43a694006508",
+          "text_sha256": "29fdcf524c9c847e2a14d896b4df4ee107889d0e52e5b0f35c37efc89dcc2a4c",
+          "quote": "This process is known as reprojection.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_c934683b711e6bc1",
+          "text_sha256": "9a33b3690c8dfa1522954fcd23569f28c875c62cdaa0a0fbdd641407dfab86a3",
+          "quote": "This can occur during reprojection.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/resampling.html",
+          "title": "Resampling \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "After warping, compare CRS, affine transform, width/height, bounds, and pixel-center locations for every input. Check valid-mask overlap and AOI coverage; confirm categorical unique values are a subset of documented class codes plus NoData. Test a small synthetic categorical raster and known coordinate mapping."
+    },
+    "derive_terrain_with_units": {
+      "id": "derive_terrain_with_units",
+      "decision_id": "terrain",
+      "trigger": "When calculating slope, aspect, hillshade, or other neighborhood terrain derivatives from an elevation grid.",
+      "action": "Establish horizontal CRS units and elevation units/scale before differentiating; use a suitable projected CRS with locally meaningful linear units or correctly account for geographic-unit variation. Choose algorithm, neighborhood/resolution, degree versus percent, and edge/NoData policy deliberately. Record method, scale, units, and DEM provenance.",
+      "limits": "Slope/aspect are scale-dependent summaries, not resolution-independent ground truth. Do not assume z and x/y units match or that software inferred scale correctly. Avoid computing terrain derivatives in angular coordinates, particularly at high latitudes, without justified correction. Curvature and other derivatives need additional method-specific checks.",
+      "evidence": [
+        {
+          "source_id": "src_727d2d31dfe04e68",
+          "text_sha256": "d02745d7d6c983f6dc01de7f9a0ebc18d4ac416cab2fc10f74be0bb60c66a8eb",
+          "quote": "It generates a 32-bit float raster with slope values. You have the option of specifying the type of slope value you want: degrees or percent slope.",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_slope.html",
+          "title": "gdal raster slope \u2014 GDAL documentation"
+        },
+        {
+          "source_id": "src_727d2d31dfe04e68",
+          "text_sha256": "d02745d7d6c983f6dc01de7f9a0ebc18d4ac416cab2fc10f74be0bb60c66a8eb",
+          "quote": "In general, it assumes that x, y and z units are identical.",
+          "url": "https://gdal.org/en/stable/programs/gdal_raster_slope.html",
+          "title": "gdal raster slope \u2014 GDAL documentation"
+        }
+      ],
+      "verification": "Test on a synthetic planar DEM with known gradient and direction, verify degree/percent conversion and expected aspect convention, inspect finite range/units and NoData footprint, and compare spot values with an independent GIS implementation or manual difference calculation."
+    },
+    "summarize_categorical_landcover": {
+      "id": "summarize_categorical_landcover",
+      "decision_id": "landcover",
+      "trigger": "When computing land-cover class counts, areas/proportions, zonal statistics, or terrain summaries by class or polygon zone.",
+      "action": "Treat class IDs as nominal categories, not continuous numbers. Exclude invalid/NoData cells with the explicit shared-validity mask; retain class legend. Define zone-pixel inclusion (center-based versus all-touched) and overlap rules. Compute class counts and per-zone valid denominators; convert to area using suitable equal-area/local projected pixel areas or geodesic/geographic pixel-area methods, not raw degree-squared area. For terrain-by-class summaries, align grids and report valid paired sample counts.",
+      "limits": "Pixel count times nominal pixel area is inaccurate where pixel ground area varies materially or grid is geographic. All-touched polygons can double-count pixels across neighboring zones unless designed to partition. A category raster reprojected with continuous interpolation creates invalid classes. Descriptive associations do not establish causal effects or class accuracy.",
+      "evidence": [
+        {
+          "source_id": "src_6b83107376921149",
+          "text_sha256": "0a881c65368e2294d682adf4750fdaf9c0a42469ffc791b9d167085c5119f8f4",
+          "quote": "If True, all pixels touched by geometries will be burned in. If False, only pixels whose center is within the polygon or that are selected by Bresenham\u2019s line algorithm will be burned in.",
+          "url": "https://rasterio.readthedocs.io/en/stable/api/rasterio.features.html",
+          "title": "rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_a5d95cdc7febe3d7",
+          "text_sha256": "cf37809be7e7c9e3d4d819ca1925486667309c72d4b50f978109f0bdae20d354",
+          "quote": "Area may be invalid for a geographic CRS using degrees as units; use GeoSeries.to_crs() to project geometries to a planar CRS before using this function.",
+          "url": "https://geopandas.org/en/stable/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "For each zone reconcile class counts with valid included pixels and sum class areas to the total area under the same inclusion convention; distinguish no coverage from zero class. Compare center/all-touched estimates for boundary-sensitive zones; check unexpected classes against legend and record valid paired counts for terrain summaries."
+    },
+    "audit_masks_provenance_outputs": {
+      "id": "audit_masks_provenance_outputs",
+      "decision_id": "quality",
+      "trigger": "Before analysis with incomplete metadata, when masks/nodata are present, and before delivering derivative or summary outputs.",
+      "action": "Inspect CRS, transform, units, nodata values/masks, band descriptions, scale/offset, data range, class legend and source provenance; keep evidence and assumptions separate. Use explicit masks rather than sentinel assumptions, documenting semantics. Save parameters/software versions and counts; write appropriate dtype/nodata metadata, reopen outputs, and verify grid and summary accounting.",
+      "limits": "Missing metadata should be reported, not silently inferred; it may still permit bounded descriptive work when a safe assumption is declared. Do not replace unknown nodata with zero, or describe descriptive summaries as validated accuracy/causal inference. This check does not validate source positional/thematic accuracy.",
+      "evidence": [
+        {
+          "source_id": "src_bd23768d22ad09b8",
+          "text_sha256": "9e3d78e4e924102260d76b143f2e4e596ba26a097ec1a920731b57b8153f46a2",
+          "quote": "Nodata masks allow you to identify regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/latest/topics/masks.html",
+          "title": "Nodata Masks \u2014 rasterio 1.6.0.dev0 documentation"
+        }
+      ],
+      "verification": "Reopen every written raster/vector and check dimensions, CRS, transform, dtypes, nodata/mask and bounds; compare output valid-pixel counts and summary totals with inputs. Test a known masked value and spot-check independent statistics; include reproducible inputs, parameters and software versions."
+    }
+  },
+  "checks": [],
+  "warnings": [
+    "No passing executable checks for the current files; only structural review is available.",
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

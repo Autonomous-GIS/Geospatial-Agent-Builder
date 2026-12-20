@@ -1,0 +1,3 @@
+# use prior computation concise
+import geopandas as gpd,os,pathlib
+r=pathlib.Path(os.environ['AGENT_DATA_DIR']);t=gpd.read_file(r/'tracts_wa.gpkg');t=t[t.GEOID.isin(['53033032800','53033031502','53033032706','53053073200','53053070100','53053073006'])];t['p']=t.geometry.representative_point();q=gpd.GeoDataFrame(t[['GEOID','NAME']],geometry=t.p,crs=t.crs).to_crs(4326);print(q.assign(lon=q.geometry.x,lat=q.geometry.y).drop(columns='geometry').to_string(index=False))

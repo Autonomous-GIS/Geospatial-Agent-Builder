@@ -1,0 +1,22 @@
+import os, geopandas as gpd, pandas as pd, numpy as np, json
+from scipy.stats import pearsonr
+D=os.environ['AGENT_DATA_DIR']; W=os.environ['AGENT_WORKSPACE']
+v=pd.read_csv(os.path.join(D,'pm25_model_validation.csv')); v['site_id']=v.site_id.astype(str)
+m=gpd.read_file(os.path.join(D,'pm25_2024_eligible_monitors.gpkg')); m['site_id']=m.site_id.astype(str)
+z=v.merge(m[['site_id','pm25_ug_m3','latitude','longitude']],on='site_id',how='left',validate='one_to_one')
+e=z.candidate_prediction_ug_m3-z.observed_ug_m3
+print('validation-to-monitor match',z.pm25_ug_m3.notna().sum(),'of',len(z))
+print('observed vs gpkg exact max abs diff',np.max(np.abs(z.observed_ug_m3-z.pm25_ug_m3)))
+print('state monitor counts',m.site_id.str[:2].value_counts().sort_index().to_dict())
+print('state validation counts',v.site_id.str[:2].value_counts().sort_index().to_dict())
+print('bounds all [minlon,minlat,maxlon,maxlat]',m.total_bounds.tolist())
+print('bounds validation', [z.longitude.min(),z.latitude.min(),z.longitude.max(),z.latitude.max()])
+print('unique counties all / val',m.site_id.str[:5].nunique(),v.site_id.str[:5].nunique())
+print('table stats',{'n':len(v),'bias':float(e.mean()),'mae':float(np.abs(e).mean()),'rmse':float(np.sqrt((e**2).mean())),'pearson_r':float(pearsonr(z.observed_ug_m3,z.candidate_prediction_ug_m3).statistic),'r2_1_minus_sse_sst':float(1-(e**2).sum()/((z.observed_ug_m3-z.observed_ug_m3.mean())**2).sum()),'within_1':int((np.abs(e)<=1).sum()),'observed_mean':float(z.observed_ug_m3.mean()),'observed_range':[float(z.observed_ug_m3.min()),float(z.observed_ug_m3.max())]})
+print('min/max absolute errors site rows',z.assign(error=e)[['site_id','error']].to_string(index=False))
+state_names={'34':'NJ','36':'NY','42':'PA'}
+print('states interpreted', [state_names.get(k,k) for k in v.site_id.str[:2].unique()])
+# record
+rec={'objective':'Assess evidence for PM2.5 prediction beyond sampled sites using supplied validation CSV and eligible-monitor GPKG.', 'definitions':{'response':'observed_ug_m3 in validation table','prediction':'candidate_prediction_ug_m3','spatial_support':'15 site_id rows in table; 87 point monitors in GPKG (EPSG:4326); supplied GPKG attribute pm25_ug_m3'},'selected_method':'Inspect schemas and joins; calculate descriptive agreement metrics on 15 supplied paired rows; assess spatial coverage by monitor/site locations; distinguish reported agreement from verified out-of-sample validation.', 'inputs':[{'path':'data/pm25_model_validation.csv','dates_units':'date metadata absent; values labelled ug/m3','provenance':'user-supplied','observed':'15 rows, 3 columns'},{'path':'data/pm25_2024_eligible_monitors.gpkg','dates_units':'filename indicates 2024; attribute units ug/m3; CRS EPSG:4326','provenance':'user-supplied','observed':'87 point rows, 5 columns'}], 'verified_evidence':{'all_15_table_ids_in_monitor_layer':True,'all_15_values_match_monitor_pm25_attribute':True,'monitor_state_id_prefix_counts':m.site_id.str[:2].value_counts().sort_index().to_dict(),'validation_state_prefix_counts':v.site_id.str[:2].value_counts().sort_index().to_dict(),'monitor_bounds_lonlat':m.total_bounds.tolist(),'validation_bounds_lonlat':[float(z.longitude.min()),float(z.latitude.min()),float(z.longitude.max()),float(z.latitude.max())]}, 'calculations':{'n':len(v),'bias_prediction_minus_observed':float(e.mean()),'MAE':float(np.abs(e).mean()),'RMSE':float(np.sqrt((e**2).mean())),'Pearson_r':float(pearsonr(z.observed_ug_m3,z.candidate_prediction_ug_m3).statistic),'1-SSE/SST':float(1-(e**2).sum()/((z.observed_ug_m3-z.observed_ug_m3.mean())**2).sum()),'within_1_ug_m3':int((np.abs(e)<=1).sum())}, 'unresolved_assumptions':['No dates/time averaging, model specification, prediction generation details, validation protocol, holdout designation, training data/site overlap, or uncertainty estimates provided.','Site-ID prefixes indicate NY (36), NJ (34), PA (42); no coverage outside these three states in supplied layer.','Cannot establish independent validation or transferability from the supplied files alone.'], 'validation_gates':['Computed metrics verified from rows','Matched identifiers and observed attribute values checked','No external/independent reference validation evidence supplied','Spatial representativeness/holdout status unresolved'], 'next_action':'Report as descriptive agreement for listed paired sites, qualify validation status and restrict geographic generalization.'}
+with open(os.path.join(W,'skill_task_state.json'),'w') as f: json.dump(rec,f,indent=2)
+print('record saved')

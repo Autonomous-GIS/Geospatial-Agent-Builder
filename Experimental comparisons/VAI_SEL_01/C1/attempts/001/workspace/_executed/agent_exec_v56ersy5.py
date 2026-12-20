@@ -1,0 +1,2 @@
+import pandas as pd,os
+p=pd.read_csv(os.environ['AGENT_DATA_DIR']+'/county_population.csv',dtype={'GEOID':str}); print(p[p.county_fips.eq(13)].to_string(index=False)); print(p.GEOID.astype(str).str.len().value_counts().to_dict()); print(p[p.county_name.str.contains('Maricopa',case=False)].to_string(index=False))

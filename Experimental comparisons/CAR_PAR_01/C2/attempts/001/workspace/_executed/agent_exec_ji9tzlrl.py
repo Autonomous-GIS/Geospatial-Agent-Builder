@@ -1,0 +1,12 @@
+import json, os, pathlib
+ws=pathlib.Path(os.environ['AGENT_WORKSPACE']); rec={
+ 'objective':'Create a terrain-relief map for Pima County, Arizona, and a visual comparison of two illumination settings from supplied elevation and county-boundary inputs.',
+ 'definitions':{'target':'Pima County feature GEOID 04019 from counties.geojson','relief':'descriptive elevation tint blended with simulated hillshade; not a measured slope product','output_crs':'EPSG:26912 (NAD83 / UTM zone 12N)','target_grid':'60 m square cells, chosen for county-scale relief visualization and practical output size'},
+ 'method':'Reproject the source DEM to a local projected grid; mask to Pima County; derive a Horn 3x3 hillshade with explicitly documented single-direction illumination settings; compare NW vs SW light; compose elevation tint with shading and county boundary.',
+ 'inputs':[{'path':str(pathlib.Path(os.environ['AGENT_DATA_DIR'])/'elevation_az.tif'),'observed':'20,777 x 20,418, one float32 band, EPSG:4269, 1 arc-second grid, nodata -9999, no elevation-unit/datum/provenance tags beyond AREA_OR_POINT=Area. Elevation unit and vertical datum unknown.'},{'path':str(pathlib.Path(os.environ['AGENT_DATA_DIR'])/'counties.geojson'),'observed':'442 features, CRS84; selected Arizona Pima county GEOID 04019.'}],
+ 'evidence_artifacts':[], 'operations_completed':['Inspected raster profile, mask flags, tags, source bounds/resolution and county feature identity/bounds.','Confirmed source pixel spacing is geographic degrees; chose UTM for local map and derivatives.'],
+ 'assumptions':['Numeric elevation values are used only to produce a descriptive relative tint/shade. Vertical units are unknown; hillshade necessarily uses a numerical vertical scale of 1 source-value unit per 1 m horizontal distance, solely as an undocumented source limitation/visualization convention, not as a verified physical ratio.'],
+ 'validation_gates':['Mask/coverage and county clipping','Horn gradient implementation and two illumination settings','Map exports reopened and inspected at delivery dimensions','Document data and unit uncertainty']
+}
+(ws/'skill_task_state.json').write_text(json.dumps(rec,indent=2))
+print(ws/'skill_task_state.json')

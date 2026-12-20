@@ -1,0 +1,1 @@
+import geopandas, matplotlib, shapely, scipy; print(geopandas.__version__,matplotlib.__version__,shapely.__version__)

@@ -1,0 +1,328 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run__hg16h_3/skills/healthcare-accessibility-gis-python_r001/SKILL.md",
+    "skill_sha256": "740ccd3f5c1f4851db97047332eb86566d043e8d69e15f14750abc1ed1f07182",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "31a4c12398677b4ad55361aa716eb567de392af333cc81edde1f7917130aa656",
+      "twosfca.py": "67a5be1bf78b56f85f679179c63cae98c5b27bdbbe91eb13a5a4c0e669137382",
+      "twosfca_cases.json": "8c85c4e213a8a06263c3c3a6cb50881be324d62b0a78809efefff243f7c155b0"
+    },
+    "goal_sha256": "bf440f178ebe452b59ec1204288f3427fa205ef0687bbe414696501c80e62566",
+    "rule_sha256": "204281d55630527c5403f57cfebc56f651befd3a5c48997f88b2449a7547f265",
+    "limitations": [
+      "Geographic accessibility concepts and 2SFCA guidance are supported by a peer-reviewed methods assessment, but no independent subject-matter review or independently supplied reference suite was available.",
+      "The included helper computes an abstract weighted 2SFCA from a complete OD matrix; it does not validate facility/population source quality, GIS geometries, CRS, routing, health need, or local regulatory requirements.",
+      "Self-authored helper tests establish behavior on fixtures only; they do not validate real-world indicators, travel-time sources, or general accuracy."
+    ],
+    "export_hashes": {
+      "SKILL.md": "740ccd3f5c1f4851db97047332eb86566d043e8d69e15f14750abc1ed1f07182",
+      "twosfca.py": "67a5be1bf78b56f85f679179c63cae98c5b27bdbbe91eb13a5a4c0e669137382",
+      "twosfca_cases.json": "8c85c4e213a8a06263c3c3a6cb50881be324d62b0a78809efefff243f7c155b0"
+    }
+  },
+  "goal": {
+    "title": "Python GIS for healthcare accessibility indicators",
+    "purpose": "Build a reusable, decision-focused skill for a Python-based GIS agent that designs, computes, interprets, and validates healthcare accessibility indicators.",
+    "intended_tasks": [
+      "Select and construct spatial accessibility indicators from facility, population, and travel impedance data",
+      "Implement workflows with Python geospatial and network-analysis tools",
+      "Assess input adequacy, scale, uncertainty, and method assumptions",
+      "Validate results, diagnose common GIS/data errors, and communicate limits"
+    ],
+    "context": "User requests a reusable capability, not a single analysis. No geography, data schema, target population, care type, routing source, or software stack was specified. Assume common Python tooling (pandas/geopandas, rasterio, networkx/osmnx or external routing matrices), but treat specific APIs and data availability as variable.",
+    "limits": [
+      "Do not imply a single indicator is universally best; distinguish proximity, provider-to-population ratios, floating-catchment methods, and enhanced competition/choice formulations.",
+      "Do not provide clinical advice, infer realized access or quality from modeled geographic access, or claim causal health effects.",
+      "Do not invent a jurisdiction's privacy, licensing, accessibility, or regulatory rules; flag local requirements.",
+      "Keep guidance usable with incomplete metadata: identify which descriptive analyses remain defensible and which claims need travel-time, capacity, or population evidence."
+    ],
+    "decisions": [
+      {
+        "id": "method-choice",
+        "question": "Which healthcare accessibility concept and indicator should be used for a stated policy question and available data?",
+        "why_it_matters": "Indicators have different meanings; a proximity measure cannot be interpreted as capacity-adjusted access, and method choice embeds assumptions about competition, catchments, and travel.",
+        "verification": "Check indicator definition against the question, inspect inputs and assumptions, and report sensitivity or an alternative when results depend on method choice."
+      },
+      {
+        "id": "spatial-impedance",
+        "question": "How should spatial units, travel impedance, catchments, and origin-destination links be represented?",
+        "why_it_matters": "Straight-line distance, network distance, and travel time can produce materially different access patterns; boundary and routing errors can misstate access.",
+        "verification": "Validate CRS/units and routing coverage, test sample OD pairs and boundary cases, and compare plausible impedance/catchment choices."
+      },
+      {
+        "id": "capacity-demand",
+        "question": "How should provider capacity and population demand be measured, allocated, and handled when incomplete?",
+        "why_it_matters": "Counts of facilities do not equal service capacity; population denominators and capacity proxies shape competition-adjusted scores.",
+        "verification": "Check source dates, definitions, duplicates, missingness, conservation/allocation behavior, and sensitivity to capacity and demand proxies."
+      },
+      {
+        "id": "implementation-validation",
+        "question": "How should a Python GIS workflow be implemented and tested to ensure spatial joins, network calculations, and indicator outputs are correct?",
+        "why_it_matters": "CRS mismatch, invalid geometries, inappropriate joins, suppressed/missing records, and silent unit errors can produce plausible but incorrect maps.",
+        "verification": "Use explicit validation assertions and hand-computable test cases; inspect distributions/maps, compare selected records independently, and document reproducibility."
+      },
+      {
+        "id": "interpretation-equity",
+        "question": "How should indicator results be interpreted across populations and communicated without overclaiming?",
+        "why_it_matters": "Modeled geographic access is not actual utilization, affordability, quality, or clinical outcome; aggregate averages can hide unequal access.",
+        "verification": "Check subgroup denominator and scale, uncertainty and ecological limitations, and whether conclusions match the indicator's construct."
+      }
+    ]
+  },
+  "rules": {
+    "choose-construct-not-brand": {
+      "id": "choose-construct-not-brand",
+      "decision_id": "method-choice",
+      "trigger": "A task asks for healthcare access and the intended construct, target population, service type, or available data may differ.",
+      "action": "Define whether the output should represent proximity, potential supply relative to demand, or a broader access dimension; select the simplest indicator that matches. Use nearest travel time/distance for proximity questions, provider-per-population only for explicit administrative units and constrained local markets, and floating-catchment/gravity methods when overlapping choice and supply-demand competition are part of the construct. Describe the indicator as modeled spatial/potential access, not realized access.",
+      "limits": "No method is universally preferred. Administrative ratios are boundary-sensitive and can miss cross-boundary choice; a 2SFCA score does not measure affordability, quality, appointment availability, preferences, or utilization. Explain units and assumptions; compare methods if policy conclusions turn on choices.",
+      "evidence": [
+        {
+          "source_id": "src_606a05cfe064ba26",
+          "text_sha256": "e6def68d4b2058564316556bfbaf423b68c522499558e4aaf84414510e1bb32e",
+          "quote": "there is no single agreed definition of access",
+          "url": "https://doi.org/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        },
+        {
+          "source_id": "src_606a05cfe064ba26",
+          "text_sha256": "e6def68d4b2058564316556bfbaf423b68c522499558e4aaf84414510e1bb32e",
+          "quote": "Spatial accessibility provides a summary measure of two",
+          "url": "https://doi.org/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        }
+      ],
+      "verification": "Confirm the named indicator, numerator/denominator, travel measure, service type, and interpretation answer the question. Ensure no result is labeled overall or realized access unless non-spatial dimensions are actually measured."
+    },
+    "impedance-and-crs": {
+      "id": "impedance-and-crs",
+      "decision_id": "spatial-impedance",
+      "trigger": "You compute proximity, distance/time catchments, or origin-destination flows from spatial data.",
+      "action": "Choose the impedance to match the travel behavior and decision: prefer mode-specific network travel time where defensible; use network distance or geodesic/planar distance only when justified and label it. Keep origin and destination definitions explicit (e.g., population-weighted grid point versus centroid; facility entrance versus geocoded address). Verify source/target CRS, transform rather than relabel, use an appropriate projected CRS for planar distances/areas, and use routing-network or validated travel matrices for travel time. Include a study-area buffer or cross-boundary providers where plausible.",
+      "limits": "Straight-line distance is not travel time; routing results depend on network completeness, mode, speeds, turn restrictions, ferry/barrier handling, departure time, and access legs. Centroid distances hide within-area variation. CRS assignment does not reproject coordinates. A threshold creates a hard edge; impedance/catchment choice should be sensitivity-tested.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        },
+        {
+          "source_id": "src_606a05cfe064ba26",
+          "text_sha256": "e6def68d4b2058564316556bfbaf423b68c522499558e4aaf84414510e1bb32e",
+          "quote": "The size of the catchment is determined by a choice of maximum travel time (or distance)",
+          "url": "https://doi.org/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        }
+      ],
+      "verification": "Check CRS objects and units before measuring; manually inspect sample routes and edge-of-coverage pairs; count missing/unroutable OD pairs separately from beyond-cutoff pairs; test alternative plausible thresholds or impedance assumptions."
+    },
+    "construct-supply-demand": {
+      "id": "construct-supply-demand",
+      "decision_id": "capacity-demand",
+      "trigger": "A capacity-adjusted indicator or 2SFCA-family score is requested, or facility counts are proposed as a proxy for service availability.",
+      "action": "Use comparable service-specific supply units (e.g., clinician FTE, appointment capacity, beds relevant to the service) and population demand matched to eligibility/need when possible. Standard 2SFCA steps: for each provider j compute Rj = S_j / \u03a3_i(P_i w_ij); for each population location i compute A_i = \u03a3_j(R_j w_ij), where w_ij is zero outside the catchment and otherwise a documented distance-decay weight (binary for conventional 2SFCA). Treat population and supply definitions, dates, and units as part of the indicator, not incidental fields. If capacity/demand is missing, provide an explicitly labeled simpler proxy or descriptive proximity result, not a fabricated capacity-adjusted score.",
+      "limits": "Facility counts assume equal capacity unless otherwise corrected. Population total may poorly represent service-specific need, commuters, age groups, insurance/eligibility, or utilization. 2SFCA allocates potential competition, not actual patient flows; an unserved or missing facility record is not zero capacity. Do not convert blank/suppressed data to zero without source-specific justification.",
+      "evidence": [
+        {
+          "source_id": "src_606a05cfe064ba26",
+          "text_sha256": "e6def68d4b2058564316556bfbaf423b68c522499558e4aaf84414510e1bb32e",
+          "quote": "provider-to-population ratio Rj within a service catchment",
+          "url": "https://doi.org/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        },
+        {
+          "source_id": "src_606a05cfe064ba26",
+          "text_sha256": "e6def68d4b2058564316556bfbaf423b68c522499558e4aaf84414510e1bb32e",
+          "quote": "distance-decay is assumed to be neg-",
+          "url": "https://doi.org/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        }
+      ],
+      "verification": "Audit provider duplicates and inactive status, capacity units/date, population totals and subgroup denominators, and OD coverage. On a hand-sized fixture, verify step 1 denominators and step 2 sums; confirm scores change sensibly under doubled supply or demand and are invariant to row order."
+    },
+    "validate-and-interpret": {
+      "id": "validate-and-interpret",
+      "decision_id": "implementation-validation",
+      "trigger": "A Python workflow produces accessibility outputs for mapping, ranking, resource allocation, or population comparison.",
+      "action": "Use explicit stable IDs and validated joins; document input vintages, service categories, CRS, network/mode, impedance units, threshold/decay, and no-data treatment. Check duplicates, geometry validity, coordinate plausibility, population conservation, join cardinalities, routing coverage, and score range/units. Test a tiny hand-calculable case and invariants (row order does not matter; increasing one provider's supply cannot lower reachable scores under fixed nonnegative weights). Inspect maps and selected OD paths, and rerun sensitivity settings.",
+      "limits": "Visual plausibility is not proof. A map cannot diagnose all suppressed data, geocoding, network, or denominator issues. Keep 0 (measured none) distinct from NaN (unknown), unreachable, suppressed, and out-of-study-area. Reprojection with set_crs is not a coordinate transformation; software APIs vary by installed versions.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "A CRS tells Python how those coordinates relate to places on the Earth.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.1.4+0.g91ec4af.dirty documentation"
+        }
+      ],
+      "verification": "Assert CRS equality or explicit transforms, join row counts and unique-key expectations, valid/nonempty geometries, nonnegative finite demand/supply, and OD coverage; compare sample calculations by hand; review maps and descriptive distributions; record the exact software/data versions."
+    },
+    "equity-and-claims": {
+      "id": "equity-and-claims",
+      "decision_id": "interpretation-equity",
+      "trigger": "You compare communities, report gaps, map low/high access, or translate modeled scores into planning or health claims.",
+      "action": "Interpret scores only as the specific spatial opportunity or potential supply measure defined. Report denominator/population subgroup, service and mode, uncertainty, spatial scale, data dates, and modeling assumptions. Check whether results vary by subgroup and avoid ecological inference; pair geographic access with affordability, quality, availability/appointments, cultural acceptability, and actual-use evidence when the policy claim concerns those dimensions. Suppressed or missing subgroup data should be disclosed, not treated as evidence of no need.",
+      "limits": "Do not infer that a location's modeled accessibility implies an individual's ability to obtain care, actual utilization, or better health outcomes. Administrative averages can mask within-area inequity. A high score for one service type cannot be generalized to all healthcare.",
+      "evidence": [
+        {
+          "source_id": "src_606a05cfe064ba26",
+          "text_sha256": "e6def68d4b2058564316556bfbaf423b68c522499558e4aaf84414510e1bb32e",
+          "quote": "affordability, accommodation and acceptability",
+          "url": "https://doi.org/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        },
+        {
+          "source_id": "src_606a05cfe064ba26",
+          "text_sha256": "e6def68d4b2058564316556bfbaf423b68c522499558e4aaf84414510e1bb32e",
+          "quote": "there is no single agreed definition of access",
+          "url": "https://doi.org/10.1186/1476-072x-11-50",
+          "title": "Spatial accessibility of primary health care utilising the two step floating catchment area method: an assessment of recent improvements"
+        }
+      ],
+      "verification": "Ensure every conclusion is traceable to the measured indicator and denominator; check subgroup definitions/coverage and within-area resolution; state unmeasured dimensions and distinguish association, potential access, use, and outcomes."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "hand_calculable_competing_access",
+          "reference": "Self-authored analytic fixture: each provider catchment demand=200; ratios 10/200 and 20/200; each origin receives both provider ratios.",
+          "origin": "builder_authored",
+          "expected": {
+            "provider_ratio": {
+              "A": 0.05,
+              "B": 0.1
+            },
+            "accessibility": {
+              "x": 0.15000000000000002,
+              "y": 0.15000000000000002
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "provider_ratio": {
+              "A": 0.05,
+              "B": 0.1
+            },
+            "accessibility": {
+              "x": 0.15000000000000002,
+              "y": 0.15000000000000002
+            }
+          }
+        },
+        {
+          "id": "inclusive_boundary_and_unreachable",
+          "reference": "Self-authored fixture: inclusive cutoff retains both origins; provider ratio=10/(100+100)=0.05.",
+          "origin": "builder_authored",
+          "expected": {
+            "provider_ratio": {
+              "A": 0.05
+            },
+            "accessibility": {
+              "x": 0.05,
+              "y": 0.05
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "provider_ratio": {
+              "A": 0.05
+            },
+            "accessibility": {
+              "x": 0.05,
+              "y": 0.05
+            }
+          }
+        },
+        {
+          "id": "explicit_unreachable_and_zero_capacity",
+          "reference": "Self-authored edge fixture: zero capacity contributes zero; unreachable provider has no weighted demand and undefined ratio.",
+          "origin": "builder_authored",
+          "expected": {
+            "provider_ratio": {
+              "A": 0.0,
+              "B": null
+            },
+            "accessibility": {
+              "x": 0.0
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "provider_ratio": {
+              "A": 0.0,
+              "B": null
+            },
+            "accessibility": {
+              "x": 0.0
+            }
+          }
+        },
+        {
+          "id": "no_providers",
+          "reference": "Self-authored empty-provider fixture: no provider contributions yields zero modeled score.",
+          "origin": "builder_authored",
+          "expected": {
+            "provider_ratio": {},
+            "accessibility": {
+              "x": 0
+            }
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "provider_ratio": {},
+            "accessibility": {
+              "x": 0
+            }
+          }
+        },
+        {
+          "id": "provider_without_population",
+          "reference": "Self-authored edge fixture: provider ratio is undefined when there is no origin demand.",
+          "origin": "builder_authored",
+          "expected": {
+            "provider_ratio": {
+              "A": null
+            },
+            "accessibility": {}
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "provider_ratio": {
+              "A": null
+            },
+            "accessibility": {}
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/twosfca.py": "67a5be1bf78b56f85f679179c63cae98c5b27bdbbe91eb13a5a4c0e669137382"
+      },
+      "suite_sha256": "338dfa7de6c32ca2e5810a14d2321ae4910b1df6251396e4385b46677381987f",
+      "draft_sha256": "31a4c12398677b4ad55361aa716eb567de392af333cc81edde1f7917130aa656",
+      "asset_hashes": {
+        "SKILL.md": "31a4c12398677b4ad55361aa716eb567de392af333cc81edde1f7917130aa656",
+        "twosfca.py": "67a5be1bf78b56f85f679179c63cae98c5b27bdbbe91eb13a5a4c0e669137382",
+        "twosfca_cases.json": "8c85c4e213a8a06263c3c3a6cb50881be324d62b0a78809efefff243f7c155b0"
+      },
+      "goal_sha256": "bf440f178ebe452b59ec1204288f3427fa205ef0687bbe414696501c80e62566",
+      "rule_sha256": "204281d55630527c5403f57cfebc56f651befd3a5c48997f88b2449a7547f265"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

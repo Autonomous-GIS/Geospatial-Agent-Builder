@@ -1,0 +1,3 @@
+import os,json,pathlib
+p=pathlib.Path(os.environ['AGENT_WORKSPACE'])/'skill_task_state.json'
+s=json.loads(p.read_text()); s['validation_gates']['independent_rank_correlation_recalculation']='passed; rankdata/Pearson-ranks agrees with SciPy rho to rounding'; s['validation_gates']['artifact_readback_and_word_count']='passed; CSV has three rows and note is 197 words'; s['next_action']='Completed; deliver requested outputs.'; p.write_text(json.dumps(s,indent=2),encoding='utf-8'); print('updated task record')

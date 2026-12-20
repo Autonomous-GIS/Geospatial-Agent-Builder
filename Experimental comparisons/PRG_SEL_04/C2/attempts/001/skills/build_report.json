@@ -1,0 +1,399 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_xhapesil/skills/python-raster-class-summaries_r001/SKILL.md",
+    "skill_sha256": "549ac2c03f158ff5a5e2786a1480303d523b5e86b8cb4161d7211dcd241a2066",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "35a946c032b977578c2c65d0c3f858b1de59cc87212a17824a427e8585003671",
+      "class_counts.py": "cf7e2f0c78be4e6f00b8c4cf58477191c2acc41864433af9a5c68d04561dd55b",
+      "class_counts_cases.json": "506a1ad6e47eed34b933f19cbc51687dccff4577cf43be2245a029b6d270f37f"
+    },
+    "goal_sha256": "7959b8f392edd9e7f4d3b51cb2294ee18e37b01046c227e04a8bd9c2aafd4445",
+    "rule_sha256": "5c75657fa08632e819cb6a90f771b88b7b217a507f20497f9f1fd0564a390c09",
+    "limitations": [
+      "No independently supplied reference suite was available; five helper checks and supplementary probes were self-authored and establish only expected behavior on those cases.",
+      "The package does not include an end-to-end production zonal pipeline; CRS/data validity, overlap semantics, library versions, and real-data suitability must be checked for each job.",
+      "Area accuracy depends on the input CRS and chosen area method; guidance cannot select an appropriate projection or area weighting without the study region and accuracy requirement.",
+      "No independent expert review or unseen-task evaluation was performed."
+    ],
+    "export_hashes": {
+      "SKILL.md": "549ac2c03f158ff5a5e2786a1480303d523b5e86b8cb4161d7211dcd241a2066",
+      "class_counts.py": "cf7e2f0c78be4e6f00b8c4cf58477191c2acc41864433af9a5c68d04561dd55b",
+      "class_counts_cases.json": "506a1ad6e47eed34b933f19cbc51687dccff4577cf43be2245a029b6d270f37f"
+    }
+  },
+  "goal": {
+    "title": "Python raster class summaries",
+    "purpose": "Build reusable guidance for a Python GIS agent to calculate and validate summaries of raster class values, including counts, areas, and proportions, optionally grouped by vector zones.",
+    "intended_tasks": [
+      "Summarize categorical raster classes over the full raster or within polygon zones",
+      "Calculate pixel counts, valid-data totals, class proportions, and area using grid geometry",
+      "Choose and implement masking, alignment, NoData, and area-handling approaches",
+      "Validate outputs and explain limitations"
+    ],
+    "context": "Assume inputs are georeferenced raster grids, often categorical integer rasters and optionally vector polygons representing zones. The user did not specify a particular GIS library, raster type, CRS, or output schema; give version-aware patterns for common Python geospatial tools and avoid imposing an unprovided schema. A class summary means a frequency/area summary of discrete raster values, not continuous-raster statistics or supervised classification.",
+    "limits": [
+      "Do not infer class labels or semantics from numeric codes without metadata.",
+      "Do not treat pixel counts as physical area unless cell area is appropriate and justified.",
+      "Do not silently reproject/resample data, alter class codes, or choose polygon boundary inclusion semantics without recording the choice.",
+      "Do not claim zonal summaries are exact fractional-area summaries when using center/all-touched rasterization.",
+      "Do not prescribe a universal equal-area CRS or area method independent of geography and required accuracy."
+    ],
+    "decisions": [
+      {
+        "id": "grid_values",
+        "question": "How should raster values, valid-data mask, and class categories be interpreted before summarizing?",
+        "why_it_matters": "NoData, masks, floating values, and codes outside a declared class domain can corrupt counts or silently fabricate categories.",
+        "verification": "Inspect raster dtype, dimensions, band, CRS, transform, nodata and mask; compare observed values/frequencies with metadata and valid-cell count."
+      },
+      {
+        "id": "zone_mask",
+        "question": "When summarizing by polygons, what grid alignment and pixel-inclusion rule should define each zone?",
+        "why_it_matters": "Rasterization and geometry overlap determine which pixels contribute, especially for small, narrow, or boundary zones.",
+        "verification": "Record rasterization rule and library options; test a small known grid/polygon and confirm zone pixel membership and counts."
+      },
+      {
+        "id": "area_measure",
+        "question": "When and how can class counts be converted to physical area?",
+        "why_it_matters": "Cell area varies with projection and latitude; count-times-resolution can be materially wrong for geographic or unsuitable projected grids.",
+        "verification": "Check CRS units and distortion/area assumptions; compare summed class areas with eligible coverage or an independent geodesic/equal-area calculation."
+      },
+      {
+        "id": "implementation",
+        "question": "Which implementation pattern is safe and scalable for whole-raster and zonal class frequencies?",
+        "why_it_matters": "Raster dimensions, categorical value range, masks, and library APIs affect memory use and correctness.",
+        "verification": "Use explicit masked arrays/valid masks and bincount only for suitable nonnegative compact integers; otherwise use unique/count or windowed accumulation and reconcile totals."
+      },
+      {
+        "id": "outputs_validation",
+        "question": "What invariants, diagnostics, and caveats should accompany a class-summary result?",
+        "why_it_matters": "Plausible tables can still omit cells, double-count overlaps, misstate percentages, or obscure empty zones and uncertainty.",
+        "verification": "Reconcile class counts to valid pixels per scope, check proportions and area totals, retain zero/empty zones deliberately, and report assumptions/diagnostics."
+      }
+    ]
+  },
+  "rules": {
+    "honor-validity-and-class-domain": {
+      "id": "honor-validity-and-class-domain",
+      "decision_id": "grid_values",
+      "trigger": "Before counting raster classes, or when metadata/mask semantics are uncertain.",
+      "action": "Inspect band, dtype, CRS, transform, nodata, mask flags, and any class table. Build valid-cell selection from Rasterio's dataset mask or masked-array mask (opposite polarity) rather than excluding a guessed numeric value. Keep zero as a class if valid; explicitly handle NaN/continuous inputs and document unexpected codes.",
+      "limits": "Mask metadata may itself be wrong or ambiguous; cross-check valid/invalid examples and authoritative class metadata. A validity mask does not define semantic class meanings.",
+      "evidence": [
+        {
+          "source_id": "src_8930f0e2ec25b833",
+          "text_sha256": "e99887ae5ae2af653e825cea58b6f6e9b9a847486d2b9bd5b5ce8717c911fa55",
+          "quote": "Nodata masks allow you to identify regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/stable/_sources/topics/masks.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "For a small subset, compare values to read_masks(band) and check expected valid zero and nodata cells. Reconcile class count to the number of valid included cells."
+    },
+    "explicit-zone-membership": {
+      "id": "explicit-zone-membership",
+      "decision_id": "zone_mask",
+      "trigger": "When each polygon feature needs a per-zone class summary.",
+      "action": "Reproject geometries to raster CRS, check validity/empty geometries, and apply one explicitly declared raster inclusion rule. Use center-based default for conventional cell assignment; choose all_touched=True when the analysis definition calls for any touched pixel, understanding it may increase counts. Prefer masked output or explicit Boolean masks to avoid conflating outside fill with a valid class. Preserve zone IDs and define overlap behavior.",
+      "limits": "Neither rule is fractional coverage. Overlapping polygons may legitimately count the same pixel in each zone; a single zone-label raster can overwrite or arbitrate overlaps. Results depend on raster transform and boundaries.",
+      "evidence": [
+        {
+          "source_id": "src_95e5038485044add",
+          "text_sha256": "095cdd4aac79f73e6e232756b884ce7c620f321997957608709021cc8e23c55e",
+          "quote": "a pixel in the mask if it touches any of the shapes.",
+          "url": "https://rasterio.readthedocs.io/en/stable/api/rasterio.mask.html",
+          "title": "rasterio 1.4.4 documentation"
+        }
+      ],
+      "verification": "Record all_touched and CRS transformation; inspect rasterized masks on a tiny known grid and manually verify edge cells, empty zones, and overlap treatment."
+    },
+    "physical-area-conversion": {
+      "id": "physical-area-conversion",
+      "decision_id": "area_measure",
+      "trigger": "When output requires class area rather than only pixel count.",
+      "action": "For a projected grid with known linear units and defensible local area accuracy, compute map-plane cell area from affine determinant abs(a*e - b*d), convert squared CRS units to requested area units, and multiply by class count only when cells have equal area. For geographic or area-distorted grids, use a suitable equal-area representation or geodesic/per-cell areas appropriate to region and accuracy. State whether these are raster-cell areas or fractional polygon-intersection areas.",
+      "limits": "A projected CRS is not automatically equal-area; determinant area is in coordinate-plane squared units and may not equal ground area. Geographic-grid cells vary in physical area. Fractional allocation requires a separate method.",
+      "evidence": [
+        {
+          "source_id": "src_b9b28a0faf25c494",
+          "text_sha256": "91094d34dd8e1d6b6b94856f0505ea320cf0176eb831fe85d4d85bb453874d2a",
+          "quote": "expressed in the units of the CRS.",
+          "url": "https://geopandas.org/en/v0.14.3/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 0.14.3+0.g5558c35.dirty documentation"
+        },
+        {
+          "source_id": "src_b9b28a0faf25c494",
+          "text_sha256": "91094d34dd8e1d6b6b94856f0505ea320cf0176eb831fe85d4d85bb453874d2a",
+          "quote": "Area may be invalid for a geographic CRS using degrees as units;",
+          "url": "https://geopandas.org/en/v0.14.3/docs/reference/api/geopandas.GeoSeries.area.html",
+          "title": "GeoPandas 0.14.3+0.g5558c35.dirty documentation"
+        }
+      ],
+      "verification": "Check CRS units and whether area distortion is acceptable. Confirm total calculated area against expected raster footprint or independent region-appropriate area computation."
+    },
+    "select-counting-strategy": {
+      "id": "select-counting-strategy",
+      "decision_id": "implementation",
+      "trigger": "When choosing a counting method based on raster size, class dtype, and value domain.",
+      "action": "For in-memory categorical rasters, flatten only valid cells and use numpy.unique(..., return_counts=True) for general codes. Use numpy.bincount only for compact nonnegative integer classes where max code does not cause excessive allocation; remap sparse/negative codes or use unique. For large datasets, accumulate unique/count results from raster windows, applying each window's valid mask; combine counts by class.",
+      "limits": "Do not treat continuous floating values as categories without explicit quantization or class breaks. Do not cast values to integers unless codes are known integral. Window logic must preserve the same mask and zone membership policy.",
+      "evidence": [
+        {
+          "source_id": "src_8930f0e2ec25b833",
+          "text_sha256": "e99887ae5ae2af653e825cea58b6f6e9b9a847486d2b9bd5b5ce8717c911fa55",
+          "quote": "The other kind of mask is a :class:`numpy.ma.MaskedArray`",
+          "url": "https://rasterio.readthedocs.io/en/stable/_sources/topics/masks.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Check combined window counts equal a small whole-array reference; include negative/sparse codes and masked valid zeros in tests. Monitor memory use for high-valued sparse codes."
+    },
+    "reconcile-summary-output": {
+      "id": "reconcile-summary-output",
+      "decision_id": "outputs_validation",
+      "trigger": "Before delivering a table, file, or narrative class summary.",
+      "action": "Report the valid included-cell denominator, count by class, proportions using that denominator, and area only with its method/units. Preserve missing classes as zeros only if the category domain is supplied; preserve empty zones with explicit zero denominator and undefined proportions. Document polygon inclusion, overlaps, alignment, NoData, class labels, and outputs' scope.",
+      "limits": "Overlapping zones can make cross-zone totals exceed the raster's global valid count; excluded categories or different denominators make cross-table reconciliation inappropriate unless explained.",
+      "evidence": [
+        {
+          "source_id": "src_8930f0e2ec25b833",
+          "text_sha256": "e99887ae5ae2af653e825cea58b6f6e9b9a847486d2b9bd5b5ce8717c911fa55",
+          "quote": "regions of valid data values.",
+          "url": "https://rasterio.readthedocs.io/en/stable/_sources/topics/masks.rst.txt",
+          "title": "Untitled"
+        }
+      ],
+      "verification": "Assert sum class counts equals valid cell denominator per disjoint scope; proportions sum to 1 (within floating tolerance) where denominator > 0; compare area total and output records against expectations."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "zero-valid-and-masked-by-explicit-mask",
+          "reference": "Direct hand count: valid entries are 0, 1, 2; valid zero remains a category.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_cells": 3,
+            "classes": [
+              {
+                "class": 0,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              },
+              {
+                "class": 1,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              },
+              {
+                "class": 2,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_cells": 3,
+            "classes": [
+              {
+                "class": 0,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              },
+              {
+                "class": 1,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              },
+              {
+                "class": 2,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              }
+            ]
+          }
+        },
+        {
+          "id": "negative-and-sparse-codes",
+          "reference": "Four provided values contain each code twice; exercises general unique-count path rather than bincount assumptions.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_cells": 4,
+            "classes": [
+              {
+                "class": -7,
+                "count": 2,
+                "proportion": 0.5
+              },
+              {
+                "class": 1000000,
+                "count": 2,
+                "proportion": 0.5
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_cells": 4,
+            "classes": [
+              {
+                "class": -7,
+                "count": 2,
+                "proportion": 0.5
+              },
+              {
+                "class": 1000000,
+                "count": 2,
+                "proportion": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "declared-domain-includes-absent-class",
+          "reference": "Hand count of observed values; caller-supplied expected domain retains absent code 4 at zero.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_cells": 3,
+            "classes": [
+              {
+                "class": 9,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              },
+              {
+                "class": 3,
+                "count": 2,
+                "proportion": 0.6666666666666666
+              },
+              {
+                "class": 4,
+                "count": 0,
+                "proportion": 0.0
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_cells": 3,
+            "classes": [
+              {
+                "class": 9,
+                "count": 1,
+                "proportion": 0.3333333333333333
+              },
+              {
+                "class": 3,
+                "count": 2,
+                "proportion": 0.6666666666666666
+              },
+              {
+                "class": 4,
+                "count": 0,
+                "proportion": 0.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "empty-scope",
+          "reference": "No cells pass the valid mask; counts are zero and proportions undefined.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_cells": 0,
+            "classes": [
+              {
+                "class": 1,
+                "count": 0,
+                "proportion": null
+              },
+              {
+                "class": 2,
+                "count": 0,
+                "proportion": null
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_cells": 0,
+            "classes": [
+              {
+                "class": 1,
+                "count": 0,
+                "proportion": null
+              },
+              {
+                "class": 2,
+                "count": 0,
+                "proportion": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "explicit-valid-mask-filters-cell",
+          "reference": "The explicit valid mask includes 1.0 and the final 2.0 only; each appears once.",
+          "origin": "builder_authored",
+          "expected": {
+            "valid_cells": 2,
+            "classes": [
+              {
+                "class": 1.0,
+                "count": 1,
+                "proportion": 0.5
+              },
+              {
+                "class": 2.0,
+                "count": 1,
+                "proportion": 0.5
+              }
+            ]
+          },
+          "passed": true,
+          "execution_ok": true,
+          "actual": {
+            "valid_cells": 2,
+            "classes": [
+              {
+                "class": 1.0,
+                "count": 1,
+                "proportion": 0.5
+              },
+              {
+                "class": 2.0,
+                "count": 1,
+                "proportion": 0.5
+              }
+            ]
+          }
+        }
+      ],
+      "module_hashes": {
+        "draft/class_counts.py": "cf7e2f0c78be4e6f00b8c4cf58477191c2acc41864433af9a5c68d04561dd55b"
+      },
+      "suite_sha256": "32bddb8d00ae680e51d010476933a24bf0cc874df3f63c4079b780ed415aca7a",
+      "draft_sha256": "35a946c032b977578c2c65d0c3f858b1de59cc87212a17824a427e8585003671",
+      "asset_hashes": {
+        "SKILL.md": "35a946c032b977578c2c65d0c3f858b1de59cc87212a17824a427e8585003671",
+        "class_counts.py": "cf7e2f0c78be4e6f00b8c4cf58477191c2acc41864433af9a5c68d04561dd55b",
+        "class_counts_cases.json": "506a1ad6e47eed34b933f19cbc51687dccff4577cf43be2245a029b6d270f37f"
+      },
+      "goal_sha256": "7959b8f392edd9e7f4d3b51cb2294ee18e37b01046c227e04a8bd9c2aafd4445",
+      "rule_sha256": "5c75657fa08632e819cb6a90f771b88b7b217a507f20497f9f1fd0564a390c09"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

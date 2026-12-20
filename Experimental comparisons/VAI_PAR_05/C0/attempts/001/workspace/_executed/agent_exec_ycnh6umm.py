@@ -1,0 +1,4 @@
+import os,pandas as pd,numpy as np
+p=os.environ['AGENT_DATA_DIR']; h=pd.read_csv(p+'/hospitals.csv'); pop=pd.read_csv(p+'/county_population.csv')
+fl=h[h.state.eq('FL')]; print(fl.shape, fl.status.value_counts(dropna=False).to_dict()); print(fl.type.value_counts(dropna=False).to_string()); print('bed missing',fl.beds.isna().sum(),'negative', (fl.beds<0).sum()); print('status x missing'); print(pd.crosstab(fl.status,fl.beds.isna(),dropna=False)); print(fl.groupby('status').beds.agg(['count','size','sum','median','mean']).to_string()); print('population FL',pop[pop.state_name.eq('Florida')].shape)
+print(fl[fl.beds.isna()].to_string(index=False))

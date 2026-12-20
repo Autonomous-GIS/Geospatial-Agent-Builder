@@ -1,0 +1,316 @@
+{
+  "release": {
+    "skill_path": "/tmp/gis_run_2a2px5zo/skills/python-gis-multi-indicator-screening_r001/SKILL.md",
+    "skill_sha256": "f9fe66ea465a189b9f2ca75aa5bcc84e68eac32ddaa064b9bd8cab58f58fcce5",
+    "status": "self_checks_passed",
+    "asset_hashes": {
+      "SKILL.md": "84f019ed92941c6655a64ec5524078588956a1495f71e61f798f988479101c7e",
+      "helpers/scoring.py": "b9aeb9c507428069d0ddfd23b1250a4107cdb40604a0ae23fa04f9bb8b55c227",
+      "helpers/test_scoring.py": "f0e859e628660fd9d845344224e89742e9f5f2de8fab0f09f7b1f4d79d8ceaec",
+      "scoring_cases.json": "75f1ad4a8d4520a318de135118f9e549484215c50a5809ba7a8ad898192d38ff"
+    },
+    "goal_sha256": "107c917dd5f0b2ddac0f305e2a102fd699b86ff0bfaae66c1750709539ac3750",
+    "rule_sha256": "40839c317e2718778682151c7ee644557c16b6704f0f17b7e39983fad956f712",
+    "limitations": [
+      "Executable checks are builder-authored hand-calculated cases for the GIS-agnostic scaling/WLC helper only; they do not independently validate end-to-end GIS workflows or the broader conceptual guidance.",
+      "No independently supplied reference suite or external expert review was available, so semantic correctness and improvement over a baseline remain unestablished.",
+      "CRS selection, geometry behavior, raster alignment/resampling, polygon aggregation, and file export are guidance patterns rather than a tested production pipeline; verify APIs against the installed package versions and task data.",
+      "Weights, criteria, scaling bounds, thresholds, support, and policy interpretations remain task-specific and must not be inferred by the skill."
+    ],
+    "export_hashes": {
+      "SKILL.md": "f9fe66ea465a189b9f2ca75aa5bcc84e68eac32ddaa064b9bd8cab58f58fcce5",
+      "helpers/scoring.py": "b9aeb9c507428069d0ddfd23b1250a4107cdb40604a0ae23fa04f9bb8b55c227",
+      "helpers/test_scoring.py": "f0e859e628660fd9d845344224e89742e9f5f2de8fab0f09f7b1f4d79d8ceaec",
+      "scoring_cases.json": "75f1ad4a8d4520a318de135118f9e549484215c50a5809ba7a8ad898192d38ff"
+    }
+  },
+  "goal": {
+    "title": "Python GIS multi-indicator spatial screening",
+    "purpose": "Create reusable guidance for a Python GIS agent that combines multiple spatial indicators into transparent screening outputs, with defensible data preparation, scoring, aggregation, uncertainty handling, and verification.",
+    "intended_tasks": [
+      "Design and implement weighted or rule-based multi-indicator screening from vector and/or raster inputs",
+      "Prepare spatial indicators on a common analytical support and scale",
+      "Explain, test, and communicate screening outputs, assumptions, and limitations"
+    ],
+    "context": "Assume the future task is a planning or prioritization screen, not a legally binding suitability determination or causal analysis. Inputs, spatial scale, CRS, criteria, weights, and software versions are task-specific and may be incomplete. Prefer Python geospatial tools (GeoPandas, Rasterio, NumPy, pandas, Shapely) but avoid requiring a particular stack where not needed.",
+    "limits": [
+      "Do not invent criteria, thresholds, directionality, weights, or policy priorities; solicit them or expose explicit alternatives and assumptions.",
+      "A composite score is a screening aid, not proof of causation, feasibility, or a final decision.",
+      "Do not imply that equal weights, min-max scaling, or additive aggregation are universally appropriate.",
+      "Do not prescribe a single spatial resolution or analysis unit independent of the phenomenon and data quality.",
+      "Avoid legal or domain-specific conclusions unless supported by task-specific authoritative requirements."
+    ],
+    "decisions": [
+      {
+        "id": "support",
+        "question": "What is the defensible common spatial support, and how should source indicators be aligned or summarized to it?",
+        "why_it_matters": "Misaligned CRS, resolution, extent, boundaries, or spatial units can create false precision and alter rankings.",
+        "verification": "Check CRS units and transformations, extent/grid or polygon identity, valid geometry, nodata/missingness, and summary behavior on small known examples."
+      },
+      {
+        "id": "transform",
+        "question": "How should each indicator be transformed, oriented, and scaled for comparison?",
+        "why_it_matters": "Units and direction differ; careless normalization can reverse meaning, distort outliers, or conceal thresholds.",
+        "verification": "Document formula and direction per indicator; test endpoints, missing values, constants, and hand-calculated examples; map distributions."
+      },
+      {
+        "id": "aggregate",
+        "question": "When should the screen use constraints, additive compensation, or another aggregation rule, and how should weights be justified?",
+        "why_it_matters": "Aggregation encodes tradeoffs: additive scores permit compensation while constraints do not; weights can dominate priorities.",
+        "verification": "Recompute simple examples; inspect contributions and weight sum; compare plausible alternatives and rankings; confirm rules with stakeholders."
+      },
+      {
+        "id": "uncertainty",
+        "question": "How should missing data, indicator uncertainty, and sensitivity to choices affect interpretation?",
+        "why_it_matters": "Rankings may be artifacts of missingness, uncertain inputs, or arbitrary parameter choices.",
+        "verification": "Report coverage and missing-data policy; run sensitivity scenarios for weights/scaling/thresholds; examine rank or class stability."
+      },
+      {
+        "id": "implementation",
+        "question": "How should a reproducible Python workflow avoid spatial, numerical, and export errors, and how should outputs be checked?",
+        "why_it_matters": "Silent alignment, nodata, geometry, and output issues can produce plausible but wrong maps/tables.",
+        "verification": "Use explicit assertions, small fixtures with known expected scores, conservation/range checks, valid output reopen, and provenance metadata."
+      }
+    ]
+  },
+  "rules": {
+    "support_crs_alignment": {
+      "id": "support_crs_alignment",
+      "decision_id": "support",
+      "trigger": "Before calculating distances/areas, spatial joins, overlays, raster cellwise combinations, or polygon-to-raster summaries.",
+      "action": "Select a meaningful common analytical support; verify/transform vector CRS and explicitly define one target raster CRS, transform, extent, and shape. Choose aggregation/resampling based on measurement semantics and check masks/alignment.",
+      "limits": "Reprojection or resampling does not resolve an inappropriate scale or justify a particular support. The referenced Rasterio page documents warp mechanics, not a universal best resolution or resampling rule.",
+      "evidence": [
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "There are two relevant operations for projections: setting a projection and re-projecting.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        },
+        {
+          "source_id": "src_a9ed43a694006508",
+          "text_sha256": "29fdcf524c9c847e2a14d896b4df4ee107889d0e52e5b0f35c37efc89dcc2a4c",
+          "quote": "Rasterio can map the pixels of a destination raster with an associated coordinate reference system and transform to the pixels of a source image with a different coordinate reference system and transform.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_7b8db363018933a2",
+          "text_sha256": "acbd959ac4fa28775975c9ff49fdddfc42af82b5d5d124d60601137f3e73e01b",
+          "quote": "The impact of spatial scale on MCE results is an example of the modi\ufb01able areal unit problem.",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/AM-03-013",
+          "title": "UCGIS GIS&T BoK | [AM-03-013] Multi-Criteria Evaluation"
+        }
+      ],
+      "verification": "Assert known CRS and consistent raster grid metadata; verify vector IDs/cardinality; test known locations/polygons and nodata on a small fixture; review support and aggregation against the phenomenon."
+    },
+    "indicator_transform": {
+      "id": "indicator_transform",
+      "decision_id": "transform",
+      "trigger": "Before combining criteria whose units, ranges, direction, or categorical meaning differ.",
+      "action": "Define a preference mapping per criterion, orient so higher values mean more preferred when appropriate, select meaningful scaling bounds/curve, preserve raw values, and test direction and boundary cases.",
+      "limits": "No standardization formula is universally correct; min-max scaling depends on chosen bounds and can be sensitive to outliers and alternatives. Do not treat encoded categories as ordered without justification.",
+      "evidence": [
+        {
+          "source_id": "src_7b8db363018933a2",
+          "text_sha256": "acbd959ac4fa28775975c9ff49fdddfc42af82b5d5d124d60601137f3e73e01b",
+          "quote": "higher ratings assigned to more desirable outcomes.",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/AM-03-013",
+          "title": "UCGIS GIS&T BoK | [AM-03-013] Multi-Criteria Evaluation"
+        },
+        {
+          "source_id": "src_7b8db363018933a2",
+          "text_sha256": "acbd959ac4fa28775975c9ff49fdddfc42af82b5d5d124d60601137f3e73e01b",
+          "quote": "soft \u201cfactors\u201d and hard \u201cconstraints\u201d",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/AM-03-013",
+          "title": "UCGIS GIS&T BoK | [AM-03-013] Multi-Criteria Evaluation"
+        }
+      ],
+      "verification": "Hand-calculate both ends and an interior case for every mapping; test cost/benefit orientation, missing/out-of-range/constant cases; inspect raw and transformed distributions and component maps."
+    },
+    "aggregation_semantics": {
+      "id": "aggregation_semantics",
+      "decision_id": "aggregate",
+      "trigger": "When selecting how criteria combine and deciding whether a low score can be offset by other criteria.",
+      "action": "Use hard constraints for true exclusion conditions and WLC only where compensation reflects the decision; disclose weights, retain component contributions, and compare alternatives if tradeoffs are uncertain.",
+      "limits": "Weights and factor scores embody value judgments. WLC is not universally appropriate; double counting correlated/redundant factors can inflate importance. Do not infer policy priorities from numeric data alone.",
+      "evidence": [
+        {
+          "source_id": "src_7b8db363018933a2",
+          "text_sha256": "acbd959ac4fa28775975c9ff49fdddfc42af82b5d5d124d60601137f3e73e01b",
+          "quote": "High and low ratings on factors can be substituted for each other, while constraints function like database search and \ufb01lter terms with a clear outcome of hit or miss.",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/AM-03-013",
+          "title": "UCGIS GIS&T BoK | [AM-03-013] Multi-Criteria Evaluation"
+        },
+        {
+          "source_id": "src_7b8db363018933a2",
+          "text_sha256": "acbd959ac4fa28775975c9ff49fdddfc42af82b5d5d124d60601137f3e73e01b",
+          "quote": "weighted linear combination (also known as simple additive weighting)",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/AM-03-013",
+          "title": "UCGIS GIS&T BoK | [AM-03-013] Multi-Criteria Evaluation"
+        }
+      ],
+      "verification": "Check hard exclusions cannot be compensated; hand-compute examples; assert weights are nonnegative and sum to one; inspect weighted contributions; test plausible alternate weights and compare ranking stability."
+    },
+    "robustness": {
+      "id": "robustness",
+      "decision_id": "uncertainty",
+      "trigger": "When weights, indicator scores, data coverage, scaling choices, or analysis scale are uncertain or partly judgment-based.",
+      "action": "Report missingness and input limits; compare plausible scenarios for weights, scaling, thresholds and support; identify locations whose score/rank/class or eligibility is unstable. Separate sensitivity scenarios from probabilistic uncertainty propagation.",
+      "limits": "Scenario analysis cannot assign probabilities to outcomes unless inputs and distributions are justified. Missing data does not itself justify automatic imputation or dropping all descriptive analysis.",
+      "evidence": [
+        {
+          "source_id": "src_7b8db363018933a2",
+          "text_sha256": "acbd959ac4fa28775975c9ff49fdddfc42af82b5d5d124d60601137f3e73e01b",
+          "quote": "uncertainty inherent in parameters such as criterion weights and scores, and its impact on the reliability of model outcomes",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/AM-03-013",
+          "title": "UCGIS GIS&T BoK | [AM-03-013] Multi-Criteria Evaluation"
+        },
+        {
+          "source_id": "src_7b8db363018933a2",
+          "text_sha256": "acbd959ac4fa28775975c9ff49fdddfc42af82b5d5d124d60601137f3e73e01b",
+          "quote": "criteria ought to be measured independently, while real-world data often comprise unaccounted collinearities.",
+          "url": "https://gistbok-ltb.ucgis.org/current/print/concept/AM-03-013",
+          "title": "UCGIS GIS&T BoK | [AM-03-013] Multi-Criteria Evaluation"
+        }
+      ],
+      "verification": "Run explicitly documented parameter scenarios; compare rankings/top-area overlap and map changes; disclose coverage and assumptions; avoid reporting sensitivity frequencies as probabilities absent a probability model."
+    },
+    "implementation_checks": {
+      "id": "implementation_checks",
+      "decision_id": "implementation",
+      "trigger": "When building or delivering a Python pipeline that joins indicators, warps rasters, scores alternatives, or writes GIS outputs.",
+      "action": "Use explicit CRS/grid identity and stable alternative keys; track valid-data masks and constraints independently; include assertions and hand-calculated fixtures; reopen outputs and inspect metadata and known results.",
+      "limits": "A successful script, visual plausibility, or exact grid shape alone does not establish analytical correctness. Verify transformation/aggregation meaning, output nodata semantics, and package-version-specific APIs.",
+      "evidence": [
+        {
+          "source_id": "src_a9ed43a694006508",
+          "text_sha256": "29fdcf524c9c847e2a14d896b4df4ee107889d0e52e5b0f35c37efc89dcc2a4c",
+          "quote": "Rasterio can map the pixels of a destination raster with an associated coordinate reference system and transform to the pixels of a source image with a different coordinate reference system and transform.",
+          "url": "https://rasterio.readthedocs.io/en/stable/topics/reproject.html",
+          "title": "Reprojection \u2014 rasterio 1.4.4 documentation"
+        },
+        {
+          "source_id": "src_0d57a7925c5e1ba2",
+          "text_sha256": "4d0ac1735f9d613828ec5a949d07ef110b192a26a0de1ae864de7e8d9cc2dd5e",
+          "quote": "There are two relevant operations for projections: setting a projection and re-projecting.",
+          "url": "https://geopandas.org/en/stable/docs/user_guide/projections.html",
+          "title": "Projections \u2014 GeoPandas 1.2.1.dev0+g199fc53c8.d20260928 documentation"
+        }
+      ],
+      "verification": "Test using a tiny synthetic fixture with known alignment and hand scores, including nodata and exclusions; assert dimensions, keys, weight sum, finite range and output metadata; reopen output and compare expected values."
+    }
+  },
+  "checks": [
+    {
+      "executed": true,
+      "passed": true,
+      "origin": "builder_authored",
+      "results": [
+        {
+          "id": "benefit_endpoints_and_missing",
+          "reference": "Hand calculation: (x-low)/(high-low); None remains missing.",
+          "origin": "builder_authored",
+          "expected": [
+            0.0,
+            0.5,
+            1.0,
+            null
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0.0,
+            0.5,
+            1.0,
+            null
+          ]
+        },
+        {
+          "id": "cost_orientation",
+          "reference": "Hand calculation: cost orientation is 1 - (x-low)/(high-low).",
+          "origin": "builder_authored",
+          "expected": [
+            1.0,
+            0.5,
+            0.0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            1.0,
+            0.5,
+            0.0
+          ]
+        },
+        {
+          "id": "explicit_clip",
+          "reference": "Explicit clipping maps values below/above bounds to endpoints.",
+          "origin": "builder_authored",
+          "expected": [
+            0.0,
+            1.0
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "id": "weighted_complete_case_and_ineligible",
+          "reference": "Hand calculation with weights normalized to 2/3 and 1/3; ineligible and incomplete alternatives are None.",
+          "origin": "builder_authored",
+          "expected": [
+            0.6666666666666666,
+            0.3333333333333333,
+            null,
+            null
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0.6666666666666666,
+            0.3333333333333333,
+            null,
+            null
+          ]
+        },
+        {
+          "id": "renormalized_weight_scale_invariant",
+          "reference": "Equal weight result after normalizing positive weights to 1/2 each.",
+          "origin": "builder_authored",
+          "expected": [
+            0.5,
+            0.5
+          ],
+          "passed": true,
+          "execution_ok": true,
+          "actual": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "module_hashes": {
+        "draft/helpers/scoring.py": "b9aeb9c507428069d0ddfd23b1250a4107cdb40604a0ae23fa04f9bb8b55c227"
+      },
+      "suite_sha256": "d29474b173feeed25d0ae4dca1d7dd1e4f0e7142b79fd56a91b99abfca67f522",
+      "draft_sha256": "84f019ed92941c6655a64ec5524078588956a1495f71e61f798f988479101c7e",
+      "asset_hashes": {
+        "SKILL.md": "84f019ed92941c6655a64ec5524078588956a1495f71e61f798f988479101c7e",
+        "helpers/scoring.py": "b9aeb9c507428069d0ddfd23b1250a4107cdb40604a0ae23fa04f9bb8b55c227",
+        "helpers/test_scoring.py": "f0e859e628660fd9d845344224e89742e9f5f2de8fab0f09f7b1f4d79d8ceaec",
+        "scoring_cases.json": "75f1ad4a8d4520a318de135118f9e549484215c50a5809ba7a8ad898192d38ff"
+      },
+      "goal_sha256": "107c917dd5f0b2ddac0f305e2a102fd699b86ff0bfaae66c1750709539ac3750",
+      "rule_sha256": "40839c317e2718778682151c7ee644557c16b6704f0f17b7e39983fad956f712"
+    }
+  ],
+  "warnings": [
+    "No independently supplied reference suite has passed.",
+    "Source acceptance and quotations do not prove semantic correctness; external review and unseen-task evaluation remain necessary."
+  ]
+}

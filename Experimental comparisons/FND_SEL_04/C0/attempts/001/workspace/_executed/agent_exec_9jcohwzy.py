@@ -1,0 +1,2 @@
+import os,pandas as pd
+p=os.environ['AGENT_WORKSPACE']; print(open(p+'/county_indicators.csv').readline().strip()); d=pd.read_csv(p+'/county_indicators.csv',dtype={'county_geoid':str}); print(len(d),d.isna().sum().sum(),d.county_geoid.tolist()[:3]); print(os.listdir(p))

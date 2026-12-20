@@ -1,0 +1,13 @@
+import os
+note='''# Decision note: nearest recorded OPEN hospitals for Arizona tracts
+
+**Decision.** Use the Census tract `INTPTLAT`/`INTPTLON` (the Census internal point, not a polygon centroid) and calculate WGS84 ellipsoidal inverse-geodesic distance to every facility whose hospital record has `state=AZ` and `status=OPEN`. Select the smallest distance. This measures straight-line proximity, not driving time or access. The nationwide hospital file includes other states; filtering to Arizona avoids silently treating an out-of-state record as an Arizona facility. The implementation sorts hospital IDs for deterministic exact-tie handling.
+
+**Results.** 1,765 Arizona tracts matched to 135 recorded OPEN Arizona hospitals. Nearest distance ranges from 0.027 to 150.948 km (median 4.191 km; 90th percentile 21.708 km). The CSV preserves GEOIDs, selected facility fields, tract internal-point coordinates, and distance in kilometres.
+
+**Diagnostics.** Independently recomputed distances with a spherical haversine formula; it changed the winner for one tract (GEOID 04013104205). The WGS84 winner is only about 11 m closer than the runner-up (5.43221 vs 5.44375 km), so that assignment is genuinely sensitive to distance model, not evidence of a bad location. In an EPSG:5070 planar-distance cross-check, four tracts changed nearest assignment; each was in dense Maricopa/Pima urban areas with competing hospitals close together. Projection distortion and small relative distance differences explain these switches; the ellipsoidal geographic calculation is retained. A separate projected-polygon-centroid check changed 25 assignments, demonstrating that reference-point choice matters, especially for large/irregular tracts. Census internal points are retained for consistency and to avoid centroid-in-water/outside-tract issues. No evidence from these checks supports “correcting” facility coordinates.
+
+**Reproduction/tests.** Run `python analysis.py <tracts_az.gpkg> <hospitals.csv> results.csv`; run `pytest -q test_analysis.py`. Tests cover AZ/OPEN filtering, geodesic distance, deterministic ties, invalid input, and source-data integration with a scalar facility-by-facility check. Source records describe recorded status only; results do not establish current operation or clinical service availability.
+'''
+open(os.environ['AGENT_WORKSPACE']+'/decision_note.md','w').write(note)
+print('wordcount',len(note.split()))

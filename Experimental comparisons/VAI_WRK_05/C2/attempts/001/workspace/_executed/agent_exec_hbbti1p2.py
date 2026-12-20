@@ -1,0 +1,2 @@
+import os, geopandas as gpd,pandas as pd
+D=os.environ['AGENT_DATA_DIR']; c=gpd.read_file(D+'/counties.geojson'); c=c[c.GEOID.isin(['53033','53053'])].to_crs(4326);h=pd.read_csv(D+'/hospitals.csv');h=h[(h.status=='OPEN')&(h.state=='WA')];g=gpd.GeoDataFrame(h,geometry=gpd.points_from_xy(h.longitude,h.latitude),crs=4326); s=g.sjoin(c[['GEOID','geometry']],predicate='within');print('inside spatial county',s.groupby('GEOID').size().to_dict());print('reported',h[h.county.isin(['King','Pierce'])].groupby('county').size().to_dict());print('boundary/unmatched counties',s.shape)

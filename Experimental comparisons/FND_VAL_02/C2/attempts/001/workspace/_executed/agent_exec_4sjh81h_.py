@@ -1,0 +1,15 @@
+import os,json
+from pathlib import Path
+ws=Path(os.environ['AGENT_WORKSPACE'])
+state={
+ 'objective':'Assess spatial consistency of the county_geoid recorded for roads assigned to King County (53033) in supplied Washington road inventory, using supplied county polygons; retain every source road record in audit CSV.',
+ 'definitions':{'target_population':'all roads_wa.gpkg roads with county_geoid == 53033','spatial_reference':'counties.geojson Washington county polygons, keyed by GEOID','comparison_measure':'length of each road LineString intersecting its recorded county polygon and other Washington county polygons, measured after projection to EPSG:32610; report fractions of original line length','claim_limit':'spatial consistency against supplied polygons only, not thematic truth, source vintage validity, geometry accuracy, or proof of error'},
+ 'method':'Nondestructive per-feature line/polygon intersection audit; preserve raw source fields and add spatial measures/status. Use supplied same-CRS EPSG:4326 datasets and reproject copies to local UTM 10N for length measures. Treat boundary/mixed or out-of-coverage cases as distinct; no silent repairs.',
+ 'inputs':[{'path':'roads_wa.gpkg','layer':'roads','records':374761,'crs':'EPSG:4326','fields':['LINEARID','FULLNAME','RTTYP','MTFCC','state_code','county_geoid'],'source_version_date':'not provided'}, {'path':'counties.geojson','layer':'pilot_counties_five_states','records':442,'crs':'EPSG:4326','fields':['id','GEOID','STATEFP','COUNTYFP','NAME','LSAD','CENSUSAREA'],'source_version_date':'not provided'}],
+ 'verified_evidence':['Roads layer has 374,761 LineStrings, all state_code WA; county_geoid 53033 count 66,653.','County layer contains 39 Washington polygons, including GEOID 53033 King; all Washington county geometries reported valid.','King subset has 66,653 nonempty LineStrings; LINEARID present and unique within subset.'],
+ 'operations_completed':['Inspected layer names, record counts, CRS, fields and sample properties.','Selected King association and Washington county reference features.'],
+ 'unresolved_assumptions':['No authoritative metadata/version or declared tolerance supplied for source roads or county boundaries.','A line may legitimately traverse/border county lines; audit measures spatial association, not why a segment crosses.','Projection EPSG:32610 suitable for relative line length over the King County region.'],
+ 'validation_gates':['Retain exactly all 66,653 King-associated source records and raw source attributes.','Each spatial result linked to LINEARID and original row position.','Reconcile status counts, no-match/multiple/boundary cases, and output row counts.','Source files remain read-only.'],
+ 'next_action':'Compute per-feature intersections and write road_boundary_audit.csv plus audit_note.md.'}
+(ws/'skill_task_state.json').write_text(json.dumps(state,indent=2))
+print(ws/'skill_task_state.json')

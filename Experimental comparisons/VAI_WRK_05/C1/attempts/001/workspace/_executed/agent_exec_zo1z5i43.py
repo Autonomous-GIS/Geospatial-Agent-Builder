@@ -1,0 +1,2 @@
+import os,subprocess,sys
+w=os.environ['AGENT_WORKSPACE']; p=subprocess.run([sys.executable,w+'/analysis.py'],capture_output=True,text=True,timeout=300);print('ret',p.returncode);print(p.stdout[-2000:]);print(p.stderr[-2000:])

@@ -1,0 +1,25 @@
+assert len(grouped)>0 and grouped.sample_count.sum()==valid.sum()
+    check=pd.read_csv(OUT/'map_data.csv')
+    assert len(check)==len(grouped) and int(check.sample_count.sum())==valid.sum()
+    assert (check.county_area_km2>0).all()
+    note=f'''# Centre County elevation map — decision note
+
+## Method and coverage
+Used county GEOID **42027** from `counties.geojson` as the authoritative map boundary. The elevation source is `elevation_pa.tif` (NAD83; native cell spacing {native_res[0]:.8f}° × {native_res[1]:.8f}°; nodata {nodata:g}). Reprojected with bilinear resampling to a 30 m grid in NAD83 / UTM zone 18N (EPSG:26918), then retained pixel centers inside the county polygon. County boundary area is **{area:.1f} km²**; **{valid.sum():,}** valid raster cells cover **{stats['coverage_pct']:.3f}%** of the county rasterized area. The map displays only county coverage; it is not a statewide mosaic.
+
+## Terrain summary
+Elevation values span **{stats['min']:.1f}–{stats['max']:.1f}**, with mean **{stats['mean']:.1f}**, median **{stats['median']:.1f}**, and 10th–90th percentile **{stats['p10']:.1f}–{stats['p90']:.1f}**. Relief (max–min) is **{stats['relief']:.1f}**. These values are interpreted as metres because the input raster has no explicit band-unit tag; that interpretation should be checked against the DEM's upstream metadata before high-stakes use. They are raster-derived estimates, not surveyed elevations.
+
+`map_data.csv` summarizes valid 30 m cell centers by intersecting 1 km UTM grid square (mean/min/max/standard deviation and sample count); county area per row is the exact polygon–square intersection. `map.png` shows elevation tint with hillshade; the color scale clips display colors at the 1st/99th percentiles, without clipping the CSV or summary statistics.
+
+## Validation
+The build checked county selection uniqueness, nonempty/in-range elevation values, >=99% rasterized coverage, CSV sample-count reconciliation, and positive cell-intersection areas. Passed: {stats['coverage_pct']:.3f}% valid coverage; CSV count = {valid.sum():,} cells across {len(grouped):,} 1 km squares. Re-run `analysis.py` to regenerate all deliverables from the supplied inputs.
+'''
+    (OUT/'decision_note.md').write_text(note)
+    print('STATS',stats)
+    print('OUTPUTS',[(p.name,p.stat().st_size) for p in [OUT/'map.png',OUT/'map_data.csv',OUT/'decision_note.md']])
+
+if __name__=='__main__': main()
+'''
+open(os.path.join(ws,'analysis.py'),'w').write(script)
+print('wrote',len(script))

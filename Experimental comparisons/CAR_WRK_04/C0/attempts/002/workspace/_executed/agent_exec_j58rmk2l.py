@@ -1,0 +1,4 @@
+import os,subprocess,sys,pandas as pd
+W=os.environ['AGENT_WORKSPACE'];r=subprocess.run([sys.executable,W+'/analysis.py'],capture_output=True,text=True);print(r.returncode,r.stdout,r.stderr)
+n=open(W+'/decision_note.md').read();print('note words',len(n.split()));print(n)
+d=pd.read_csv(W+'/map_data.csv');print('data shape',d.shape,'rows by type',d.record_type.value_counts().to_dict());print('missing tract rates',d[d.record_type=='tract'].poverty_rate_pct.isna().sum(),'hospital ids',d[d.record_type=='hospital'].hospital_id.tolist());print([(x,os.path.getsize(W+'/'+x)) for x in ['map.png','map_data.csv','decision_note.md','analysis.py']])

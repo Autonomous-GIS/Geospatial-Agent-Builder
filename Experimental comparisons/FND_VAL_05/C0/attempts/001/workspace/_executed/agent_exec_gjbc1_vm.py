@@ -1,0 +1,2 @@
+import os, subprocess, sys
+w=os.environ['AGENT_WORKSPACE']; p=subprocess.run([sys.executable,w+'/analysis.py'],capture_output=True,text=True); print('code',p.returncode,'stdout',p.stdout,'stderr',p.stderr[:4000]); print('files',[(f,os.path.getsize(w+'/'+f)) for f in os.listdir(w) if f in ['results.csv','decision_note.md','analysis.py']])
