@@ -1,0 +1,7 @@
+# Map decision note
+
+- **Question / measure:** Where are the largest estimated numbers of Pima County residents below poverty? Each tract is shaded by `below_poverty_est` (an absolute estimated resident count), not by a poverty rate. The county has 270 tracts; mapped counts sum to 147,853.
+- **Geography and join:** Selected Arizona state FIPS 04 / Pima County FIPS 019. Joined count records to tract polygons by 11-character Census GEOID, validated one-to-one with complete coverage. All 270 geography records matched.
+- **Classification:** Five ordered categories, with zero shown separately, then quartiles among positive tract counts: **0; 1–194; 195–382; 383–774; 775+**. Quantile breaks support relative comparison across tracts; exact ranges are shown in the legend. Breaks are specific to these data.
+- **Interpretation / caveat:** This is a map of estimated totals, not risk or prevalence. Higher totals may reflect tract population as well as poverty; do not interpret them as higher rates. Polygons show tract-level totals, not where individual residents live. Zero is retained as a distinct observed estimate; missing values are not recoded to zero.
+- **Provenance limitation:** The supplied CSV and GeoPackage identify estimates and tract boundaries but do not specify an estimate year/vintage or further source/method metadata. This limitation is stated on the map; no date or external source is inferred.

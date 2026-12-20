@@ -1,0 +1,90 @@
+{
+  "objective": "Assess change in Centre County, Pennsylvania tract classifications and associated population when the hospital proximity threshold changes from 10 km to 5 km, using recorded OPEN Pennsylvania hospitals.",
+  "definitions": {
+    "analysis_unit": "Centre County census tract; 41 tracts, one row per GEOID",
+    "tract_location": "Census internal point coordinates INTPTLAT/INTPTLON; representative point, not population centroid",
+    "distance": "WGS84 ellipsoidal straight-line geodesic from tract internal point to nearest eligible hospital coordinate",
+    "eligible_hospitals": "hospitals.csv records with state=PA and status=OPEN, all types retained; n=264",
+    "classification": "within threshold iff unrounded nearest distance <= threshold; thresholds 10 km and 5 km",
+    "population": "total_population_est from acs_pa.csv; year unspecified in provided input"
+  },
+  "method": "Read-only GeoPackage+CSV inputs. Join ACS and tract data by 11-digit Census GEOID. Compute all pairwise tract-point to eligible-hospital-point WGS84 inverse geodesics with pyproj.Geod and take minimum; classify raw values, preserve every Centre tract, aggregate supplied estimated population by class.",
+  "inputs": [
+    {
+      "path": "AGENT_DATA_DIR/tracts_pa.gpkg",
+      "observed": "EPSG:4326; tracts layer; 3,446 PA tracts; Centre County 41",
+      "date_or_version": "Not supplied"
+    },
+    {
+      "path": "AGENT_DATA_DIR/hospitals.csv",
+      "observed": "1,703 records; 279 PA, 264 PA OPEN; facility types retained without exclusion",
+      "date_or_version": "Not supplied"
+    },
+    {
+      "path": "AGENT_DATA_DIR/acs_pa.csv",
+      "observed": "3,446 records; Centre County 41; population estimates present and integer-valued",
+      "date_or_version": "ACS vintage not supplied"
+    }
+  ],
+  "completed_operations": [
+    "Audited schemas, CRS, record counts, IDs, coordinate completeness/ranges, and matched GEOID universe.",
+    "Computed nearest distances using WGS84 Geod inverse solution; compared first tract minimum with scalar per-facility calculations.",
+    "Compared inclusive <=10km and <=5km classes and summed population; validated one row per tract and nested classifications.",
+    "Saved reproducible script, tract output CSV and decision note."
+  ],
+  "verified_results": {
+    "tracts": 41,
+    "population_total": 158576,
+    "hospitals_open_pa": 264,
+    "within_10km_tracts": 29,
+    "within_10km_population": 115416,
+    "within_5km_tracts": 16,
+    "within_5km_population": 70402,
+    "tracts_reclassified_out": 13,
+    "population_reclassified_out": 45014,
+    "nearest_distance_km_range": [
+      0.759,
+      30.46
+    ],
+    "nearest_identity_ties": 0,
+    "nearest_to_second_nearest_gap_m_min": 370.491
+  },
+  "artifacts": [
+    "threshold_check.csv",
+    "decision_note.md",
+    "analysis.py"
+  ],
+  "assumptions_and_limits": [
+    "Hospital CSV latitude/longitude treated as WGS84; no CRS metadata provided on CSV.",
+    "Only recorded Pennsylvania OPEN facilities; no adjacent-state facilities or uncatalogued sites considered.",
+    "Straight-line proximity is not road/travel access; tract internal point does not represent all residents.",
+    "OPEN facilities of all recorded types retained, including psychiatric, rehabilitation and long-term care.",
+    "Population estimate vintage and facility inventory date unavailable; no external completeness/accuracy verification."
+  ],
+  "validation_gates": [
+    "All 41 Centre County tract GEOIDs uniquely matched to ACS.",
+    "Hospital coordinates nonmissing/in-range; unique hospital IDs; no duplicate record IDs.",
+    "Thresholds use unrounded geodesic distances and <=; 5km members are subset of 10km members.",
+    "Independent scalar distance check passed for first GEOID; output row count and affected-population sum reconciled.",
+    "No nearest-facility ties in the study tracts; closest-to-second-closest distance gap was 370.491 m.",
+    "Synthetic exact-threshold check passed for inclusive <= at 5 km and 10 km."
+  ],
+  "next_action": "Deliver outputs; recommend a facility-type-specific rerun if the policy concept is general acute-care access.",
+  "software_versions": {
+    "python": "3.11.17",
+    "geopandas": "1.2.0",
+    "shapely": "2.2.0",
+    "pyproj": "3.7.2",
+    "pandas": "2.3.3"
+  },
+  "file_checksums_sha256": {
+    "analysis.py": "1ba4fc3b0b58e9f3eb5303425a550b31a9beabe439f065bbfb04ec762ef80519",
+    "threshold_check.csv": "f76064ca6d88ad656cb5704a476bff210c78dffeb6d891424a90b1d7839537e7",
+    "decision_note.md": "6d5522829b4ae788249241b2a71f18f0daaa192bbc845fd68dce428d46f91052"
+  },
+  "input_file_sizes_bytes": {
+    "acs_pa.csv": 358131,
+    "hospitals.csv": 270750,
+    "tracts_pa.gpkg": 24014848
+  }
+}

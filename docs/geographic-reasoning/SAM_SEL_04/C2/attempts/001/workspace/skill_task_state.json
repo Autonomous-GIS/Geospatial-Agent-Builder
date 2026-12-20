@@ -1,0 +1,57 @@
+{
+  "objective": "Identify connected groups of Centre County, PA census tracts with poverty rates at or above the county tract median; compare shared-edge and corner-inclusive (Queen/touches) adjacency.",
+  "definitions": {
+    "rate": "below_poverty_est / poverty_universe_est",
+    "median": "unweighted median of defined tract-level rates in Centre County; inclusive >= cutoff",
+    "undefined_rate": "poverty universe <= 0 excluded from median and eligibility",
+    "edge": "touching polygons with strictly positive shared-boundary length (zero-vs-positive only)",
+    "corner_inclusive": "Shapely planar touches; includes edge and vertex-only contacts",
+    "groups": "connected components of the eligible tract-induced adjacency graph; isolates count as singleton groups"
+  },
+  "inputs": [
+    {
+      "path": "input/acs_pa.csv",
+      "observed": "3446 rows; Centre County 41",
+      "units": "counts/tract estimates; no vintage metadata observed"
+    },
+    {
+      "path": "input/tracts_pa.gpkg",
+      "observed": "tracts layer; EPSG:4326; Centre County 41 multipart polygons"
+    }
+  ],
+  "method": "Read local CSV and GPKG, join by 11-digit GEOID, calculate per-tract poverty rate, median, and eligible set. Build touches candidates via Shapely 2 STRtree; edge subset by boundary-intersection length > 0; connected components via union-find. Compare indexed pair sets to all-pairs exact predicates and test golden fixture.",
+  "verified_evidence": [
+    "Centre County ACS and geometry sets match exactly; IDs unique.",
+    "All 41 geometries are nonempty, valid MultiPolygon; geometries in EPSG:4326.",
+    "One tract has zero poverty-universe estimate and undefined rate; excluded from median and eligibility.",
+    "Median poverty rate 0.08660613047157317; 20 eligible of 40 defined rates.",
+    "Both relations have 23 pair links and identical components: one component of 16 and four isolates."
+  ],
+  "artifacts": [
+    "Workspace/results.csv",
+    "Workspace/decision_note.md",
+    "Workspace/analysis.py",
+    "Workspace/skill_task_state.json"
+  ],
+  "completed_operations": [
+    "Preflight and schema/CRS/geometry checks",
+    "Rate computation and selection",
+    "Two adjacency graphs and connected components",
+    "Indexed-vs-brute-force comparison and golden geometry fixture",
+    "Validated CSV row uniqueness, group sizes, membership equality; wrote decision_note.md (under 400 words).",
+    "Re-executed final analysis.py successfully; independently rechecked median, eligible GEOID set, CSV structure, group sizes and identical group memberships. Increased output rate precision to 12 decimal places for accurate reproducibility."
+  ],
+  "unresolved_assumptions": [
+    "Input ACS vintage/estimate period is not declared in supplied files.",
+    "Exact shared-boundary contact is sensitive to source coordinate precision; no minimum edge length supplied.",
+    "Planar adjacency does not establish real-world social interaction."
+  ],
+  "validation_gates": [
+    "Unique IDs and complete GEOID match",
+    "No missing/empty/invalid geometries",
+    "No self-links; edge relation subset of touches",
+    "Indexed and brute-force pair sets equal",
+    "Fixture distinguishes edge and vertex contact"
+  ],
+  "next_action": "Final artifacts validated; provide requested files."
+}

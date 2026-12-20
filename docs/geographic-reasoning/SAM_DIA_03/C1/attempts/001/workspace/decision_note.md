@@ -1,0 +1,9 @@
+# Decision note: Centre County nearest-hospital distances
+
+**Finding.** The longest distances are mostly a facility-coverage/definition effect, not a calculation error. The source records contain 3 OPEN hospital entries in Centre County versus 264 OPEN entries statewide in Pennsylvania. Centre County's three entries span types (GENERAL ACUTE CARE: 1, PSYCHIATRIC: 1, REHABILITATION: 1); the calculation includes all recorded OPEN types, without treating them as clinically interchangeable.
+
+**Comparison.** Distances are WGS84 ellipsoidal straight-line kilometres from each tract's Census internal point. Comparing only Centre County facilities with all recorded OPEN PA facilities leaves the nearest record unchanged in 37 of 41 tracts. In 4 tracts an out-of-county facility is closer (nearest records in Blair: 2, Clinton: 2). The median is 5.92 km under both candidate sets; the mean falls from 9.73 to 8.92 km.
+
+**Why a long value remains.** Tract 42027010801 is 33.52 km from its nearest Centre County record, but a Clinton County OPEN general acute care record reduces it to 20.31 km. The largest statewide nearest distance is still 30.46 km (tract 42027010200); its nearest recorded facility is in Centre County and is classified REHABILITATION. Sparse in-county records and facility type thus explain why some distances remain large, even after the statewide comparison.
+
+**Interpretation/limits.** These are proximity distances, not driving distances, travel times, or measures of service availability. Tract internal points do not represent every resident. The hospital file's OPEN status and coordinates are taken as recorded; the comparison cannot establish completeness, clinical suitability, capacity, or actual access. Validate facility inclusion and use a routed network/service-specific filter before interpreting these as access.

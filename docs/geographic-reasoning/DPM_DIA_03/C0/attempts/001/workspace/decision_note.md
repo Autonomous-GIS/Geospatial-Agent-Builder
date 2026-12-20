@@ -1,0 +1,7 @@
+# Joint raster analysis: Centre County, Pennsylvania
+
+**Decision:** The rasters overlap geographically but cannot be combined directly cell by cell. Elevation is a 20,990 x 10,067 float32 raster in geographic NAD83 (EPSG:4269), at 1-arc-second spacing in degrees, with -9999 nodata. Land cover is a 20,480 x 14,336 uint8 raster in projected EPSG:5070, at 30 m, with 0 nodata. Their CRSs, units, pixel sizes, grids, and data types differ; a matching row/column index does not represent the same ground location.
+
+**Recommended setup:** Use the land-cover grid in EPSG:5070 as the common 30 m grid, and crop/mask to Centre County (GEOID 42027). Reproject elevation onto that grid with bilinear interpolation; use nearest-neighbor for land cover if it must be resampled, preserving category codes. Retain each layer's nodata mask and calculate statistics only where both are valid. EPSG:5070 is equal-area and suitable for county-scale area/class summaries, while avoiding unnecessary resampling of land cover. A local projected grid could also work but is not needed here.
+
+The county lies within the land-cover footprint. The check found 3,211,251 cells valid in both layers on the recommended grid (100.00% of in-county target cells). Elevation metadata does not specify vertical units, so verify units/datum before interpreting values as physical elevations. `results.csv` includes raster metadata, coverage, aligned elevation summary, and land-cover code counts. Run `analysis.py` to reproduce the outputs; source inputs remain read-only.

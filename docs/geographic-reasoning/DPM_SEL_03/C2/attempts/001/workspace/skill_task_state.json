@@ -1,0 +1,66 @@
+{
+  "objective": "Compare Centre County, PA road selection by recorded county code versus mapped county intersection; quantify disagreements and recommend extraction for county length reporting.",
+  "definitions": {
+    "target": "Centre County, GEOID 42027",
+    "recorded_rule": "roads.county_geoid equals string 42027",
+    "mapped_rule": "source road geometry intersects the mapped county polygon; any 2-D boundary or interior contact counts",
+    "reporting_recommendation": "Select mapped-intersecting road records, clip to county polygon, and sum in-county line lengths; do not sum whole feature lengths."
+  },
+  "method": "GeoPandas indexed intersects in source CRS; compared with direct per-feature predicate over the full road layer (exact same 8152 row IDs). Clip mapped-intersecting road geometries to the county polygon in the shared source CRS; reproject only clipped portions to EPSG:26918 for metric lengths. CSV stores feature comparison and length metrics.",
+  "inputs": [
+    {
+      "path": "roads_pa.gpkg",
+      "layer": "roads",
+      "rows": 595975,
+      "crs": "EPSG:4326",
+      "geometry": "LineString",
+      "fields": [
+        "LINEARID",
+        "FULLNAME",
+        "RTTYP",
+        "MTFCC",
+        "state_code",
+        "county_geoid"
+      ],
+      "null_empty_invalid_geometry": 0,
+      "LINEARID_nulls": 0
+    },
+    {
+      "path": "counties.geojson",
+      "rows": 442,
+      "crs": "EPSG:4326",
+      "target_county": "42027 Centre",
+      "geometry": "valid Polygon"
+    }
+  ],
+  "evidence_and_artifacts": {
+    "results_csv": "results.csv",
+    "decision_note": "decision_note.md",
+    "analysis_script": "analysis.py",
+    "validation": "source-CRS indexed intersects IDs agreed with direct per-candidate predicates (8152); saved CSV re-opened; 8345 rows, unique source_row and LINEARID, all source geometries valid."
+  },
+  "completed": {
+    "recorded_count_selection": 8123,
+    "mapped_intersection_selection": 8152,
+    "both": 7930,
+    "recorded_only": 193,
+    "mapped_only": 222,
+    "total_disagreements": 415,
+    "union_features": 8345,
+    "mapped_intersections_with_positive_clipped_length": 8152,
+    "clipped_length_km_epsg26918": 6696.452599
+  },
+  "assumptions_and_limits": [
+    "All road feature classes retained; public access, ownership, route direction, and road-category policy were not specified and not inferred.",
+    "Mapped intersection and clipping use planar 2-D geometry in EPSG:4326; all mapped-intersecting records yielded positive line length after clipping.",
+    "Length of clipped portions is measured in local UTM zone 18N (EPSG:26918); output is geometric centerline length, not official jurisdiction mileage."
+  ],
+  "validation_gates": [
+    "CRS equality established for spatial predicate; clipped lengths reprojected to local metric CRS.",
+    "Roads and target county geometry non-null/non-empty/valid.",
+    "Indexed query IDs match direct predicates for every road record.",
+    "One row per source record and unique LINEARIDs in comparison union.",
+    "Saved CSV reopened and validated for row count, uniqueness, selection flags, and disagreement categories."
+  ],
+  "next_action": "Deliver results.csv, decision_note.md, and analysis.py."
+}

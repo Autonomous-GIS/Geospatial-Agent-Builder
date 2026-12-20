@@ -1,0 +1,7 @@
+# Decision note: King County tract income and poverty
+
+Across King County's 493 eligible tracts, estimated median household income and the estimated poverty rate (below-poverty estimate divided by its poverty-universe estimate) have a Spearman rank correlation of **-0.643** (two-sided asymptotic p=8e-59). The association is negative: tracts ranking higher in household income tend to rank lower in poverty rate.
+
+Using the median latitude of all 495 King County tracts (47.5798212°; supplied tract internal-point latitude), the north group is latitude at/above the median and the south group is below it. Correlations are **-0.661** north (n=248, p=1.4e-32) and **-0.656** south (n=245, p=1.5e-31); the negative association is similar in both halves.
+
+Two tracts were omitted from all calculations because estimated household income was missing; one of these also has a zero poverty denominator. Rates with nonpositive denominators are undefined. The file labels the measures as estimates but supplies no estimate vintage/period, so none is assigned here. P-values are conventional, unadjusted asymptotic Spearman tests and do not account for spatial dependence or the three related checks. These are ecological, tract-level monotonic associations—not individual-level relationships, spatial-neighbor tests, or causal evidence. Latitude splits are descriptive and do not control for other differences across tracts.

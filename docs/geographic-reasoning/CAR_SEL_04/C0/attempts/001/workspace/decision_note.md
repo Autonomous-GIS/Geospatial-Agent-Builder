@@ -1,0 +1,6 @@
+# Map decision note
+
+- **Scope:** Centre County, Pennsylvania (county GEOID/FIPS 42027); hospitals are the supplied records for PA/FIPS 42027 whose status is recorded as **OPEN**. The extract yields 3 locations.
+- **Road classes:** “Major” is represented by Census MTFCC S1100 (primary roads) and S1200 (secondary roads); “local” is S1400. Counts are mapped source line features, not unique named routes or road miles: primary **29**, secondary **286**, local **6,546** (major combined **315**; total **6,861**).
+- **Spatial handling:** county boundary selected by GEOID and projected to UTM zone 18N for display. Selected road lines were clipped to the boundary; only features with positive-length clipped geometry are counted. A single source feature remains one CSV record even if clipping yields multipart geometry. Map-data WKT is longitude/latitude (EPSG:4326).
+- **Interpretation caveats:** remaining road MTFCC classes (including ramps, service, and other road types) are omitted to emphasize major/local hierarchy. Hospital names in the supplied extract are all the generic value “Pennsylvania”; the map therefore labels facilities by recorded type and uses numbers, without guessing individual facility names. Status is a source-record attribute, not an independently verified live operating check. This is a reference map, not for navigation.

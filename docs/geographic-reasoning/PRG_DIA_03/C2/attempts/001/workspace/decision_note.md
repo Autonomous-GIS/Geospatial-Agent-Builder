@@ -1,0 +1,9 @@
+# Centre County land-cover histogram — decision note
+
+**Decision:** The two implementations agree exactly for every reported class. Use the windowed implementation when limiting peak memory or scaling to larger study areas; the direct county-crop implementation is simpler and is also practical for this county-sized crop.
+
+**Method and support:** `analysis.py` transforms county GEOID 42027 from the input GeoJSON’s declared CRS84 into raster EPSG:5070. Both methods count pixel centers inside the polygon (`all_touched=False`) and exclude invalid/nodata cells. The direct method masks and reads one county-bounding crop; the second intersects native raster blocks with that crop and accumulates counts. The raster is one-band uint8, 30 m, nodata 0, with 512×512 blocks. The source county geometry is valid. The 2,149×3,164-cell crop contains 3,211,251 selected polygon pixels; none were masked/nodata. All 15 class counts, sums, and differences were checked; every difference is zero, and percentages sum to 100%.
+
+**Result:** The largest raw class is 41 (1,838,439 pixels; 57.2499%). `results.csv` includes counts from both methods, differences, pixel-count area (900 m² per pixel), and share of valid selected pixels. Codes are reported as stored; no class legend or source date was supplied, so no thematic names or time-specific interpretation are asserted.
+
+**Limitations:** Area is the sum of full selected 30 m cells (2,890.1259 km² total), not exact polygon-clipped area. Histogram agreement validates implementation consistency, not land-cover accuracy, provenance, or correctness of the boundary/raster in the real world. No independent reference or acceptance standard was supplied. The windowed approach bounds working arrays to one intersecting block at a time; exact timing depends on storage/cache and was not treated as a performance acceptance test.

@@ -1,0 +1,90 @@
+{
+  "objective": "Test whether King County, Washington tracts at/above the county median tract poverty rate have greater population-weighted nearest-distance to recorded OPEN Washington hospitals than below-median tracts.",
+  "definitions": {
+    "study_population": "King County WA census tracts (county FIPS 033) joined by 11-digit GEOID",
+    "poverty_rate": "below_poverty_est / poverty_universe_est",
+    "grouping": "high = poverty rate >= unweighted median tract poverty rate across valid King tracts; low = < median",
+    "distance": "WGS84 ellipsoidal geodesic distance in km from tract polygon representative point to nearest OPEN facility point with state == WA",
+    "population_weight": "total_population_est per tract; weighted group mean of tract-level nearest distances",
+    "facility_universe": "all records in hospitals.csv where state == WA and status == OPEN; no facility type filtering"
+  },
+  "inputs": [
+    {
+      "path": "tracts_wa.gpkg",
+      "date": "not supplied",
+      "units": "polygon geometries; EPSG:4326",
+      "provenance": "local input"
+    },
+    {
+      "path": "acs_wa.csv",
+      "date": "not supplied",
+      "units": "estimated persons and poverty counts; no date/version metadata supplied",
+      "provenance": "local input"
+    },
+    {
+      "path": "hospitals.csv",
+      "date": "not supplied",
+      "units": "WGS84 latitude/longitude; status/type as recorded",
+      "provenance": "local input"
+    }
+  ],
+  "selected_method": "Descriptive straight-line ellipsoidal nearest distance, not route distance/time. Use polygon representative point, calculate geodesic distance to every eligible WA OPEN facility; population-weight group means.",
+  "verified_evidence": {
+    "tracts": {
+      "rows": 1784,
+      "CRS": "EPSG:4326",
+      "geom": "all MultiPolygon, non-null, valid"
+    },
+    "ACS": {
+      "rows": 1784,
+      "GEOID_unique": 1784
+    },
+    "facilities": {
+      "all_rows": 1703,
+      "WA_OPEN": 124,
+      "WA_OPEN_all_types": true
+    },
+    "analysis_result": {
+      "eligible_tracts": 494,
+      "excluded_uninhabited_tracts_with_undefined_poverty_rate": 1,
+      "median_tract_poverty_rate": 0.0690548,
+      "high_population_weighted_mean_km": 3.706293,
+      "low_population_weighted_mean_km": 4.661197,
+      "high_minus_low_km": -0.954904,
+      "eligible_population_weight": 2287171,
+      "high_group_population": 1112496,
+      "low_group_population": 1174675
+    }
+  },
+  "completed_operations": [
+    "Inspected source schemas, row counts, CRS and geometry validity.",
+    "Validated GEOID linkage, county selection, facility filtering, point coordinates and population/poverty denominators.",
+    "Computed county median poverty-rate split, nearest WGS84 geodesic distances, population-weighted group means and contrast.",
+    "Executed analysis.py successfully; checked CSV arithmetic, group totals, note length (under 400 words), and a maximum-distance pair with an independent direct geodesic calculation.",
+    "Independently reran the nearest-distance calculation one origin at a time against all 124 eligible facilities and reproduced both weighted means and the -0.954904 km contrast to CSV rounding; checked coordinate bounds, CSV artifacts, and note word count (243)."
+  ],
+  "assumptions_and_limits": [
+    "Tract representative points proxy resident locations; residents are not uniformly located at those points.",
+    "All recorded OPEN WA entries count regardless of hospital type or service; may not match eligibility for a specific care need.",
+    "Straight-line geodesic distance is not road/travel distance or realized healthcare access.",
+    "Input dates/source versions not supplied.",
+    "Descriptive tract-group contrast; no causal claim or inferential significance test."
+  ],
+  "validation_gates": [
+    "Unique one-to-one GEOID join, WA King FIPS 033 selection and 494 valid/populated tracts verified; one uninhabited undefined-poverty tract excluded transparently.",
+    "CRS and geometry checks passed; distances computed geodesically, not planar degrees.",
+    "124 WA OPEN records considered without type filtering; all 494 retained tracts have finite nonnegative distance and are represented once.",
+    "Population-weight sums reconcile: 1,112,496 + 1,174,675 = 2,287,171.",
+    "Nearest-distance spot check at the maximum-distance origin independently recomputed using WGS84 Geod.inv; group contrast is higher minus lower.",
+    "Separate per-origin geodesic implementation reproduced group distance means (3.706293 km; 4.661197 km) and contrast (-0.954904 km) to reported precision."
+  ],
+  "next_action": "Complete; outputs audited and ready for delivery.",
+  "unresolved_assumptions": [
+    "Tract representative points proxy resident locations; residents are not uniformly located at those points.",
+    "All recorded OPEN WA entries count regardless of hospital type or service; may not match eligibility for a specific care need.",
+    "Straight-line geodesic distance is not road/travel distance or realized healthcare access.",
+    "Input dates/source versions not supplied.",
+    "Descriptive tract-group contrast; no causal claim or inferential significance test.",
+    "One zero-population tract has undefined poverty rate and is excluded from the split; it carries no weight in the population-weighted comparison."
+  ]
+}

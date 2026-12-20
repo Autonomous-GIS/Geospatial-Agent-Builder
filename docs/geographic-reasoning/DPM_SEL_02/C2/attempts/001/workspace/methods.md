@@ -1,0 +1,23 @@
+# King County tract demographics: methods and limitations
+
+## Deliverables and population/geography
+`king_tract_demographics.gpkg` contains one feature per King County, Washington census tract, with the supplied socioeconomic estimates joined to the supplied tract polygons. The target geography is defined from the boundary attributes `STATEFP="53"` and `COUNTYFP="033"` (Washington and King County); the statistical records are selected using `state="53"` and `county="033"`. The link key is the text GEOID. The input codes were retained as strings, and the GEOID was checked against the concatenated state, county, and tract components in each source.
+
+The GPKG preserves the boundary layer attributes and geometry and adds the source estimate fields, `acs_name`, and `below_poverty_pct_est`. The latter is calculated as `100 * below_poverty_est / poverty_universe_est`. It is a percentage estimate derived from the supplied estimates, not a separately published value. A zero or missing denominator produces null; one matched King tract has a zero poverty universe and its derived percentage is therefore null.
+
+## Source files and provenance
+- `tracts_wa.gpkg`, layer `tracts`: supplied input boundary file; 1,784 WA tract features, MultiPolygon, CRS EPSG:4326. The source does not identify its boundary vintage in inspected file contents.
+- `acs_wa.csv`: supplied table; 1,784 WA tract records. Fields used: `GEOID`, `NAME`, `total_population_est`, `median_household_income_usd_est`, `poverty_universe_est`, and `below_poverty_est`, with state/county/tract codes used for selection and key validation.
+- SHA-256: `tracts_wa.gpkg` = `85b196871508b6770600665958b61bc3673550efc01872b895ba7fae62692078`; `acs_wa.csv` = `5c7a187026f54d86b414ff3a2642c439fa19f5e514cf453cba215dd3b1d1c564`.
+
+The CSV calls these fields estimates and gives units in the income field name, but provides no ACS table identifiers, reference year or multi-year period, universe definition beyond the poverty-universe field name, MOEs, suppression/missing-value documentation, or release metadata. The boundary file likewise does not document a vintage. Do not infer a specific ACS product/period, vintage match, or uncertainty from the filenames or column names. Blank income cells were preserved as null; no sentinel codes or estimates were imputed. The inputs provide no MOEs, so uncertainty is not quantified.
+
+## Integration procedure and checks
+The original inputs were read without modifying them. GEOIDs were treated as categorical text. Both complete Washington sources have unique GEOIDs, and their GEOIDs agree with their respective component fields. King County was selected independently from each file and joined using a left attribute merge from the polygons with one-to-one cardinality validation. No spatial join, name-based matching, padding, aggregation, or crosswalk was used. All 495 King County polygons have exactly one estimate record; no King County table rows are unmatched. `join_report.csv` records row counts, unmatched IDs, null counts, totals for additive count estimates, CRS, and geometry checks.
+
+The output retained EPSG:4326 and the original geometries without repair. It contains 495 unique tract GEOIDs, non-null/non-empty valid geometries, and preserves geometry and CRS. The saved GeoPackage was reopened and checked for feature count, key uniqueness/order, columns, CRS, geometries, and numeric estimate values.
+
+## Interpretation and limitations
+The exact tract GEOID coverage and one-to-one match support an operational join, but do **not** prove that the ACS estimates and polygons share the same tract boundary vintage. No source-year/product or boundary-vintage metadata was supplied, and tract GEOIDs alone are not proof of unchanged boundaries. Treat the output as matched to supplied GEOID labels, conditionally harmonized; verify both vintages and the statistical definitions against provider metadata before temporal comparison, publication as a vintage-aligned product, or claims about a specific ACS period.
+
+Population, poverty-universe, and below-poverty fields are retained as supplied estimates. Their sums are reported for audit, not promoted to exact population totals. Household income is a median and must not be summed or averaged. The poverty percentage is computed only from the supplied below-poverty numerator and poverty-universe denominator. It is valid only if those two source fields use compatible universes, periods, and definitions; those details are not documented in the supplied files. Null median-income observations remain missing, not zero. No crosswalk or boundary-change allocation was attempted.

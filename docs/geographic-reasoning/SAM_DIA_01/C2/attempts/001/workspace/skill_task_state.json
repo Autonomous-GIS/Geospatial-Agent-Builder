@@ -1,0 +1,111 @@
+{
+  "objective": "Estimate road-line length within each Centre County, PA census tract and compare alternative tract assignment rules.",
+  "definitions": {
+    "study_area": "Centre County, PA; county GEOID 42027; tract GEOID prefix 42027.",
+    "primary_quantity": "2D line length physically within both supplied county polygon and a selected tract polygon, with coincident shared-tract-boundary road segments counted once.",
+    "inventory": "All source roads layer features with county_geoid == 42027; all MTFCC classes retained; LINEARID feature identity.",
+    "units": "Kilometres in output; planar lengths calculated in metres."
+  },
+  "selected_method": "Transform to EPSG:32128, crop source road geometry to supplied Centre County polygon, intersect with 41 tract polygons, measure intersection linework; remove exact shared-boundary overlap per source road and assign duplicates to lexicographically lowest tract GEOID. Compare to whole-feature midpoint, largest-overlap, and full-length-to-every-intersected-tract allocations.",
+  "inputs": [
+    {
+      "path": "roads_pa.gpkg",
+      "layer": "roads",
+      "selection": "county_geoid == 42027",
+      "source_crs": "EPSG:4326",
+      "features": 8123,
+      "fields_used": [
+        "LINEARID",
+        "county_geoid",
+        "MTFCC",
+        "RTTYP"
+      ],
+      "provenance": "Local supplied input; vintage/positional accuracy metadata not available."
+    },
+    {
+      "path": "tracts_pa.gpkg",
+      "layer": "tracts",
+      "selection": "GEOID starts with 42027",
+      "source_crs": "EPSG:4326",
+      "features_selected": 41,
+      "fields_used": [
+        "GEOID",
+        "NAMELSAD",
+        "NAME"
+      ],
+      "provenance": "Local supplied input; vintage metadata not available."
+    },
+    {
+      "path": "counties.geojson",
+      "selection": "GEOID == 42027",
+      "source_crs": "EPSG:4326",
+      "features_selected": 1,
+      "use": "Outer county clip and support validation; geometries do not perfectly nest with the selected tract union."
+    }
+  ],
+  "verified_evidence": {
+    "crs": "EPSG:32128 NAD83 / Pennsylvania North; projected units metres; area of use includes Centre County.",
+    "source_geometry": "8,123 LineStrings; 0 null, empty, invalid; 8,123 unique LINEARID; RTTYP null on 2,029.",
+    "county_clip": "7,931 features with positive county-boundary length; 192 no positive county-boundary length; clipped line total 6,580.566 km.",
+    "tract_overlay": "8,628 positive road-tract pairs; 526 county-clipped features intersect >1 tract; no county-clipped road length left unassigned.",
+    "boundary_dedup": "190.019 km repeated in direct county-clipped intersections, removed once by deterministic GEOID priority.",
+    "independent_length_check": "Planar county-clipped 6,580.566 km vs WGS84 geodesic 6,580.569 km; relative difference about -0.00004%.",
+    "polygon_mismatch": "Tract union extends 63.09 km2 outside county polygon; county extends 74.14 km2 outside tract union. Road linework clipped to county is nevertheless covered by tract union.",
+    "aggregate_results_km": {
+      "unique_clipped_in_tracts": 6580.565999,
+      "midpoint_full_feature": 6580.565999,
+      "largest_overlap_full_feature": 6580.565999,
+      "full_length_to_each_intersecting_tract": 10970.529209,
+      "raw_intersections_before_shared_boundary_dedup": 6770.584673,
+      "tract_only_without_county_crop": 6717.965694
+    },
+    "assignment_impact": {
+      "multi_tract_features": 526,
+      "positive_road_tract_pairs": 8628,
+      "full_copy_overcount_percent": 66.711,
+      "midpoint_median_absolute_tract_difference_km": 9.62,
+      "largest_overlap_median_absolute_tract_difference_km": 5.37
+    },
+    "output_validation": {
+      "csv_rows": 41,
+      "unique_tract_geoids": 41,
+      "missing_values": 0,
+      "lengths_reconciled": true,
+      "reported_csv_precision_km": 6
+    },
+    "boundary_support_details": {
+      "shared_boundary_duplicate_km": 190.018675,
+      "tracts_with_boundary_duplicate": 28,
+      "county_clip_reduction_vs_tract_only_km": 137.399696,
+      "county_support_reduction_pct": 2.0453
+    }
+  },
+  "artifacts": [
+    "tract_road_method_comparison.csv",
+    "audit.md"
+  ],
+  "completed_operations": [
+    "Inspected supplied layers, CRS, schema, geometry health and feature semantics.",
+    "Selected EPSG:32128 based on local area of use and metre units.",
+    "Clipped county-coded roads to supplied county polygon; overlaid county-clipped linework with selected tract polygons.",
+    "Calculated unique clipped lengths, midpoint and maximum-overlap whole-feature allocations, and full-length-per-intersected-tract comparator.",
+    "Audited duplicated shared-boundary linework and county-boundary support sensitivity.",
+    "Validated feature accounting, output row IDs, totals, assignment counts, and geodesic length check."
+  ],
+  "validation_gates": {
+    "source_crs_and_units": "passed",
+    "geometry_accounting": "passed",
+    "feature_assignment_unique_or_multiplicity_documented": "passed",
+    "grouped_total_reconciliation": "passed",
+    "geodesic_independent_check": "passed",
+    "tract_count_and_csv_integrity": "passed",
+    "source_vintage_and_positional_accuracy": "unresolved; explicitly limited in audit",
+    "county_vs_tract_polygon_vintage_consistency": "unresolved; mismatch quantified and disclosed"
+  },
+  "unresolved_assumptions": [
+    "Provided roads inventory is the intended source population; no road class or public-access filter was inferable/required.",
+    "Source positional accuracy, vintage and centerline/carriageway semantics are unknown.",
+    "County and tract polygon lineage differ or otherwise do not geometrically nest; boundary-level tract attribution depends on supplied geometries and tie rule."
+  ],
+  "next_action": "Deliver the CSV and audit; use a common-vintage county/tract/roads source and class-specific road definition if authoritative public-road estimates are required."
+}

@@ -1,0 +1,66 @@
+{
+  "objective": "Diagnose disagreement between two supplied 2024 PM2.5 spatial prediction rasters using monitor locations and method documentation; recommend defensible interpretation.",
+  "definitions": {
+    "quantity": "Annual PM2.5 concentration, \u00b5g/m\u00b3 per supplied method metadata; gridded prediction at raster-cell support.",
+    "population": "69 supplied training monitor sites; raster support is the convex hull mask in the supplied metadata. The documented 18 withheld sites are not included among the supplied records.",
+    "grid_support": "Both rasters share EPSG:5070, 268 x 254 cells, approximately 2,260.67 m cell size, same transform/extent/nodata mask."
+  },
+  "selected_method": "Check metadata/grid congruence and common valid-cell difference; sample surfaces at supplied training monitors; independently reconstruct documented IDW (power 2, k=8) at valid cell centers as a method-consistency check. Do not treat training-site fit as independent predictive validation.",
+  "required_inputs": [
+    {
+      "path": "data/epa_2024_training_sites.gpkg",
+      "date": "2024 (filename/associated method metadata)",
+      "units": "pm25_ug_m3",
+      "provenance": "supplied 69-site training monitor layer, EPSG:4326"
+    },
+    {
+      "path": "data/epa_2024_idw_8_neighbors.tif",
+      "date": "2024",
+      "units": "\u00b5g/m\u00b3 per CSV method metadata",
+      "provenance": "provided raster; metadata row specifies IDW, 8 neighbors, power 2, 69 training sites"
+    },
+    {
+      "path": "data/epa_2024_screening_candidate_b.tif",
+      "date": "2024 (filename)",
+      "units": "not stated in raster tags; compared as intended PM2.5 surface",
+      "provenance": "provided raster; no matching method row in CSV"
+    },
+    {
+      "path": "data/epa_2024_interpolation_methods.csv",
+      "date": "2024",
+      "units": "\u00b5g/m\u00b3",
+      "provenance": "provided method table; documents IDW4 and IDW8, each with 69 training and 18 withheld sites; IDW4 raster and withheld data absent"
+    }
+  ],
+  "verified_evidence_artifacts": [
+    "workspace/surface_diagnostic_summary.json",
+    "workspace/monitor_surface_comparison.csv",
+    "workspace/surface_disagreement_diagnostic.png"
+  ],
+  "completed_operations": [
+    "Verified both raster grids align and share a valid-data mask.",
+    "Computed common-pixel candidate B minus IDW8 differences: exact 0 or +2 \u00b5g/m\u00b3; +2 over 12,947 cells (29.58% of valid footprint, about 66,168 km\u00b2 in EPSG:5070).",
+    "Found abrupt grid-column step from column 182 eastward rather than a smoothly varying method difference.",
+    "Sampled both surfaces at 63 of 69 supplied training sites lying within valid raster support; candidate B differs from IDW8 by 0 at 30 and +2 at 33.",
+    "Training-site sample residuals: IDW8 bias -0.004, MAE 0.046, RMSE 0.121 \u00b5g/m\u00b3; Candidate B bias +1.044, MAE 1.056, RMSE 1.442 \u00b5g/m\u00b3. These are non-independent checks.",
+    "Reconstructed IDW power-2, 8-neighbor estimates at valid raster cell centers; max absolute discrepancy from IDW8 raster 4.77e-7 \u00b5g/m\u00b3.",
+    "Rendered and visually checked three-panel diagnostic map.",
+    "Reconstructed IDW4 from supplied training monitors on the same grid as a cross-check; Candidate B did not reproduce IDW4 (MAE 0.721, RMSE 1.158 raster units over common valid cells), and the documented IDW4 raster itself is absent."
+  ],
+  "unresolved_assumptions": [
+    "Candidate B has no documented method/provenance; the +2 step strongly resembles a regional additive offset/artifact, but its cause cannot be confirmed from supplied files alone.",
+    "The six training monitors sampled as nodata are outside/masked at the raster support edge; do not infer missing PM2.5 values.",
+    "Withheld 18 observations are referenced in method table but unavailable, so independent performance/selection between models cannot be tested.",
+    "The IDW8 surface is only documented as screening interpolation; no claim of exposure suitability, causal meaning, or validated prediction is made.",
+    "Candidate B GeoTIFF has no unit tag and no method-table row; its comparison is in raw raster values. Interpreting the +2 offset as \u00b5g/m\u00b3 assumes Candidate B uses the same intended concentration units as the documented IDW surface."
+  ],
+  "validation_gates": {
+    "grid_alignment": "passed",
+    "difference_and_mask_reconciliation": "passed",
+    "independent_IDW8_method_consistency": "passed",
+    "independent_withheld_validation": "unavailable / not passed",
+    "candidate_B_method_provenance": "unavailable / not passed",
+    "candidate_B_IDW4_equivalence_check": "failed: same-grid IDW4 reconstruction does not match Candidate B; documented IDW4 GeoTIFF unavailable"
+  },
+  "next_action": "Report the systematic +2 eastern step; provisionally prefer documented IDW8 for screening and request Candidate B provenance plus withheld-site predictions/observations before model selection or decision use."
+}

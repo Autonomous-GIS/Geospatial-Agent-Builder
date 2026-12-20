@@ -1,0 +1,119 @@
+{
+  "objective": "Assess defensible spatial characterization of supplied 2024 EPA PM2.5 site values across PA, NJ, NY at regional screening locations; report spatial coverage limits.",
+  "definitions": {
+    "monitor_entity": "one point per supplied eligible EPA site (87 rows); source candidate CSV has repeated records by site, POC, duration and standard",
+    "screen_entity": "163 point locations, not PM2.5 observations",
+    "measurement": "site-layer pm25_ug_m3 values in \u00b5g/m\u00b3; exact harmonized temporal statistic/selection is not established from the layer alone",
+    "spatial_support": "point monitor values vs point screening locations; output at screening points would be predictions, not measurements"
+  },
+  "inputs": [
+    {
+      "path": "/bigdata/s0/abk6234/Agent-Maker/Agent-builder/Benchmark/Environmental_Science/Question_01/Automated Specilized Agent/20261112T164018Z_b1a22f79/artifacts/data/pm25_2024_eligible_monitors.gpkg",
+      "date": "2024",
+      "units": "\u00b5g/m\u00b3; coordinates EPSG:4326",
+      "provenance": "supplied EPA-derived eligible site layer",
+      "verified": "87 point features; state code counts PA=47, NY=22, NJ=18"
+    },
+    {
+      "path": "/bigdata/s0/abk6234/Agent-Maker/Agent-builder/Benchmark/Environmental_Science/Question_01/Automated Specilized Agent/20261112T164018Z_b1a22f79/artifacts/data/pm25_screen_grid.gpkg",
+      "date": "not applicable",
+      "units": "coordinates EPSG:4326",
+      "provenance": "supplied regional screening locations",
+      "verified": "163 points; no measured PM2.5 attribute"
+    },
+    {
+      "path": "/bigdata/s0/abk6234/Agent-Maker/Agent-builder/Benchmark/Environmental_Science/Question_01/Automated Specilized Agent/20261112T164018Z_b1a22f79/artifacts/data/epa_pm25_2024_panjny_candidate_rows.csv",
+      "date": "2024 observations; revision dates in source extend to 2026-05-05",
+      "units": "\u00b5g/m\u00b3 (LC)",
+      "provenance": "supplied EPA AQS candidate records",
+      "verified": "94 unique site keys; repeated rows include 1-hour, 24-hour and 24-HR block-average records and multiple standards/POCs"
+    },
+    {
+      "path": "/bigdata/s0/abk6234/Agent-Maker/Agent-builder/Benchmark/Environmental_Science/Question_01/Automated Specilized Agent/20261112T164018Z_b1a22f79/artifacts/data/epa_2024_interpolation_methods.csv",
+      "date": "2024 inputs",
+      "units": "\u00b5g/m\u00b3",
+      "provenance": "supplied method metadata",
+      "verified": "describes IDW power 2 with k=4 and k=8, 69 training and 18 withheld; no raster outputs supplied"
+    }
+  ],
+  "method": "Validate supplied monitor values and harmonize metric/sampling support first. Compute geodesic-nearest-monitor coverage diagnostics; describe observed points. If screening estimates are needed, use IDW4 and IDW8 only as sensitivity-tested screening interpolations inside a conservative support mask, with spatially structured heldout validation and a max-distance rule; do not interpret as exposure or complete field.",
+  "verified_evidence": {
+    "n_sites": 87,
+    "site_counts_by_state": {
+      "PA": 47,
+      "NY": 22,
+      "NJ": 18
+    },
+    "n_screen_locations": 163,
+    "screen_nearest_monitor_km": {
+      "min": 3.7,
+      "p10": 14.7,
+      "p25": 20.9,
+      "median": 38.1,
+      "p75": 59.6,
+      "p90": 80.0,
+      "max": 112.7,
+      "over_25km": 112,
+      "over_50km": 58,
+      "over_75km": 22
+    },
+    "source_row_durations_best_match": {
+      "24-HR BLK AVG": 41,
+      "1 HOUR": 33,
+      "24 HOUR": 13
+    },
+    "values_range_ug_m3": [
+      3.96,
+      10.08
+    ],
+    "site_value_summaries_by_state": {
+      "NJ": {
+        "count": 18,
+        "mean": 6.329,
+        "median": 6.412,
+        "min": 4.908,
+        "max": 7.651
+      },
+      "NY": {
+        "count": 22,
+        "mean": 6.343,
+        "median": 6.549,
+        "min": 3.956,
+        "max": 8.31
+      },
+      "PA": {
+        "count": 47,
+        "mean": 7.182,
+        "median": 7.021,
+        "min": 4.979,
+        "max": 10.083
+      }
+    }
+  },
+  "artifacts": [
+    "Workspace/pm25_screen_location_nearest_monitor.csv",
+    "Workspace/skill_task_state.json"
+  ],
+  "completed_operations": [
+    "Inspected supplied point layers, schemas, CRS, value fields and candidate source records.",
+    "Counted state representation and evaluated single-site values against candidate rows.",
+    "Computed spherical great-circle approximation of nearest eligible monitor distance for each screen point; saved per-location output.",
+    "Reviewed IDW method metadata and confirmed rasters are absent from supplied files.",
+    "Audited saved nearest-monitor CSV against input layers; nearest-site IDs and distances reproduce (maximum discrepancy about 0.005 km from two-decimal rounding). Confirmed 162/163 screen points lie inside the monitor convex hull; this is only geometric containment, not a coverage adequacy test."
+  ],
+  "assumptions_and_limits": [
+    "Spherical haversine distance on WGS84 is an approximate geodesic metric; adequate for screening distances at this regional extent.",
+    "Nearest Euclidean/geodesic distance describes monitor proximity, not transport, exposure or concentration representativeness.",
+    "Monitor convex hull is not evidence of adequate support; sparse interior gaps remain.",
+    "Single value/site layer lacks explicit averaging-period, POC, and selection lineage. Candidate records show mixed sampling durations, so interpolation/comparisons are conditional on harmonization.",
+    "Screening points have no PM2.5 values; no prediction surface was generated.",
+    "IDW metadata does not identify the withholding design; 18 withheld alone does not establish spatial transfer validation."
+  ],
+  "validation_gates": [
+    "Confirm source statistic, observation period, sample duration, POC/site selection, and quality/completeness criteria are comparable before interpolation or cross-site comparison.",
+    "If prediction is produced, compare IDW4 vs IDW8 and validate with spatially blocked or otherwise deployment-aligned holdout; inspect bias by geography and distance.",
+    "Mask/explain areas distant from monitors; read saved surface back and verify CRS, units, nodata, extent and support.",
+    "Input/artifact audit passed for geometry and IDs: all monitor and screening features are valid points in EPSG:4326, IDs are unique, monitor geometry coordinates equal latitude/longitude attributes, all 87 monitor state prefixes agree with candidate CSV state names, and per-location nearest-site IDs/distances reproduce within CSV rounding."
+  ],
+  "next_action": "Report observed-site spatial distribution and nearest-monitor coverage limits; recommend only conditional exploratory interpolation after harmonizing the site statistic and validating spatial transfer."
+}

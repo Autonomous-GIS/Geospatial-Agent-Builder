@@ -1,0 +1,6 @@
+# Map decision note
+
+- **Scope:** Filtered the supplied hospital table to state AZ, county Pima, and status OPEN (21 records). The geographic frame is the supplied county polygon, GEOID 04019. All source attributes are retained in `map_data.csv`; `map_label` links the inset labels to CSV rows.
+- **Capacity encoding:** For positive recorded beds, marker **area** is proportional to bed count (0.20 pt² per bed). This makes capacity comparable without implying precise geographic service coverage. Missing bed values are a fixed amber diamond (unknown), while a recorded numeric zero—if present—is a separate hollow purple circle. These states are not conflated; this input contains 5 unknown and 0 recorded-zero records.
+- **Layout:** County overview includes all sites; a framed Tucson-area detail labels facilities because many points are close together. The two southern/western sites outside the detail remain visible in the overview. County outline provides geographic context; no roads or inferred addresses are added.
+- **Limitations:** The supplied facility-name field is not distinctive in these records, so numeric map labels reference CSV `map_label` and `hospital_id`. Coordinates, OPEN status and capacities are shown as supplied, not independently verified or time-updated. Blank capacity means unknown, not zero.

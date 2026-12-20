@@ -1,0 +1,51 @@
+{
+  "objective": "Assign each Arizona census tract to the nearest recorded OPEN hospital and diagnose geographic/method discrepancies.",
+  "definitions": {
+    "origin": "Census tract internal point from INTPTLAT/INTPTLON (degrees, EPSG:4326)",
+    "eligible_destinations": "all supplied hospital records with status normalized to OPEN; not clipped by state/county",
+    "distance": "WGS84 ellipsoidal geodesic, km; point-to-point, not road travel",
+    "near_tie": "number of hospitals within 0.001 km (1 m) of minimum; winner remains strict minimum"
+  },
+  "method": "Brute-force per-origin PyProj Geod.inv against all eligible facility points; deterministic ID ordering for exact ties; report runner-up and margin.",
+  "inputs": [
+    {
+      "path": "tracts_az.gpkg",
+      "observed": "1,765 Polygon features; EPSG:4326; GEOID and Census internal point fields available."
+    },
+    {
+      "path": "hospitals.csv",
+      "observed": "1,703 records; 1,604 OPEN, 99 CLOSED; 135 OPEN AZ records; no missing OPEN coordinates or duplicate hospital IDs."
+    }
+  ],
+  "verified_evidence": {
+    "artifacts": [
+      "analysis.py",
+      "test_analysis.py",
+      "results.csv",
+      "decision_note.md"
+    ],
+    "results": "1,765 unique 11-character GEOIDs; all assigned among 1,604 OPEN records; all selected winners are AZ records; distances 0.0274\u2013150.9481 km, median 4.1914 km. CSV includes runner-up, margin, tie count within stated tolerance, and tolerance field.",
+    "independent_checks": "GeographicLib exhaustive WGS84 inverse comparisons on 40 evenly spaced tract rows (all 1,604 destinations each): no winner differences; maximum selected-distance difference 3.6e-13 km. Full-dataset Haversine differs on one close pair; raw unscaled degree ranking differs on 110 tracts."
+  },
+  "completed_operations": [
+    "Inspected source schemas/CRS, open status counts, coordinates, IDs and bounds.",
+    "Implemented reusable nearest assignment and output CSV.",
+    "Compared independent ranking/distance methods; assessed representative-point sensitivity and near-ties.",
+    "Independently validated sampled exhaustive rankings/distances with GeographicLib; updated tests to use independent implementation; reran final suite (7 passed).",
+    "Independently validated sampled exhaustive rankings/distances with GeographicLib; updated regression test to use independent implementation."
+  ],
+  "assumptions": [
+    "Supplied OPEN status is authoritative for recorded eligibility.",
+    "Census internal points are intended tract representatives.",
+    "Hospital coordinates represent facility locations accurately.",
+    "Local inventory may omit actual nearby facilities in bordering states; conclusions limited to records provided."
+  ],
+  "validation_gates": {
+    "all_geographic distances use explicit metric and units": true,
+    "non-AZ facilities not arbitrarily excluded": true,
+    "ties and empty inventory tested": true,
+    "independent checks performed": true,
+    "tests": "7 passed"
+  },
+  "next_action": "Deliver artifacts; use output as recorded-inventory straight-line proximity only."
+}

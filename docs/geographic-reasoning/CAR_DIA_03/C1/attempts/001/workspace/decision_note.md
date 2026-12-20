@@ -1,0 +1,9 @@
+# Decision note: OPEN hospitals in Harris County
+
+**Scope.** The map includes 95 records in `hospitals.csv` recorded as state TX, county Harris, status OPEN, with usable coordinates. It shows recorded status/location, not independently verified current operating status. The supplied `counties.geojson` Harris County boundary (GEOID 48201) provides context.
+
+**How shared locations are handled.** No two included records have exactly identical coordinates. To expose near-coincident facilities at map scale without inventing separate symbol positions, I formed connected components using pairwise straight-line distances of **100 m or less** after transforming WGS84 coordinates to UTM zone 15N (EPSG:32615). This display-only rule yields 92 groups: 89 single-record groups and 3 two-record groups (6 records total). Red numbered symbols represent group counts at group mean coordinates; they are not facility locations. Houston detail callouts use leaders to keep close group counts legible. All records and original latitude/longitude are preserved in `map_data.csv`, with stable group IDs and group sizes; no source geometry is overwritten or jittered.
+
+**Interpretation caveat.** The 100 m threshold is a cartographic proximity convention, not evidence of a shared address, campus, or building; nearby facilities may be distinct. Conversely, points farther apart than the threshold remain separate. Grouping is used only for the map and should not be used for spatial analysis. The county boundary is not a service area. The figure emphasizes facility locations and overlapping groups, not capacity or access.
+
+**Reproduction.** Run `python analysis.py` with the supplied inputs available via `AGENT_DATA_DIR`; outputs are written to `AGENT_WORKSPACE`. The analysis uses GeoPandas, pandas, NumPy/SciPy, and Matplotlib.

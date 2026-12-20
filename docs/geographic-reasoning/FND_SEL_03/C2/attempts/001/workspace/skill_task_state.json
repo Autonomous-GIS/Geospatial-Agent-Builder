@@ -1,0 +1,124 @@
+{
+  "objective": "Estimate unique Centre County resident population within 10 km of any recorded OPEN hospital, including out-of-county facilities; provide defensible tract-support bounds, area-weighted point estimate, artifacts, and reliability assessment.",
+  "definitions": {
+    "resident_geography": "41 Pennsylvania census tracts whose GEOID starts 42027; population universe 158,576",
+    "distance": "planar Euclidean distance in EPSG:32618, 10,000 m",
+    "facility": "hospital rows status exactly OPEN, irrespective of facility subtype or county; site catchment if its 10 km buffer intersects target tract union",
+    "aggregation": "union/dissolve catchments, unique population counted once",
+    "bounds": "fully covered tract totals as lower; any touched tract totals as upper",
+    "point": "area-weighted tract population assuming uniform density within each tract"
+  },
+  "method": "Reproject tract geometries and OPEN hospital points to WGS 84 / UTM zone 18N; choose all OPEN points <=10 km from union of target tract polygons; create 10 km buffers at quad_segs=64; dissolve; compute intersections with each target tract; area allocate counts; aggregate unique coverage.",
+  "inputs": [
+    {
+      "path": "tracts_pa.gpkg",
+      "fields": [
+        "GEOID",
+        "geometry"
+      ],
+      "crs": "EPSG:4326",
+      "vintage": "not given in input metadata"
+    },
+    {
+      "path": "acs_pa.csv",
+      "fields": [
+        "GEOID",
+        "total_population_est"
+      ],
+      "population_date": "not given",
+      "units": "people, inferred from field label"
+    },
+    {
+      "path": "hospitals.csv",
+      "fields": [
+        "hospital_id",
+        "latitude",
+        "longitude",
+        "status",
+        "type",
+        "county_fips",
+        "source"
+      ],
+      "record_date": "not given"
+    },
+    {
+      "path": "counties.geojson",
+      "role": "QA only; not used to clip population geography",
+      "crs": "EPSG:4326"
+    }
+  ],
+  "evidence_and_artifacts": {
+    "input_audits": "41 Centre tract records and exact one-to-one match to ACS rows; 3446 unique tract keys matched statewide; 4 OPEN hospital sites selected: 3 Centre + 1 Blair County, PA",
+    "outputs": [
+      "population_reach.csv",
+      "coverage.gpkg",
+      "decision_note.md"
+    ],
+    "primary_estimates_people": {
+      "lower": 95351.0,
+      "area_weighted_point": 116603.77444991647,
+      "upper": 143449.0
+    },
+    "sensitivity_5_10_15km": [
+      {
+        "radius_km": 5.0,
+        "lower": 39528.0,
+        "point": 72690.05861421763,
+        "upper": 104927.0
+      },
+      {
+        "radius_km": 10.0,
+        "lower": 95351.0,
+        "point": 116603.77444991647,
+        "upper": 143449.0
+      },
+      {
+        "radius_km": 15.0,
+        "lower": 115416.0,
+        "point": 129565.10731357512,
+        "upper": 147189.0
+      }
+    ],
+    "county_tract_geometry_symmetric_difference_km2": 137.30521097975702,
+    "county_geometry_not_used_for_denominator": true,
+    "projection_spot_check_relative_difference": 0.00040932695264015015
+  },
+  "completed_operations": [
+    "Audited CRS, geometry validity, ID uniqueness, missing/negative population and hospital coordinates/status",
+    "Matched source tracts and ACS population one-to-one",
+    "Selected OPEN hospitals by point-to-target-tract distance, including Blair County hospital",
+    "Dissolved overlapping buffers and computed unique-coverage area intersections",
+    "Calculated bounds and area-weighted estimate",
+    "Checked estimate within bounds and share within source population total",
+    "Checked nested 5/10/15 km estimates monotonic",
+    "Created CSV, GeoPackage, and decision note"
+  ],
+  "assumptions_unresolved": [
+    "Population year, ACS survey period, margin of error, and source processing are not supplied",
+    "Hospital status/coordinates are as-recorded with no record date or current-operational validation",
+    "Uniform population within tract for point estimate",
+    "Euclidean proximity is not travel accessibility; all OPEN types included",
+    "County polygon and target tract geometry disagree substantially; tract GEOIDs/tract polygons define residency support"
+  ],
+  "validation": {
+    "input_geometry_valid": true,
+    "tract_population_join_one_to_one": true,
+    "output_bounds_ordered": true,
+    "area_weighted_shares_within_0_1": true,
+    "nested_radius_monotonicity": true,
+    "circle_polygon_area_relative_shortfall_at_64_segments": 0.00010039578385823145,
+    "tract_union_vs_county_polygon_symmetric_difference_km2": 137.30521097975702,
+    "county_polygon_area_outside_tract_union_km2": 74.18592912035054,
+    "tract_union_area_outside_county_polygon_km2": 63.119281859406414,
+    "area_partition_difference_km2": 1.9073486328125e-12,
+    "UTM_vs_geodesic_spot_check_relative_difference": 0.00040932695264015015,
+    "hospital_completeness_spot_check": {
+      "method": "Rechecked all OPEN records in a 0.2-degree geographic envelope around target tracts before local projection; selected IDs matched the saved layer",
+      "nearby_open_candidates": 14,
+      "selected_sites": 4,
+      "nearest_excluded_distance_km": 11.000446134042985,
+      "status": "passed"
+    }
+  },
+  "next_action": "Inspect saved artifact layers and report the estimate as conditional and not a person-level or network-access count."
+}

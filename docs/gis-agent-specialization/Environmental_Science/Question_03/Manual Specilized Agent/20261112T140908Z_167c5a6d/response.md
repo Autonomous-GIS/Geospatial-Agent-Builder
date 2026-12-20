@@ -1,0 +1,12 @@
+## Regional PM2.5 assessment — exploratory
+
+**Finding:** The supplied files describe a nominally 2024 PM2.5 monitor network and an interpolated raster, but their dates and provenance are not independently documented in the available metadata. The raster is modeled—not a set of direct measurements. Comparing monitor points with raster values gives a useful screening check, but does **not** establish population exposure, individual dose, or causation.
+
+- **Network and area:** 87 point records, with no null or invalid geometries; coordinates span approximately 39.36–44.39°N and 80.48–73.75°W. This is a broad regional extent, not proof of complete or representative coverage of all three states.
+- **Supplied surface:** Single-band raster in EPSG:5070, 268 × 254 cells; 43,766 valid and 24,306 NoData cells (about 35.7% missing). Its values range from 3.96 to 10.01. The comparison used µg/m³, but surface units and processing details could not be independently confirmed from the available metadata.
+- **Method and diagnostics:** I sampled the supplied raster at monitor locations and compared values with the `pm25_ug_m3` field. Of 87 monitors, 81 paired and 6 were excluded; the reason for each exclusion was not supplied. For the paired records, observed-minus-modeled bias was **−0.080 µg/m³**, MAE **0.193 µg/m³**, and RMSE **0.396 µg/m³**. The small mean bias indicates the sampled surface was slightly higher on average than the paired readings; these summary errors do not establish reliable prediction at unsampled locations.
+- **Interpretation limits:** The monitor file has no observation-date field, and the comparison had no time filter. Thus, temporal alignment to 2024—and whether readings represent annual averages or another summary—is unverified. The surface filename suggests an eight-neighbor IDW product, but that method and its parameters were not verified from the accessible metadata. Independent validation status is also unverified, so these diagnostics should not be treated as independent accuracy estimates. Source URL, custodian, license, date, and accuracy metadata are missing.
+
+**Artifact:** `artifact_5be53f1ea421` — draft, not for compliance; checksum verified. Output: `/bigdata/s0/abk6234/Agent-Maker/Agent-builder/Benchmark/Environmental_Science/Question_03/Manual Specilized Agent/20261112T140908Z_167c5a6d/artifacts/d15e4d363e3a/monitor_comparison_310fcb52.gpkg`
+
+Use only as exploratory evidence pending source, temporal, units, and independent-validation review by a qualified air-quality scientist.

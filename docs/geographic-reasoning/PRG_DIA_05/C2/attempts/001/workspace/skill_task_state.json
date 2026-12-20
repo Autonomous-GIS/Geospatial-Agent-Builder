@@ -1,0 +1,68 @@
+{
+  "objective": "For every Arizona census tract, assign the nearest recorded OPEN hospital and diagnose distance/origin/candidate-universe sensitivity.",
+  "definitions": {
+    "origin": "Census tract internal point from INTPTLAT/INTPTLON attributes (WGS84; degrees).",
+    "destination_universe": "Every row in supplied hospitals.csv with normalized status OPEN; all supplied states retained.",
+    "distance": "WGS84 ellipsoidal geodesic point-to-point straight-line distance, reported in km.",
+    "output": "One row per tract; nearest hospital ID/name and distance, plus runner-up and tie count."
+  },
+  "inputs": [
+    {
+      "path": "input/tracts_az.gpkg",
+      "observed": "1,765 polygons, EPSG:4326, 1,765 unique GEOIDs; all state FIPS 04; valid non-null geometry; Census internal points available."
+    },
+    {
+      "path": "input/hospitals.csv",
+      "observed": "1,703 rows; 1,604 OPEN across five states; 135 OPEN Arizona facilities; unique IDs, no null coordinates."
+    }
+  ],
+  "selected_method": "PyProj WGS84 Geod.inv direct distance to every eligible hospital for each tract internal point; no spatial-index shortcut; deterministic lexical ID tie break within 1e-6 m.",
+  "verified_evidence": {
+    "observations": [
+      "All tract internal points lie within their polygon.",
+      "Nearest assignment across all supplied OPEN facilities equals Arizona-OPEN-only assignment for all 1,765 tracts.",
+      "Planar EPSG:5070 yields four changed nearest assignments; ellipsoidal calculation is retained.",
+      "Projected-geometry centroid origins change 25 assignments; internal point is retained as the documented origin.",
+      "Spherical Haversine changes one assignment (GEOID 04013104205), illustrating near-tie sensitivity.",
+      "Nearest distance min/median/max: 0.0274 / 4.1914 / 150.9481 km.",
+      "Geodesic versus EPSG:5070 planar winner changes for 4 GEOIDs; geodesic versus spherical Haversine changes one (04013104205).",
+      "Projected centroid origin changes 25 winners; maximum internal-point-to-centroid separation is 20.39 km (GEOID 04005002302).",
+      "No exact/tolerance ties; nearest-versus-runner-up separation ranges down to about 1.02 m. Four planar flips have geodesic gaps around 11\u201320 m.",
+      "For the geodesic-selected facility, absolute same-facility distance residuals: projected planar median 0.0164 km, p95 0.1655 km, max 1.2776 km; spherical Haversine median 0.0059 km, p95 0.0577 km, max 0.3115 km."
+    ],
+    "artifacts": [
+      "results.csv (1,765 unique tracts; 0 null result fields; all tie counts 1)",
+      "analysis.py (reusable computation and alternative-method audit)",
+      "test_analysis.py (7 tests pass)",
+      "decision_note.md (270 words; below 400-word limit)"
+    ]
+  },
+  "completed_operations": [
+    "Input schema, geometry, IDs, status, coordinate extents and candidate counts inspected.",
+    "Independent metric/proxy/candidate-universe comparisons computed.",
+    "Implemented reusable analysis.py and generated results.csv.",
+    "Executed pytest test_analysis.py: 7 passed.",
+    "Executed full-file metric, centroid, candidate-universe, internal-point coverage and sampled direct inverse audits.",
+    "Expanded the audit output to quantify same-facility geodesic-versus-planar and geodesic-versus-Haversine distance residuals; reran analysis and tests."
+  ],
+  "unresolved_assumptions": [
+    "No source vintage/date supplied; OPEN means status at the file snapshot, not current operational status.",
+    "The provided hospital file has records from only AZ, TX, FL, PA, WA. Nearby facilities in unrepresented states cannot be assessed.",
+    "Straight-line distance does not represent road travel, service capability, capacity, or facility-level quality."
+  ],
+  "validation_gates": {
+    "unique_tracts": true,
+    "valid_inside_internal_points": true,
+    "nonempty_open_facilities": true,
+    "stable_facility_ids": true,
+    "geodesic_vs_independent_method_checked": true,
+    "tests": "7 passed after final code",
+    "results_row_count": 1765,
+    "unique_results_geoids": true,
+    "null_output_values": 0,
+    "all_tie_counts_one": true,
+    "direct_sample_max_error_m": 0.0,
+    "decision_note_words": 311
+  },
+  "next_action": "Deliver results.csv, decision_note.md, analysis.py, and test_analysis.py. Key source-coverage and temporal limitations are stated in the note."
+}

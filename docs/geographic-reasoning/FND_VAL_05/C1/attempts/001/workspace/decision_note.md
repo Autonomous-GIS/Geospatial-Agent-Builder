@@ -1,0 +1,11 @@
+# King County hospital-count vs. proximity assessment
+
+**Decision:** No—the countywide OPEN count is not an adequate standalone measure of geographic proximity. The evidence strongly supports that limitation, while also showing that most tract representative points are close to a recorded OPEN site.
+
+The supplied inventory contains **29 OPEN records** assigned to King County (32 records total; 3 CLOSED). Only **16** are classified GENERAL ACUTE CARE; the all-type count also includes psychiatric, military, critical-access, long-term-care, rehabilitation, special, and children’s facilities. The count says nothing about where facilities are within the county.
+
+For **495 King County tracts** (ACS population estimates total 2,287,171), nearest OPEN-site straight-line distance from each Census tract internal point has median **2.00 mi**, 90th percentile **4.82 mi**, and maximum **23.35 mi**. Yet **48 tracts (9.7%; 237,780 residents by tract population)** are over 5 mi away; **5 (1.0%; 21,255 residents)** are over 10 mi, including tracts 315.02, 327.06 and 328 at 16.76, 18.43 and 23.35 mi. The >5/>10-mi cutoffs are descriptive screening thresholds, not clinical standards. The geographically concentrated outliers demonstrate that one county total conceals meaningful local exceptions.
+
+A narrower GENERAL ACUTE CARE sensitivity measure yields 12 tracts (2.4%; 57,280 residents) over 10 straight-line miles and 3 over 20 mi. This cautions against treating all listed facility types as interchangeable. Most nearest points were King County sites (487/495); the rest were in Snohomish County, so facilities across borders were not excluded.
+
+**Strength and limits:** Strong evidence that a single county count cannot represent tract-to-facility proximity; moderate evidence that proximity is generally short for most tract points. Distances are WGS84 straight-line, not driving time, routes, service availability, or individual access. Tract internal points are not population-weighted locations; population totals weight affected tracts but do not locate residents within them. Input data vintages are not specified. Results are screening evidence, not an access/outcome finding. See `analysis.py` and tract-level `results.csv` for reproducibility/details.

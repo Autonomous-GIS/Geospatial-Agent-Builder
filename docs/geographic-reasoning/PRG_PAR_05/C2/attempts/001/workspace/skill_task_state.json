@@ -1,0 +1,60 @@
+{
+  "objective": "Estimate developed-land share for King County, Washington census tracts; compare pixel-center and all-touched raster inclusion.",
+  "definitions": {
+    "population": "495 King County tracts (STATEFP=53, COUNTYFP=033) in supplied tract GeoPackage",
+    "developed_classes": [
+      21,
+      22,
+      23,
+      24
+    ],
+    "denominator": "valid (non-NoData) land-cover cells selected by the zone inclusion rule",
+    "share": "developed valid cells / all valid included cells",
+    "cell_area": "30 m x 30 m = 900 m\u00b2 in EPSG:5070"
+  },
+  "inputs": [
+    {
+      "path": "AGENT_DATA_DIR/landcover_wa.tif",
+      "observed": "single-band uint8, EPSG:5070, 30m grid; NoData=0; values in King footprint include 11,12,21-24,31,41-43,52,71,81-82,90,95",
+      "provenance": "user-supplied local input"
+    },
+    {
+      "path": "AGENT_DATA_DIR/tracts_wa.gpkg:tracts",
+      "observed": "1784 features; EPSG:4326; fields include STATEFP, COUNTYFP, GEOID; King subset 495 features, geometries valid",
+      "provenance": "user-supplied local input"
+    }
+  ],
+  "method": "Per-tract raster window; reproject zones to raster CRS; classify 21-24 as developed; calculate center-in-cell and all-touched counts separately, excluding raster NoData.",
+  "verified_evidence": [
+    {
+      "observation": "Land-cover raster is EPSG:5070, 30 m, uint8, NoData=0; categories observed in King County footprint include 21-24 and standard categorical codes 11-95. No raster legend/product/vintage tags were present.",
+      "source": "AGENT_DATA_DIR/landcover_wa.tif metadata and King-footprint value scan"
+    },
+    {
+      "observation": "495 King County tracts identified by STATEFP=53 and COUNTYFP=033; tract input EPSG:4326, geometries valid; transformed to raster CRS.",
+      "source": "AGENT_DATA_DIR/tracts_wa.gpkg layer tracts"
+    }
+  ],
+  "completed_operations": [
+    "Implemented per-geometry windowed zonal counting with center and all-touched masks; NoData excluded and categorical raster never resampled.",
+    "Generated results.csv with valid/developed counts, shares, percentage-point deltas, and cell-count differences for all 495 tracts.",
+    "Ran analysis.py successfully and pytest synthetic tests (2 passed); synthetic cases test NoData exclusion, boundary-cell expansion, and a sliver with no center sample.",
+    "Validated all shares in [0,1], no zero-support King tract, developed counts do not exceed valid counts, and 343/495 shares differ between methods."
+  ],
+  "assumptions": [
+    "Raster codes 21-24 are treated as developed classes, consistent with NLCD-style coding, but local raster metadata does not identify product, vintage, or legend; outputs are conditional on this interpretation."
+  ],
+  "validation_gates": {
+    "NoData excluded, no categorical resampling": "passed",
+    "center and all-touched compared": "passed",
+    "synthetic boundary inclusion test": "passed",
+    "per-zone count and share invariants": "passed; all 495 zones have valid support and shares [0,1]"
+  },
+  "next_action": "Deliver artifacts; note class-product interpretation is conditional because source raster metadata lacks product, legend, and vintage.",
+  "verified_artifact_paths": [
+    "analysis.py",
+    "test_analysis.py",
+    "results.csv",
+    "decision_note.md"
+  ]
+}

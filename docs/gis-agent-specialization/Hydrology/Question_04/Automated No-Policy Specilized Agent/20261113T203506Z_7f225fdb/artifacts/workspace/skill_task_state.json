@@ -1,0 +1,71 @@
+{
+  "objective": "Compare two supplied hydrologic reference-boundary products and assess whether either represents the watershed draining to supplied outlet.",
+  "definitions": {
+    "outlet": "single point in conestoga_outlet.gpkg; site 01576500, source attribute USGS NWIS reported station coordinates",
+    "target": "surface-water contributing watershed to outlet, distinct from a hydrologic unit polygon unless its outlet/topology matches"
+  },
+  "selected_method": "Inventory metadata and attributes; compare feature identities/geometries/areas; spatially locate outlet; use supplied DEM as an independent terrain-screening check if feasible; validate outlet/channel and boundaries against supplied products.",
+  "required_inputs": [
+    {
+      "path": "data/watershed_boundary_a.gpkg",
+      "units": "geographic coordinates EPSG:4326",
+      "provenance": "supplied input; described attributes include WBD metadata"
+    },
+    {
+      "path": "data/watershed_boundary_b.gpkg",
+      "units": "geographic coordinates EPSG:4326",
+      "provenance": "supplied input; described attributes include WBD metadata"
+    },
+    {
+      "path": "data/conestoga_outlet.gpkg",
+      "units": "EPSG:4326; point",
+      "provenance": "USGS NWIS reported station coordinates per source attribute"
+    },
+    {
+      "path": "data/H01_lancaster_dem.tif",
+      "units": "EPSG:26918; 10m horizontal cells; float32 elevations (vertical units/datum unresolved)",
+      "provenance": "supplied raster"
+    }
+  ],
+  "verified_evidence": [
+    {
+      "finding": "Both boundary GeoPackages contain 51 polygons with identical objectid sets and identical nongeometry attributes; each geometry is valid. Corresponding shapes differ in all 51 features. The outlets fall in HUC8 02050306 and HUC12 020503061107, Lower Conestoga River, in both products.",
+      "source": "watershed_boundary_a.gpkg; watershed_boundary_b.gpkg; conestoga_outlet.gpkg"
+    },
+    {
+      "finding": "The containing HUC12 reports 142.66 km2 / 35,252.87 acres. Its projected area is 142.59 km2 in A and 143.81 km2 in B; symmetric difference is 6.21 km2 (A/B Jaccard 0.958).",
+      "source": "paired polygon geometry comparison; EPSG:26918 area calculations"
+    },
+    {
+      "finding": "Screening delineation from supplied 10m DEM used GRASS GIS 7.8.7 r.watershed with -s -a (single-flow) then r.water.outlet. Outlet was snapped to nearby high-accumulation cell 52.6 m away; polygon area 593.22 km2 from 5,931,810 cells. A nearby alternate high-accumulation candidate gives 603.98 km2; another nearby cell gives only 175 cells, demonstrating snapping sensitivity.",
+      "artifact": "dem_basin_screen.tif; dem_basin_screen.gpkg; dem_accum_sfd.tif; dem_drainage_sfd.tif"
+    },
+    {
+      "finding": "Recursive tohuc-linked union of 13 HUC12s (including 020503061107) has area 1,229.76 km2 in A and 1,225.50 km2 in B. It covers 99.84% and 99.17% respectively of the DEM-screened basin, but includes about 637 km2 outside it; Jaccard is only 0.481 and 0.478. The single containing HUC12 overlaps only about 56.8 and 56.4 km2 of screening basin (~9.6% of basin).",
+      "artifact": "boundary_comparison_summary.json; watershed_boundary_assessment.png"
+    },
+    {
+      "finding": "Outlet point lies about 2.45 km from the boundary of the containing HUC12 in both products, confirming it is an interior location rather than the mapped HUC12 boundary outlet.",
+      "source": "projected point-to-boundary distance in EPSG:26918"
+    }
+  ],
+  "completed_operations": [
+    "Inspected source vector/raster schemas, CRS, bounds, resolution, units and key attributes.",
+    "Compared corresponding attributes and valid geometries; spatially located outlet in both products.",
+    "Measured A/B differences in projected EPSG:26918 and linked upstream HUC12 unions.",
+    "Ran a DEM-based D8 single-flow GRASS screening delineation and outlet-snap sensitivity check; compared to reference boundaries; produced map and artifacts.",
+    "Checked outlet distance to containing HUC12 boundary (about 2.45 km) and verified saved output raster/GPKG layer schemas and CRS."
+  ],
+  "unresolved_assumptions": [
+    "DEM vertical units/datum and source lineage are not provided; surface representation of channels, bridges, culverts and conditioning quality are unknown.",
+    "The source outlet coordinate is not exactly on a high-accumulation DEM cell; selected snap is 52.6 m. Nearby snap candidates yield materially different basins, so the raster basin is screening-only and not verified against independent hydrography/gauges.",
+    "The 13-HUC12 union is derived from WBD tohuc links and is a broader nested hydrologic-unit region, not proof of the exact point catchment."
+  ],
+  "validation_gates": [
+    "Outlet containment checked for both files.",
+    "Geometry validity and paired feature/attribute consistency checked.",
+    "DEM basin area and boundary overlap computed; outlet snap sensitivity evaluated.",
+    "Decision-grade validation remains incomplete: independent hydrography, authoritative outlet snapping, DEM metadata/conditioning, and field/reference basin comparison are unavailable."
+  ],
+  "next_action": "Report that neither product as supplied is the outlet-specific watershed; explain they are alternative WBD geometries and provide qualified DEM-screening evidence plus artifacts."
+}

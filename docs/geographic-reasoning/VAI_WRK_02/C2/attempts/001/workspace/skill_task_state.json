@@ -1,0 +1,93 @@
+{
+  "objective": "Quantify Coconino County area represented by both supplied elevation and land-cover rasters; deliver auditable joint-coverage JSON, raster and fitness-for-use assessment.",
+  "definitions": {
+    "AOI": "Feature GEOID=04005 / NAME=Coconino in counties.geojson",
+    "joint_coverage": "County analysis-grid cells inside AOI with valid land-cover pixels and valid elevation support, counted once",
+    "denominator": "AOI cell centers rasterized on 30 m EPSG:5070 grid aligned to landcover raster",
+    "joint_coverage_raster": "uint8: 1=joint valid, 0=inside AOI but not joint valid, 255=outside AOI"
+  },
+  "selected_method": "Common grid on landcover native 30 m EPSG:5070 grid, AOI rasterized center rule; land-cover validity from band 1 read_masks; elevation coverage assessed by warping its validity mask to the common grid using nearest-neighbor, with out-of-footprint invalid; compute intersect/area and report separate valid and joint coverage.",
+  "inputs": [
+    {
+      "path": "counties.geojson",
+      "observed_crs": "EPSG:4326",
+      "provenance": "provided local input",
+      "role": "county AOI"
+    },
+    {
+      "path": "landcover_az.tif",
+      "date": null,
+      "crs": "EPSG:5070",
+      "resolution_m": [
+        30,
+        30
+      ],
+      "band": 1,
+      "dtype": "uint8",
+      "nodata": 0,
+      "role": "land-cover"
+    },
+    {
+      "path": "elevation_az.tif",
+      "date": null,
+      "crs": "EPSG:4269",
+      "resolution_deg": [
+        0.0002777777777777778,
+        0.0002777777777777778
+      ],
+      "band": 1,
+      "dtype": "float32",
+      "nodata": -9999,
+      "role": "elevation"
+    }
+  ],
+  "verified_evidence": [
+    {
+      "source": "counties.geojson",
+      "observation": "Selected GEOID 04005 Coconino Polygon; valid, EPSG:4326; transformed to EPSG:5070; no repair."
+    },
+    {
+      "source": "landcover_az.tif",
+      "observation": "Single-band uint8, EPSG:5070, 30 m grid, nodata 0, mask flags nodata, affine georeferencing; geometric footprint covers AOI."
+    },
+    {
+      "source": "elevation_az.tif",
+      "observation": "Single-band float32, EPSG:4269, 1 arc-second grid, nodata -9999, mask flags nodata, affine georeferencing; geometric footprint covers AOI."
+    },
+    {
+      "artifact": "coconino_joint_coverage.json",
+      "observation": "53,686,665 AOI center cells; landcover-valid 53,679,359; elevation-valid 53,679,438; joint-valid 53,678,910 (99.9855551%); 7,755 joint-gap cells; geometric footprint overlap 100% for each source."
+    },
+    {
+      "artifact": "joint_coverage.tif",
+      "observation": "Validated histogram: 1=53,678,910; 0=7,755; 255=39,238,587."
+    },
+    {
+      "artifact": "fitness_for_use.md",
+      "observation": "Conditional coverage-only fitness assessment with resolution, mask, temporal and product-metadata limitations."
+    }
+  ],
+  "completed_operations": [
+    "Inspected AOI, raster CRS/transforms/dimensions/nodata/mask flags and metadata.",
+    "Projected AOI to EPSG:5070; measured geometric raster-footprint intersections.",
+    "Built joint coverage mask on land-cover-aligned 30 m EPSG:5070 grid using full-AOI denominator and center rule; elevation mask nearest-neighbor sampled with nodata preserved.",
+    "Counted per-source and joint valid cells, invalid partition, footprint area, and gap components; evaluated all-touched boundary sensitivity.",
+    "Validated output histogram, denominator reconciliation, and mask polarity with a hand-checkable toy case.",
+    "Wrote JSON, GeoTIFF, fitness report and task record."
+  ],
+  "unresolved_assumptions": [
+    "Raster product dates/lineage, land-cover class legend and product QA, elevation units and vertical datum are absent from inspected metadata.",
+    "Nearest-neighbor elevation mask sampling represents target-cell-center support and does not guarantee full-cell support.",
+    "Center pixel inclusion and 30 m cell-equivalent areas approximate AOI area near the county boundary.",
+    "No user-specified downstream use or acceptable coverage threshold; no pass/fail acceptance decision is made."
+  ],
+  "validation_gates": [
+    "PASS: AOI geometry validity/CRS and raster georeferencing/masks inspected.",
+    "PASS: complete AOI denominator used; both raster outer footprints geometrically cover AOI.",
+    "PASS: band-1 validity rules explicit; joint validity calculated on a defined common grid.",
+    "PASS: joint counts reconcile (53,678,910 + 7,755 = 53,686,665); output class counts and total reconcile.",
+    "PASS: center/all-touched sensitivity and toy mask-polarity check performed.",
+    "CONDITIONAL: no pass/fail threshold or application-specific validation supplied; source semantic and temporal fitness unresolved."
+  ],
+  "next_action": "Deliver artifacts; downstream user should assess the identified gap against study geography and verify source dates, QA, land-cover legend, and elevation units/datum."
+}

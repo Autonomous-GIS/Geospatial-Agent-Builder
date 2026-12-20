@@ -1,0 +1,11 @@
+# Decision note: King County PM2.5 and developed land (2024)
+
+**Decision:** These inputs do not show a consistent tendency for higher recorded PM2.5 at sites with more developed surroundings. The comparison is exploratory, not county-wide or causal.
+
+I compared the four King County monitors at the **site level**. The primary context measure is the share of valid 30 m land-cover cell centers classified developed (codes 21–24) within a 1 km circle around each monitor, measured in the raster’s equal-area EPSG:5070 projection. The circle is not clipped at the county boundary. Class 0 is treated as NoData. This is a defensible local-context scale, but not a direct measure of emissions or personal exposure. The raster has no descriptive/year metadata in the supplied file, so its temporal match to 2024 is unverified.
+
+For a consistent daily support, I used only 24-HR BLK AVG records, averaging daily values within each site (µg/m³); 1-hour records and the separately labelled 24 HOUR samples were excluded. Site means ranged from **4.15 to 6.88 µg/m³**. At 1 km, developed shares ranged from **83.3% to 100%** and the four-site Pearson correlation was **−0.21** (descriptive n=4): the highest-PM site (6.88) was 99.7% developed, while the lowest-PM site (4.15) was 99.1% developed. Thus, near-saturated urban cover does not distinguish concentration well. Scale sensitivity is substantial: r was −0.29 at 500 m, −0.43 at 2 km, but +0.31 at 5 km. On the 295 dates observed at all four sites, the 1 km r remained weakly negative (−0.23).
+
+**Limits:** The four monitors are clustered in urban western King County (nearest separation about 2.4 km; farthest about 11.3 km), not a representative county sample; there is no monitored rural/eastern comparison. Placement may reflect monitoring objectives and local sources. Counts differ (335–356 of 366 days/site); common-date results are a useful check, not a fix for selection or temporal/spatial dependence. Daily records do not increase the geographic sample beyond four sites, and overlapping larger-radius contexts are not independent. Land cover is a spatial covariate, not source attribution. Results cannot establish causation or characterize unmonitored areas.
+
+`results.csv` provides site-by-radius values and support; `analysis.py` reproduces the calculation from the supplied inputs.

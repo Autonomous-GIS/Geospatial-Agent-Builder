@@ -1,0 +1,97 @@
+{
+  "objective": "Map Pennsylvania county population density using two credible value-grouping methods and assess geographic-pattern differences.",
+  "definition": {
+    "measure": "population_2024 / CENSUSAREA",
+    "units": "residents per land square mile",
+    "geographic_support": "67 Pennsylvania counties",
+    "interpretation": "County-average density, not population distribution within counties or individual risk."
+  },
+  "inputs": [
+    {
+      "path": "counties.geojson",
+      "provenance": "Supplied local input; county geometries and GEOID/STATEFP/CENSUSAREA fields; EPSG:4326. Input has no vintage metadata.",
+      "CENSUSAREA units": "Assumed square miles, consistent with field name and the provided Census-area attribute."
+    },
+    {
+      "path": "county_population.csv",
+      "provenance": "Supplied local input; population_2024 and GEOID. Publisher/methodology/reference date within 2024 not documented in file.",
+      "units": "Population residents."
+    }
+  ],
+  "method": {
+    "join": "Filter state FIPS 42; one-to-one join by 5-character GEOID.",
+    "formula": "population_2024 / CENSUSAREA (sq mi).",
+    "classifiers": [
+      {
+        "name": "Quantiles",
+        "k": 5,
+        "upper-inclusive breaks": [
+          53.416592304902316,
+          98.61329751726505,
+          193.45022793100293,
+          458.22733287380106,
+          11736.795400481726
+        ],
+        "counts": [
+          14,
+          13,
+          13,
+          13,
+          14
+        ],
+        "interpretation": "Within-state rank; approximately equal number of counties per class."
+      },
+      {
+        "name": "NaturalBreaks",
+        "k": 5,
+        "upper-inclusive breaks": [
+          273.75773895831895,
+          873.720145751222,
+          1820.1184166942696,
+          3181.4211038766775,
+          11736.795400481726
+        ],
+        "counts": [
+          48,
+          13,
+          4,
+          1,
+          1
+        ],
+        "interpretation": "Data-dependent clusters for a single highly skewed distribution."
+      }
+    ],
+    "palette": "YlOrRd sequential; same class order colors on both maps.",
+    "map_crs": "EPSG:5070 (USA Contiguous Albers Equal Area)."
+  },
+  "findings": "Density ranges from 10.97 to 11,736.80 residents/sq mi (median 139.09; skewness 6.92). Quantiles create five populated near-equal groups (14,13,13,13,14), revealing broader rank gradations and a 14-county top tier spanning the southeast and Allegheny/other urban counties. Natural breaks instead put 48 counties in the lowest class (<=273.8), then show a narrower urban/suburban hierarchy: 13 in class 2, four in class 3, Delaware alone in class 4, and Philadelphia alone in class 5. All counties in quantile classes 1\u20133 map to natural-breaks class 1; quantile class 5 splits over natural-breaks classes 2\u20135. Quantiles emphasize relative county rank; natural breaks emphasize the strong concentration/outlier at the high end while flattening differences among most counties.",
+  "validation": {
+    "feature/join": "67 PA polygon rows and 67 population rows; unique IDs; all one-to-one matches.",
+    "geometries": "All PA geometries valid and non-null; all CENSUSAREA values positive.",
+    "data": "No missing population/density; density formula validated after CSV export; CSV retains 10 decimal places for calculated density.",
+    "classification": "Each scheme assigns all 67 counties; non-empty classes and exported counts agree with classifier; breaks ordered and maximum covered.",
+    "visual": "Both final PNGs visually inspected; class legend and units, state/county boundaries, title, source/method notes legible; legend does not obscure polygons.",
+    "files": [
+      "pa_density_map_a.png",
+      "pa_density_map_b.png",
+      "county_classes.csv"
+    ]
+  },
+  "limitations": [
+    "Input provenance is local-only; population source/method and precise reference dates are unavailable and were not externally verified.",
+    "CENSUSAREA treated as land area in square miles as implied by field; input documentation absent.",
+    "Density is not a rate of a specific event; no uncertainty intervals supplied. County aggregation, MAUP, and within-county variation limit inference.",
+    "Breaks are sample-dependent display choices, not thresholds of policy or significance; do not compare other dates with independently recomputed breaks."
+  ],
+  "artifacts": {
+    "Workspace/pa_density_map_a.png": "Quantile choropleth",
+    "Workspace/pa_density_map_b.png": "Natural-breaks choropleth",
+    "Workspace/county_classes.csv": "County population, area, calculated density, classes and interval labels for both approaches."
+  },
+  "software_versions": {
+    "Python": "3.11.17",
+    "GeoPandas": "1.2.0",
+    "pandas": "2.3.3",
+    "mapclassify": "2.10.0"
+  }
+}
